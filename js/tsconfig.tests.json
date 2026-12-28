@@ -1,0 +1,18 @@
+{
+  // Type-checks the TEST SUITE (tests/ + the src/ it imports) with the same
+  // compiler options as production src. Tests are only transpiled by esbuild
+  // in the normal build, so without this config they are never type-checked
+  // and interface drift accumulates silently (the 2026-07 audit found 4.6k
+  // errors of exactly that). Gated by scripts/check-tests-tsc.mjs as a
+  // per-file RATCHET: the frozen baseline may only shrink. Full burn-down
+  // tracked in the audit follow-up; do not add new errors.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "tsBuildInfoFile": "./dist/.tsbuildinfo-tests"
+  },
+  "include": ["src/**/*", "tests/**/*"],
+  "exclude": ["node_modules", "dist", "src/nodes/3d/body", "src/fixtures/body-parts", "tests/body-parts"]
+}

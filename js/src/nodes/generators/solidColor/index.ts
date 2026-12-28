@@ -1,0 +1,1 @@
+export { solidColorNode } from "./definition"

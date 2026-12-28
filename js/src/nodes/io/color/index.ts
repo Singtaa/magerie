@@ -1,0 +1,1 @@
+export { colorNode } from "./definition"

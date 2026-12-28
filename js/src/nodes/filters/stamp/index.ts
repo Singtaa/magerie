@@ -1,0 +1,1 @@
+export { stampNode } from "./definition"

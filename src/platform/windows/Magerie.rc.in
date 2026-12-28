@@ -1,0 +1,52 @@
+// Configured into ${CMAKE_BINARY_DIR}/Magerie.rc by CMake (configure_file
+// @ONLY). The header and icon are referenced by absolute path, substituted
+// at configure time, so the resource compiler resolves them regardless of
+// its working directory.
+//
+// UTF-8: the copyright string carries a literal (c) glyph, and rc.exe reads
+// .rc as the system ANSI codepage unless told otherwise. Without this pragma
+// it lands in the binary as mojibake.
+#pragma code_page(65001)
+
+#include "@MAGERIE_WIN_RESOURCE_H@"
+#include <winver.h>
+
+IDI_APPICON ICON "@MAGERIE_WIN_ICON@"
+
+// VERSIONINFO (#604). Windows has no equivalent of the Mac bundle's
+// Info.plist, so without this block the exe carries NO display name at all:
+// FileDescription, ProductName and CompanyName all read empty, and Explorer
+// and Task Manager fall back to the filename.
+//
+// The strings are substituted from CMakeLists.txt (MAGERIE_APP_NAME, the
+// version, MAGERIE_COPYRIGHT) rather than written twice.
+VS_VERSION_INFO VERSIONINFO
+    FILEVERSION    @MAGERIE_WIN_VERSION_COMMA@
+    PRODUCTVERSION @MAGERIE_WIN_VERSION_COMMA@
+    FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+    FILEFLAGS      0x0L
+    FILEOS         VOS_NT_WINDOWS32
+    FILETYPE       VFT_APP
+    FILESUBTYPE    VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        // 040904B0 = US English, Unicode. Must agree with the Translation
+        // value below or the properties dialog shows nothing.
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Magerie"
+            VALUE "FileDescription",  "@MAGERIE_APP_NAME@"
+            VALUE "FileVersion",      "@PROJECT_VERSION@"
+            VALUE "InternalName",     "Magerie"
+            VALUE "LegalCopyright",   "@MAGERIE_COPYRIGHT@"
+            VALUE "OriginalFilename", "Magerie.exe"
+            VALUE "ProductName",      "@MAGERIE_APP_NAME@"
+            VALUE "ProductVersion",   "@PROJECT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

@@ -1,0 +1,80 @@
+{
+    "profile": "example-humanoid",
+    "version": 1,
+    "about": "An example Check Body profile: a rigged humanoid on Magerie's humanoid skeleton template, with round numbers to change. Copy it, rename it and write your own standard into it. Each rule is { id, check, ..its numbers }; the ids, group names and numbers are yours, the check kinds are Magerie's (docs/design/check-body.md). Lengths in metres, angles in degrees; a key ending in H is a share of the body's height.",
+    "sides": { "left": ".L", "right": ".R" },
+    "template": "humanoid",
+    "regions": {
+        "head": ["head", "neck", "jaw", "eye", "lid", "brow"],
+        "torso": ["root", "pelvis", "spine", "chest", "shoulder"],
+        "arms": ["arm", "forearm"],
+        "hands": ["hand", "thumb1", "thumb2", "thumb3", "index1", "index2", "index3", "middle1", "middle2", "middle3", "ring1", "ring2", "ring3", "pinky1", "pinky2", "pinky3"],
+        "legs": ["thigh", "shin"],
+        "feet": ["foot", "toe"]
+    },
+    "groups": [
+        {
+            "name": "Size and pose",
+            "rules": [
+                { "id": "size", "check": "height", "target": 1.8, "tol": 0.05, "exceptParts": ["hair*"] },
+                { "id": "ground", "check": "grounded", "tol": 0.002, "centreTol": 0.01, "band": 0.01 },
+                { "id": "arms", "check": "segmentAngle", "from": "arm", "to": "hand", "measure": "belowHorizontal", "target": 45, "tol": 5, "sidesWithin": 1 },
+                { "id": "elbows", "check": "bendAngle", "joint": "forearm", "target": 10, "tol": 10 },
+                { "id": "legs", "check": "segmentAngle", "from": "thigh", "to": "foot", "measure": "offVertical", "target": 5, "tol": 5, "sidesWithin": 1 }
+            ]
+        },
+        {
+            "name": "Symmetry",
+            "rules": [
+                { "id": "twins", "check": "twins", "axis": "x", "within": 0.0001, "skipParts": ["*.asym"] },
+                { "id": "centre", "check": "centreLine", "axis": "x", "band": 0.0005, "exact": 0.000001 },
+                { "id": "face twins", "check": "faceTwins", "axis": "x", "within": 0.0001, "skipParts": ["*.asym"] },
+                { "id": "weight twins", "check": "weightTwins", "axis": "x", "within": 0.01 },
+                { "id": "one-sided", "check": "oneSidedParts", "axis": "x", "suffix": ".asym" }
+            ]
+        },
+        {
+            "name": "Topology",
+            "rules": [
+                { "id": "n-gons", "check": "ngons", "max": 0 },
+                { "id": "triangles", "check": "triangleShare", "max": 0.1 },
+                { "id": "bend triangles", "check": "bendTriangles", "joints": ["arm", "forearm", "thigh", "shin"], "zone": 0.08, "max": 0 },
+                { "id": "bend poles", "check": "bendPoles", "joints": ["arm", "forearm", "thigh", "shin"], "zone": 0.08, "max": 0 },
+                { "id": "open", "check": "openEdges", "weld": 0.0001, "max": 0 },
+                { "id": "manifold", "check": "nonManifold", "max": 0 },
+                { "id": "doubled", "check": "doubledFaces", "max": 0 },
+                { "id": "tiny", "check": "tinyFaces", "minArea": 0.000001, "max": 0 },
+                { "id": "near points", "check": "nearPoints", "within": 0.00001, "max": 0 },
+                { "id": "strays", "check": "strayPoints", "max": 0 },
+                { "id": "winding", "check": "flipped", "max": 0 },
+                { "id": "edge rings", "check": "edgeRings", "bends": [{ "joint": "forearm", "loops": 3 }, { "joint": "shin", "loops": 3 }], "note": "a kind this Magerie does not measure yet: it says not checked" }
+            ]
+        },
+        {
+            "name": "Budget",
+            "rules": [
+                { "id": "body", "check": "triangles", "exceptParts": ["hair*"], "max": 5000 },
+                { "id": "hair", "check": "partTriangles", "parts": ["hair*"], "max": 1500 },
+                { "id": "regions", "check": "regionShare", "shares": { "head": 0.2, "torso": 0.2, "arms": 0.15, "hands": 0.15, "legs": 0.2, "feet": 0.1 }, "tol": 0.1 }
+            ]
+        },
+        {
+            "name": "Skeleton and weights",
+            "rules": [
+                { "id": "joints", "check": "joints" },
+                { "id": "extra joints", "check": "extraJoints", "allowed": ["x.*"], "max": 100 },
+                { "id": "sockets free", "check": "noWeightOn", "joints": ["socket.*"] },
+                { "id": "sockets leaves", "check": "leafJoints", "joints": ["socket.*"] },
+                { "id": "normalised", "check": "weightsNormalised", "within": 0.001 },
+                { "id": "tiny weights", "check": "tinyWeights", "below": 0.01 },
+                { "id": "poses", "check": "poseCheck", "max": 0 }
+            ]
+        },
+        {
+            "name": "UVs",
+            "rules": [
+                { "id": "in range", "check": "uvRange", "max": 0 }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Magerie MCP auth helper (bundle copy, #618). MCP clients run this per
+# connection (Claude Code headersHelper, Codex http_headers_helper); it emits
+# the Authorization header from the token Magerie maintains in
+# ~/.magerie/mcp-token (0600), so no client config or argv ever carries it.
+# In a Terminal-node shell it sends that shell's own credential instead (A0,
+# docs/agent-review.md): the one the app still accepts with its Agent Server
+# switch off, and only from its own shells.
+# --bearer-env: no headers. `magerie codex` in a Terminal shell passes it with
+# bearer_token_env_var: Codex runs this helper with a scrubbed environment (no
+# MAGERIE_*), so the shell's credential reaches the board from codex's own
+# environment instead, and a helper that fails ends the connection first.
+if [ "${1-}" = --bearer-env ]; then
+    printf '{}'
+    exit 0
+fi
+if [ -n "${MAGERIE_MCP_SHELL_TOKEN-}" ]; then
+    printf '{"Authorization": "Bearer %s"}' "$MAGERIE_MCP_SHELL_TOKEN"
+    exit 0
+fi
+printf '{"Authorization": "Bearer %s"}' "$(cat "${MAGERIE_AGENT_DIR:-$HOME/.magerie}/mcp-token")"

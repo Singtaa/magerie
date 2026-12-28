@@ -1,0 +1,11 @@
+{
+    "name": "eslint-plugin-magerie",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Local ESLint rules enforcing Magerie's project-specific invariants.",
+    "main": "lib/index.js",
+    "type": "commonjs",
+    "peerDependencies": {
+        "eslint": ">=8"
+    }
+}

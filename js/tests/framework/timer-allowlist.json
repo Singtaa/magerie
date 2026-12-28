@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "name": "releaseEvictedTextures",
+      "madeIn": [
+        "release"
+      ],
+      "file": "js/src/canvas/textureLRU.ts",
+      "reason": "The texture cache lives for the process, so no unmount owns its one-tick deferred free (a consumer may be bound to the texture this frame, #546 H3.2); it frees only what the cache alone held, once."
+    },
+    {
+      "name": "pollStashes",
+      "madeIn": [
+        "evictFlipbook",
+        "pollStashes"
+      ],
+      "file": "js/src/canvas/paintSessionDirectory.ts",
+      "reason": "The native registry keeps each evicted flipbook frame's PNG until takePngResult takes it and has no cancel, so the poll takes every result even after the store is released; it ends once every job has landed (16 ms polls)."
+    },
+    {
+      "name": "drainBrushRegen",
+      "madeIn": [
+        "defaultScheduler"
+      ],
+      "file": "js/src/node-graph/brush/brushRegenQueue.ts",
+      "test": "the job and its drain stay pending when the suite ends",
+      "reason": "The test leaves the job and its drain pending on purpose, so the next test can prove the suite reset clears them."
+    }
+  ]
+}

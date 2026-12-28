@@ -1,0 +1,1 @@
+export { colorSpaceDecomposeNode } from "./definition"

@@ -1,0 +1,1172 @@
+{
+    "//": "Test deep imports into js/src that stay (architecture review 2026-10-06, R3): the test needs an internal its module entry does not export. Keyed by internal (module/subpath); each lists its reason and the test files that import it. Shrink-only: scripts/check-deep-imports.mjs --check fails on a test deep import not listed here and on an entry no test needs any more (--update-allowlist drops those). Add one only with its reason.",
+    "internals": {
+        "app/MCPServerStatusRows": {
+            "reason": "test-only internals, not exported from app: MCPServerStatusRows, portMovedDescription",
+            "files": [
+                "js/tests/agent-access-settings.test.tsx",
+                "js/tests/app-menu-agent-connect.test.tsx",
+                "js/tests/mcp-zero-config.test.tsx"
+            ]
+        },
+        "app/gestureFastLane": {
+            "reason": "test-only internals, not exported from app: FastLaneEngine, FastLaneTimers, createGestureFastLane",
+            "files": [
+                "js/tests/gesture-fast-lane.test.tsx",
+                "js/tests/test-helpers/dragBoard.tsx"
+            ]
+        },
+        "devtools/ValueDisplay": {
+            "reason": "test-only internals, not exported from devtools: formatValueInline",
+            "files": [
+                "js/tests/devtools.test.tsx"
+            ]
+        },
+        "devtools/fiberWalker": {
+            "reason": "test-only internals, not exported from devtools: filterTreeNodes, getVisibleNodes, walkFiberTree",
+            "files": [
+                "js/tests/devtools.test.tsx"
+            ]
+        },
+        "devtools/types": {
+            "reason": "test-only internals, not exported from devtools: FiberTag",
+            "files": [
+                "js/tests/devtools.test.tsx"
+            ]
+        },
+        "effect-editor/effectStage": {
+            "reason": "test-only internal, not exported from effect-editor: createEffectStage, to read where the stage's figure stands for each motion",
+            "files": [
+                "js/tests/effect-editor.test.tsx"
+            ]
+        },
+        "mcp/createContext": {
+            "reason": "test-only internals, not exported from mcp: frameMembersOf, isCodeSourceNode, isValidNodeButton, topmostVideoClipAt, validateActionShape",
+            "files": [
+                "js/tests/mcp-agent-surface.test.tsx",
+                "js/tests/mcp-graph-action-shape.test.tsx",
+                "js/tests/mcp-node-buttons.test.tsx",
+                "js/tests/mcp-save-and-members.test.tsx",
+                "js/tests/mcp-script-node.test.tsx",
+                "js/tests/mcp-transport-control.test.tsx",
+                "js/tests/sl-docs.test.tsx"
+            ]
+        },
+        "mcp/graphVerbs": {
+            "reason": "test-only internals, not exported from mcp: applyActionsToInterior, planGraphVerb",
+            "files": [
+                "js/tests/growing-inputs-undo.test.tsx",
+                "js/tests/mcp-graph-verbs.test.tsx",
+                "js/tests/skeleton-wiring.test.tsx",
+                "js/tests/wire-replace-by-drop.test.tsx"
+            ]
+        },
+        "mcp/paint": {
+            "reason": "test-only internals, not exported from mcp: DEFAULT_PAINT_SPEED, MAX_PACED_INPUT_POINTS, MAX_PAINT_POINTS, MIN_STROKE_SECONDS, densifyPolyline, executePaintRequest",
+            "files": [
+                "js/tests/history-remount.test.tsx",
+                "js/tests/mcp-paint-flipbook.test.tsx",
+                "js/tests/mcp-paint-paced.test.tsx",
+                "js/tests/mcp-paint-timelapse.test.tsx",
+                "js/tests/mcp-paint.test.tsx"
+            ]
+        },
+        "mcp/paintFill": {
+            "reason": "test-only internals, not exported from mcp: buildPolygonFillPolylines, countFillPoints, pointInPolygon",
+            "files": [
+                "js/tests/mcp-paint.test.tsx"
+            ]
+        },
+        "mcp/strokesFile": {
+            "reason": "test-only internals, not exported from mcp: MAX_STROKES_FILE_BYTES",
+            "files": [
+                "js/tests/mcp-paint.test.tsx"
+            ]
+        },
+        "mcp/tools": {
+            "reason": "test-only internals, not exported from mcp: graphActionTool, paintTool",
+            "files": [
+                "js/tests/mcp-paint-flipbook.test.tsx",
+                "js/tests/mcp-paint.test.tsx",
+                "js/tests/mcp-zoom-to-fit.test.tsx"
+            ]
+        },
+        "mcp/transport": {
+            "reason": "test-only internals, not exported from mcp: ensureToken, retireDiscoveryConnectionInfo",
+            "files": [
+                "js/tests/agent-runtime-file.test.tsx",
+                "js/tests/mcp-secret-files.test.tsx",
+                "js/tests/mcp-zero-config.test.tsx"
+            ]
+        },
+        "mcp/uiTools": {
+            "reason": "test-only internals, not exported from mcp: mapUiArgv, uiSurface",
+            "files": [
+                "js/tests/mcp-ui-cli.test.tsx"
+            ]
+        },
+        "node-graph/CodeSettingsPanel": {
+            "reason": "test-only internals, not exported from node-graph: errorChipText",
+            "files": [
+                "js/tests/sl-editor-assist.test.tsx"
+            ]
+        },
+        "node-graph/FillColorPicker": {
+            "reason": "test-only internals, not exported from node-graph: FillColorPicker",
+            "files": [
+                "js/tests/fill-color-picker.test.tsx"
+            ]
+        },
+        "node-graph/frame/FrameRulers": {
+            "reason": "test-only internal, not exported from node-graph: RULER_SIZE, the strips' thickness the tests press inside",
+            "files": [
+                "js/tests/frame-rulers-e2e.test.tsx"
+            ]
+        },
+        "node-graph/HistoryPopover": {
+            "reason": "test-only internals, not exported from node-graph: HistoryPopover",
+            "files": [
+                "js/tests/history-popover.test.tsx",
+                "js/tests/history-popover-tooltips.test.tsx",
+                "js/tests/preview-players-take-clock.test.tsx",
+                "js/tests/timelapse-dab-capture.test.tsx"
+            ]
+        },
+        "node-graph/ImageNodePillBlock": {
+            "reason": "test-only internal, not exported from node-graph: IMAGE_TITLE_PILL_HEIGHT",
+            "files": [
+                "js/tests/node-panel-z.test.tsx"
+            ]
+        },
+        "node-graph/LayersPopover": {
+            "reason": "test-only internals, not exported from node-graph: LayersPopover",
+            "files": [
+                "js/tests/frame-contents-row-gap.test.tsx",
+                "js/tests/layer-rename-inline-edit.test.tsx",
+                "js/tests/layer-thumbnail-drag-out.test.tsx",
+                "js/tests/layers-popover.test.tsx"
+            ]
+        },
+        "node-graph/MaterialLightPanel": {
+            "reason": "test-only internals, not exported from node-graph: DEFAULT_LIGHT_ANGLE, DEFAULT_LIGHT_ELEVATION, ELEVATION_MAX, clampElevation, domeOffsetToLight, lightToDomeOffset",
+            "files": [
+                "js/tests/material-light-controls.test.tsx"
+            ]
+        },
+        "node-graph/video/FrameFailureNote": {
+            "reason": "test-only internals, not exported from node-graph: FrameFailureNote",
+            "files": [
+                "js/tests/video-reader-retry.test.tsx"
+            ]
+        },
+        "node-graph/video/MonitorGizmoOverlay": {
+            "reason": "test-only internals, not exported from node-graph: MonitorGizmoOverlay, gestureEndsOnButtonlessMove",
+            "files": [
+                "js/tests/video-gizmo.test.tsx"
+            ]
+        },
+        "node-graph/Node": {
+            "reason": "test-only internals, not exported from node-graph: NODE_TITLE_PILL_HEIGHT, PILL_BELOW_GAP",
+            "files": [
+                "js/tests/node-panel-z.test.tsx"
+            ]
+        },
+        "node-graph/NodeBadges": {
+            "reason": "test-only internals, not exported from node-graph: ExportBadge, LayersBadge, TimelapseBadge",
+            "files": [
+                "js/tests/node-pill-tooltips.test.tsx"
+            ]
+        },
+        "node-graph/NodePanelLayer": {
+            "reason": "test-only internal, not exported from node-graph: placeSouthPanel, the pure placement rule AnchoredPanel uses",
+            "files": [
+                "js/tests/node-panel-placement.test.tsx"
+            ]
+        },
+        "node-graph/OmniAssetsTab": {
+            "reason": "test-only internals, not exported from node-graph: clearLivePreviewCache, getOrCreateLiveBrushPreview, groupAssetsBySource",
+            "files": [
+                "js/tests/omni-library-preview-cache.test.tsx",
+                "js/tests/omni-live-preview-leak.test.tsx",
+                "js/tests/omni-menu.test.tsx"
+            ]
+        },
+        "node-graph/ResizeCropDialog": {
+            "reason": "test-only internals, not exported from node-graph: CropDialog",
+            "files": [
+                "js/tests/image-node-controls.test.tsx",
+                "js/tests/resize-crop-pill-centering.test.tsx"
+            ]
+        },
+        "node-graph/ResizeDialog": {
+            "reason": "test-only internals, not exported from node-graph: ResizeDialog",
+            "files": [
+                "js/tests/image-node-controls.test.tsx",
+                "js/tests/resize-crop-pill-centering.test.tsx"
+            ]
+        },
+        "node-graph/flipbook/SplitSheetDialog": {
+            "reason": "test-only internals, not exported from node-graph: SplitSheetDialog",
+            "files": [
+                "js/tests/flipbook-node.test.tsx"
+            ]
+        },
+        "node-graph/TerminalNode": {
+            "reason": "test-only internals, not exported from node-graph: terminalCellSize",
+            "files": [
+                "js/tests/terminal-node.test.tsx",
+                "js/tests/terminal-resize.test.tsx"
+            ]
+        },
+        "node-graph/frame/TextFormatToolbar": {
+            "reason": "test-only internals, not exported from node-graph: FontDropdownPanel",
+            "files": [
+                "js/tests/text-format-toolbar.test.tsx"
+            ]
+        },
+        "node-graph/frame/VectorFrameHierarchy": {
+            "reason": "test-only internals, not exported from node-graph: VectorFrameTree",
+            "files": [
+                "js/tests/board-pointer-at-zoom.test.tsx",
+                "js/tests/vector-frame-hierarchy.test.tsx"
+            ]
+        },
+        "node-graph/frame/VectorFrameNode": {
+            "reason": "test-only internals, not exported from node-graph: VectorFrameNode, isTransparentColor",
+            "files": [
+                "js/tests/frame-background-none.test.tsx",
+                "js/tests/vector-frame-node.test.tsx",
+                "js/tests/vector-frame-pill.test.tsx",
+                "js/tests/vector-frame-scale.test.tsx"
+            ]
+        },
+        "node-graph/video/VideoMonitorNode": {
+            "reason": "test-only internals, not exported from node-graph: VideoMonitorNode",
+            "files": [
+                "js/tests/render-offer.test.tsx",
+                "js/tests/video-checker-cell-size.test.tsx",
+                "js/tests/video-monitor-audio-body.test.tsx",
+                "js/tests/video-monitor-click-select.test.tsx",
+                "js/tests/video-monitor-loop.test.tsx",
+                "js/tests/video-monitor-select-manipulate.test.tsx",
+                "js/tests/video-monitor-transparency-grid.test.tsx",
+                "js/tests/video-monitor-transport-accent.test.tsx",
+                "js/tests/video-monitor-volume-slider.test.tsx",
+                "js/tests/video-poll-render.test.tsx",
+                "js/tests/video-reader-retry.test.tsx"
+            ]
+        },
+        "node-graph/video/VideoProxyNode": {
+            "reason": "test-only internals, not exported from node-graph: VideoProxyNode",
+            "files": [
+                "js/tests/video-nodes.test.tsx",
+                "js/tests/video-proxy-cache.test.tsx",
+                "js/tests/video-proxy-preview.test.tsx"
+            ]
+        },
+        "node-graph/video/VideoRenderNode": {
+            "reason": "test-only internals, not exported from node-graph: VideoRenderNode",
+            "files": [
+                "js/tests/timelapse-node-layout.test.tsx",
+                "js/tests/video-checker-cell-size.test.tsx",
+                "js/tests/video-render.test.tsx"
+            ]
+        },
+        "node-graph/video/VideoTimelapseNode": {
+            "reason": "test-only internals, not exported from node-graph: VideoTimelapseNode",
+            "files": [
+                "js/tests/timelapse-asdrawn.test.tsx",
+                "js/tests/timelapse-async-capture.test.tsx",
+                "js/tests/timelapse-first-paint-resume.test.tsx",
+                "js/tests/timelapse-lazy-reopen.test.tsx",
+                "js/tests/timelapse-node-layout.test.tsx",
+                "js/tests/timelapse-reads-off-main.test.tsx",
+                "js/tests/video-timelapse-playback.test.tsx"
+            ]
+        },
+        "node-graph/addMalAsset": {
+            "reason": "test-only internals, not exported from node-graph: buildAddMalAssetPayload",
+            "files": [
+                "js/tests/add-mal-asset.test.tsx",
+                "js/tests/library-drop-run-state.test.tsx"
+            ]
+        },
+        "node-graph/copyAssetTransfers": {
+            "reason": "test-only internal, not exported from node-graph: copyAssetTransfers (the clone byte copy its hooks share, held to staging by clone-staging, #1081)",
+            "files": [
+                "js/tests/clone-staging.test.tsx"
+            ]
+        },
+        "node-graph/brushAutoPreview": {
+            "reason": "test-only internals, not exported from node-graph: getThumbnailVersion",
+            "files": [
+                "js/tests/brush-thumbnail-cascade.test.tsx"
+            ]
+        },
+        "node-graph/brush/brushRegenQueue": {
+            "reason": "test-only internals, not exported from node-graph: cancelBrushRegen, enqueueBrushRegen, hasBrushRegenPending",
+            "files": [
+                "js/tests/brush-regen-over-invalidation.test.tsx",
+                "js/tests/brush-regen-queue.test.tsx"
+            ]
+        },
+        "node-graph/brush/brushSectionStatus": {
+            "reason": "test-only internals, not exported from node-graph: getBrushSectionStatus",
+            "files": [
+                "js/tests/brush-advanced-polish.test.tsx"
+            ]
+        },
+        "node-graph/codeInputControls": {
+            "reason": "test-only internals, not exported from node-graph: codeInputControls, withCodeInputValue",
+            "files": [
+                "js/tests/sl-data-input.test.tsx",
+                "js/tests/sl-uniform-controls.test.tsx"
+            ]
+        },
+        "node-graph/controls/ButtonControl": {
+            "reason": "test-only internals, not exported from node-graph: ButtonControl",
+            "files": [
+                "js/tests/button-control-status.test.tsx"
+            ]
+        },
+        "node-graph/controls/HistogramStrip": {
+            "reason": "test-only internals, not exported from node-graph: gammaToHandleFraction, handleFractionToGamma",
+            "files": [
+                "js/tests/histogram-strip.test.tsx"
+            ]
+        },
+        "node-graph/fitToContent": {
+            "reason": "test-only internals, not exported from node-graph: CODE_FIT_NODE_TYPES, TEXT_FIT_NODE_TYPES, calculateCodeNodeFitSize, calculateTextNodeFitSize",
+            "files": [
+                "js/tests/fit-to-content.test.tsx"
+            ]
+        },
+        "node-graph/flipbookLayout": {
+            "reason": "test-only internals, not exported from node-graph: FLIPBOOK_CHROME_HEIGHT, FLIPBOOK_THUMB_SIZE",
+            "files": [
+                "js/tests/flipbook-node.test.tsx"
+            ]
+        },
+        "node-graph/flipbook/flipbookOnion": {
+            "reason": "test-only internals, not exported from node-graph: getOnionGhostTexture, invalidateOnionGhosts",
+            "files": [
+                "js/tests/flipbook-node.test.tsx"
+            ]
+        },
+        "node-graph/frame/frameGuides": {
+            "reason": "test-only internals, not exported from node-graph: readFrameGuides, addFrameGuide, moveFrameGuide, removeFrameGuide",
+            "files": [
+                "js/tests/frame-guides.test.ts"
+            ]
+        },
+        "node-graph/frame/frameMemberOrder": {
+            "reason": "test-only internal, not exported from node-graph: reorderSelection, the pure stacking-order math the keys write",
+            "files": [
+                "js/tests/frame-member-order-keys.test.tsx"
+            ]
+        },
+        "node-graph/frame/frameMemberPlacement": {
+            "reason": "test-only internals, not exported from node-graph: imageMemberPlacement, textMemberPlacement, MemberPlacement (the board's placement math, pinned against the matrix a native view draws)",
+            "files": [
+                "js/tests/frame-hierarchy-raster.test.tsx",
+                "js/tests/frame-member-flip.test.tsx",
+                "js/tests/frame-member-opacity.test.tsx"
+            ]
+        },
+        "node-graph/frame/frameMarquee": {
+            "reason": "test-only internal, not exported from node-graph: marqueeHits, what a board marquee picks (locked members left out, #1009)",
+            "files": [
+                "js/tests/frame-member-eye-lock.test.tsx"
+            ]
+        },
+        "node-graph/frame/frameSnapBounds": {
+            "reason": "test-only internal, not exported from node-graph: frameMemberBoxes, the snap targets (hidden and locked members left out, #1009), and frameAnchorPoints, the anchor-snap targets a turned path draws",
+            "files": [
+                "js/tests/frame-member-eye-lock.test.tsx",
+                "js/tests/frame-path-rotation.test.tsx"
+            ]
+        },
+        "node-graph/frame/frameSelectLevel": {
+            "reason": "test-only internal, not exported from node-graph: frameLevelPick, the pure Select All level",
+            "files": [
+                "js/tests/frame-select-all.test.tsx"
+            ]
+        },
+        "node-graph/frame/frameMemberSize": {
+            "reason": "test-only internal, not exported from node-graph: memberSize, resizeMember, groupSize, resizeGroup, the pure W / H math",
+            "files": [
+                "js/tests/frame-size-fields.test.tsx"
+            ]
+        },
+        "node-graph/hooks/liveFilterStroke": {
+            "reason": "test-only internals, not exported from node-graph: LiveFilterContext, flushLiveFilterTextures, refreshLiveFilters",
+            "files": [
+                "js/tests/live-filter-stroke.test.tsx"
+            ]
+        },
+        "node-graph/hooks/paintLivePointer": {
+            "reason": "test-only internals, not exported from node-graph: LEAD_ACTIVATE_PX, LIFT_CONFIRM_FRAMES, STALE_CLASSIFY_PX, STALE_MS, livePointerCatchup (and its pointer-source / uptime mock seams). test-helpers/strokePlayer.tsx: the #770 dab-oracle player, shared by dab-oracle and the #962 brush probe, drives livePointerCatchup on the case's own clock",
+            "files": [
+                "js/tests/brush-cursor.test.tsx",
+                "js/tests/dab-router-native.test.tsx",
+                "js/tests/paint-delete-mid-stroke.test.tsx",
+                "js/tests/paint-injected-input.test.tsx",
+                "js/tests/paint-live-pointer.test.tsx",
+                "js/tests/paint-take-determinism.test.tsx",
+                "js/tests/quickshape-live-edit.test.tsx",
+                "js/tests/quickshape-paint-clock.test.tsx",
+                "js/tests/scrub-confirm-held-stroke.test.tsx",
+                "js/tests/test-helpers/strokePlayer.tsx",
+                "js/tests/video-recorder.test.tsx"
+            ]
+        },
+        "node-graph/hooks/spotSource": {
+            "reason": "test-only internals, not exported from node-graph: pickCleanestSource",
+            "files": [
+                "js/tests/spot-source.test.tsx"
+            ]
+        },
+        "node-graph/frame/useFrameSnap": {
+            "reason": "test-only internals, not exported from node-graph: useFrameSnap, FrameSnapApi (the snap service mounted alone, to count what one Alt hover publishes)",
+            "files": [
+                "js/tests/frame-measure.test.tsx"
+            ]
+        },
+        "node-graph/frame/useMemberOrderKeys": {
+            "reason": "test-only internal, not exported from node-graph: ORDER_TO_FRONT_KEY, the per-platform key a test names",
+            "files": [
+                "js/tests/frame-member-order-keys.test.tsx"
+            ]
+        },
+        "node-graph/hooks/usePaintBridgeSurface": {
+            "reason": "test-only internals, not exported from node-graph: usePaintBridgeSurface",
+            "files": [
+                "js/tests/mcp-paint.test.tsx"
+            ]
+        },
+        "node-graph/hooks/usePainting": {
+            "reason": "test-only internals, not exported from node-graph: ScrubConfirmInfo, brushSettingsToCanvasStrokeOpts, usePainting",
+            "files": [
+                "js/tests/brush-settings-to-native-opts.test.tsx",
+                "js/tests/scrub-confirm-discard.test.tsx"
+            ]
+        },
+        "node-graph/hooks/useQuickShape": {
+            "reason": "test-only internals, not exported from node-graph: useQuickShape",
+            "files": [
+                "js/tests/quickshape-hook.test.tsx"
+            ]
+        },
+        "node-graph/hooks/useViewport": {
+            "reason": "test-only internals, not exported from node-graph: computeFitViewport",
+            "files": [
+                "js/tests/viewport-hook.test.tsx"
+            ]
+        },
+        "node-graph/nodeContextMenuExtras": {
+            "reason": "test-only internals, not exported from node-graph: imageNodeMenuItems, regroupImageNodeMenu",
+            "files": [
+                "js/tests/image-node-controls.test.tsx"
+            ]
+        },
+        "node-graph/nodeFactory": {
+            "reason": "test-only internals, not exported from node-graph: getPortLocalOffset",
+            "files": [
+                "js/tests/default-destination-drag.test.tsx"
+            ]
+        },
+        "node-graph/nodePreviewLayout": {
+            "reason": "test-only internals, not exported from node-graph: NODE_PREVIEW_PADDING_H, PREVIEW_CHECKER_SCREEN_PX, getMinimalBrushGeometry, getMinimalNodeGeometry, getNodePreviewLayout, previewCheckerCellSize",
+            "files": [
+                "js/tests/brush-minimal-painting.test.tsx",
+                "js/tests/node-minimal-mode.test.tsx",
+                "js/tests/node-preview.test.tsx",
+                "js/tests/subgraph-minimal-roundtrip.test.tsx"
+            ]
+        },
+        "node-graph/omniSearch": {
+            "reason": "test-only internals, not exported from node-graph: descriptionScore, fuzzyMatchWords, highlightRuns, queryTokens, scoreOmniEntry, scoreWordsEntry",
+            "files": [
+                "js/tests/omni-commands.test.tsx",
+                "js/tests/omni-families.test.tsx",
+                "js/tests/omni-menu.test.tsx"
+            ]
+        },
+        "node-graph/paramWiring": {
+            "reason": "test-only internals, not exported from node-graph: alignedParamWiring",
+            "files": [
+                "js/tests/graph-seed.test.tsx",
+                "js/tests/vec-driven-display.test.tsx"
+            ]
+        },
+        "node-graph/parseDimensions": {
+            "reason": "test-only internals, not exported from node-graph: parseDimensions",
+            "files": [
+                "js/tests/image-node-controls.test.tsx"
+            ]
+        },
+        "node-graph/penStrokeGeometry": {
+            "reason": "test-only internals, not exported from node-graph: getStrokeBBox, strokeOverlapsRect",
+            "files": [
+                "js/tests/pen-select.test.tsx"
+            ]
+        },
+        "node-graph/portPosition": {
+            "reason": "test-only internals, not exported from node-graph: computePortLocalPosition",
+            "files": [
+                "js/tests/node-capabilities.test.tsx",
+                "js/tests/subgraph-minimal-roundtrip.test.tsx"
+            ]
+        },
+        "node-graph/portableBrushSlot": {
+            "reason": "test-only internals, not exported from node-graph: buildPortableBrushSlot, userLibBrushRef",
+            "files": [
+                "js/tests/action-bar-portable-brush.test.tsx"
+            ]
+        },
+        "node-graph/signalPresets": {
+            "reason": "test-only internals, not exported from node-graph: SIGNAL_PRESETS, SPEECH_GATE_CHANNEL_NAME, buildSpeechGateSubgraph",
+            "files": [
+                "js/tests/depth-mirror.test.tsx",
+                "js/tests/omni-menu.test.tsx",
+                "js/tests/paste-node-refs.test.tsx",
+                "js/tests/signal-apply-subgraph.test.tsx",
+                "js/tests/signal-audio-e2e.test.tsx",
+                "js/tests/signal-channel-rename.test.tsx",
+                "js/tests/signal-drop-gesture.test.tsx",
+                "js/tests/signal-export-badge.test.tsx",
+                "js/tests/signal-first-use.test.tsx",
+                "js/tests/signal-live-bind.test.tsx",
+                "js/tests/signal-load-race.test.tsx",
+                "js/tests/signal-redirty-cost.test.tsx",
+                "js/tests/timeline-drop-ghost-regression.test.tsx"
+            ]
+        },
+        "node-graph/spawnPlacement": {
+            "reason": "test-only internals, not exported from node-graph: SPAWN_GAP, SPAWN_STEP, firstFreeSpot, groupClearOffset, nearestFreeSpot",
+            "files": [
+                "js/tests/brush-ring-over-node-chrome.test.tsx",
+                "js/tests/omni-menu.test.tsx",
+                "js/tests/wire-spawn-clear.test.tsx"
+            ]
+        },
+        "node-graph/stampPathStroke": {
+            "reason": "test-only internals, not exported from node-graph: resolveBakeTargetNode, resolveStampTargetNode, stampPathStroke",
+            "files": [
+                "js/tests/stamp-path-stroke.test.tsx",
+                "js/tests/stroke-coordinator-users.test.tsx"
+            ]
+        },
+        "node-graph/timelapseControls": {
+            "reason": "test-only internals, not exported from node-graph: buildTimelapseControlProps",
+            "files": [
+                "js/tests/timelapse-dab-capture.test.tsx"
+            ]
+        },
+        "node-graph/video/timelineChrome": {
+            "reason": "test-only internals, not exported from node-graph: computeJunctions",
+            "files": [
+                "js/tests/video-timeline-transitions.test.tsx"
+            ]
+        },
+        "node-graph/video/timelineView": {
+            "reason": "test-only internals, not exported from node-graph: loadTimelineViewState, markTimelineViewZoomed, saveTimelineViewState, useEmptyTimelineFit",
+            "files": [
+                "js/tests/timeline-drop-ghost-regression.test.tsx",
+                "js/tests/timeline-waveform-perf.test.tsx",
+                "js/tests/video-timeline-ui.test.tsx"
+            ]
+        },
+        "node-graph/types": {
+            "reason": "test-only internals, not exported from node-graph: MAX_NODE_HEIGHT, MAX_NODE_WIDTH, MIN_NODE_HEIGHT, MIN_NODE_WIDTH, RESIZE_HANDLE_SIZE",
+            "files": [
+                "js/tests/fit-to-content.test.tsx",
+                "js/tests/node-resize.test.tsx"
+            ]
+        },
+        "node-graph/video/videoFilmstrip": {
+            "reason": "test-only internals, not exported from node-graph: FILMSTRIP_DENSITY_DEBOUNCE_MS, getBestFilmstrip, getCachedFilmstrip, subscribeFilmstrip",
+            "files": [
+                "js/tests/video-filmstrip.test.tsx"
+            ]
+        },
+        "node-graph/videoNodeShared": {
+            "reason": "test-only internals, not exported from node-graph: AUDIO_FILE_EXTENSIONS, TIMELINE_CHROME, VIDEO_FILE_EXTENSIONS, bakeFeedNaturalSec, clipRectInRaster, computeTimelineLaneLayout, formatVideoTime, planTimelineDrop, posterBucketFor, resolveVideoDropSource, timeDrivenUpstream, timelineCompositionEndSec, timelineDropDurationSec, IMAGE_BAKE_NODE_TYPE, shouldSuffixAudioLabel, staleTimelineWireIds, timelineLeftEdgePortIds, videoTimelineHeight",
+            "files": [
+                "js/tests/node-graph-gesture-isolation.test.tsx",
+                "js/tests/node-panel-z.test.tsx",
+                "js/tests/signal-timeline-ports.test.tsx",
+                "js/tests/subgraph-time-seed.test.tsx",
+                "js/tests/timeline-add-undo.test.tsx",
+                "js/tests/timeline-stills.test.tsx",
+                "js/tests/timeline-time-driven-drop.test.tsx",
+                "js/tests/upstream-walk-subgraph.test.tsx",
+                "js/tests/subgraph-video-drop.test.tsx",
+                "js/tests/subgraph-render-drop.test.tsx",
+                "js/tests/timeline-drop-fed-video.test.tsx",
+                "js/tests/video-nodes.test.tsx",
+                "js/tests/video-render.test.tsx",
+                "js/tests/video-timeline-ui.test.tsx"
+            ]
+        },
+        "node-graph/videoWaveform": {
+            "reason": "test-only internals, not exported from node-graph: WAVEFORM_BINS, WaveformBars, getCachedPeaks, subscribeAudioPeaks, waveformBarHeights, waveformWindow",
+            "files": [
+                "js/tests/audio-audition-strip.test.tsx",
+                "js/tests/bench/timeline-waveform.bench.tsx",
+                "js/tests/timeline-waveform-perf.test.tsx",
+                "js/tests/video-monitor-audio-body.test.tsx",
+                "js/tests/video-waveform.test.tsx"
+            ]
+        },
+        "node-graph/wireSearch": {
+            "reason": "test-only internals, not exported from node-graph: nodeTypesCompatibleWithWire",
+            "files": [
+                "js/tests/omni-menu.test.tsx"
+            ]
+        },
+        "nodes/_drawSize": {
+            "reason": "test-only internals, not exported from nodes: drawSize, the generators' size rule",
+            "files": [
+                "js/tests/working-size.test.tsx"
+            ]
+        },
+        "nodes/_edges": {
+            "reason": "test-only internals, not exported from nodes: markTiles, edgeIndex",
+            "files": [
+                "js/tests/edges-wrap.test.tsx"
+            ]
+        },
+        "nodes/_gaussianBlur": {
+            "reason": "test-only internals, not exported from nodes: GAUSSIAN_KERNEL, gaussianBlurCPU",
+            "files": [
+                "js/tests/blur-reduced-size.test.tsx",
+                "js/tests/edges-wrap.test.tsx",
+                "js/tests/kernel-sweep-a.test.tsx"
+            ]
+        },
+        "nodes/_jfaDistance": {
+            "reason": "test-only internals, not exported from nodes: BEVEL_DIST_HEIGHT_KERNEL, BEVEL_DIST_NORMAL_KERNEL, JFA_BEVEL_NORMAL_KERNEL, JFA_DISTANCE_REMAP_KERNEL, JFA_SEED_KERNEL, JFA_STEP_KERNEL, chamferDistanceCPU",
+            "files": [
+                "js/tests/edges-wrap.test.tsx",
+                "js/tests/kernel-sweep-a.test.tsx"
+            ]
+        },
+        "nodes/_kernel": {
+            "reason": "test-only internals, not exported from nodes: LUMA_HELPER (defineFilterKernel is, from nodes)",
+            "files": [
+                "js/tests/ao-long-ray.test.tsx",
+                "js/tests/edges-wrap.test.tsx",
+                "js/tests/export-straight-alpha.test.tsx",
+                "js/tests/height-precision.test.tsx",
+                "js/tests/sl-parity.test.tsx"
+            ]
+        },
+        "nodes/_luma": {
+            "reason": "test-only internals, not exported from nodes: LUMA_PRELUDE_HLSL, LUMA_PRELUDE_MSL",
+            "files": [
+                "js/tests/kernel-sweep-a.test.tsx",
+                "js/tests/kernel-sweep-c.test.tsx",
+                "js/tests/lit-preview-hlsl-parity.test.tsx"
+            ]
+        },
+        "nodes/filters/_innerEffect": {
+            "reason": "test-only internals, not exported from nodes: INNER_COMPOSITE_KERNEL, INNER_INVERT_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-a.test.tsx"
+            ]
+        },
+        "nodes/filters/alphaMerge/definition": {
+            "reason": "test-only internals, not exported from nodes: ALPHA_MERGE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/ambientOcclusion/definition": {
+            "reason": "test-only internals, not exported from nodes: AO_KERNEL, AO_STEPS, ambientOcclusionNode",
+            "files": [
+                "js/tests/ao-long-ray.test.tsx",
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/autoLevels/definition": {
+            "reason": "test-only internals, not exported from nodes: REMAP_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/channelClamp/definition": {
+            "reason": "test-only internals, not exported from nodes: CHANNEL_CLAMP_KERNEL",
+            "files": [
+                "js/tests/kernel-single-source.test.tsx"
+            ]
+        },
+        "nodes/filters/channelMath/definition": {
+            "reason": "test-only internals, not exported from nodes: CHANNEL_MATH_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/channelMix/definition": {
+            "reason": "test-only internals, not exported from nodes: CHANNEL_MIX_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/channelShuffle/definition": {
+            "reason": "test-only internals, not exported from nodes: CHANNEL_SHUFFLE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/colorBalance/definition": {
+            "reason": "test-only internals, not exported from nodes: COLOR_BALANCE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/colorKey/definition": {
+            "reason": "test-only internals, not exported from nodes: COLOR_KEY_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/colorPalette/kmeans": {
+            "reason": "test-only internals, not exported from nodes: extractPalette",
+            "files": [
+                "js/tests/color-palette.test.tsx"
+            ]
+        },
+        "nodes/filters/colorSpaceCompose/definition": {
+            "reason": "test-only internals, not exported from nodes: COLOR_SPACE_COMPOSE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/colorSpaceDecompose/definition": {
+            "reason": "test-only internals, not exported from nodes: COLOR_SPACE_DECOMPOSE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/curvature/definition": {
+            "reason": "test-only internals, not exported from nodes: CURVATURE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/curves/definition": {
+            "reason": "test-only internals, not exported from nodes: CURVES_LUT_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/directionalWarp/definition": {
+            "reason": "test-only internals, not exported from nodes: DIRECTIONAL_WARP_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/dropShadow/definition": {
+            "reason": "test-only internals, not exported from nodes: SHADOW_ALPHA_KERNEL, SHADOW_COMPOSITE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-a.test.tsx"
+            ]
+        },
+        "nodes/filters/edgeDetect/definition": {
+            "reason": "test-only internals, not exported from nodes: EDGE_DETECT_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/floodFill/definition": {
+            "reason": "test-only internals, not exported from nodes: FF_COLORISE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/floodFillToRandomColor/definition": {
+            "reason": "test-only internals, not exported from nodes: FF_RANDOM_COLOR_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-b.test.tsx"
+            ]
+        },
+        "nodes/filters/gradientMap/definition": {
+            "reason": "test-only internals, not exported from nodes: GRADIENT_ALPHA_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/histogramRange/definition": {
+            "reason": "test-only internals, not exported from nodes: HISTOGRAM_RANGE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/histogramScan/definition": {
+            "reason": "test-only internals, not exported from nodes: HISTOGRAM_SCAN_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/luminance/definition": {
+            "reason": "test-only internals, not exported from nodes: LUMINANCE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/lightFromHeight/core": {
+            "reason": "test-only internals, not exported from nodes: lightFromHeightCPU (Light From Height's CPU twin, which the test holds the GPU to)",
+            "files": [
+                "js/tests/light-from-height.test.tsx"
+            ]
+        },
+        "nodes/filters/paintPlanes/core": {
+            "reason": "test-only internals, not exported from nodes: paintPlanesCPU (Paint Planes' CPU twin, which the test holds the GPU to)",
+            "files": [
+                "js/tests/paint-nodes.test.tsx"
+            ]
+        },
+        "nodes/filters/paintMottle/core": {
+            "reason": "test-only internals, not exported from nodes: paintMottleCPU (Paint Mottle's CPU twin, which the test holds the GPU to)",
+            "files": [
+                "js/tests/paint-nodes.test.tsx"
+            ]
+        },
+        "nodes/filters/huePatches/core": {
+            "reason": "test-only internals, not exported from nodes: huePatchesCPU (Hue Patches' CPU twin, which the test holds the GPU to)",
+            "files": [
+                "js/tests/paint-nodes.test.tsx"
+            ]
+        },
+        "nodes/_paintNoise": {
+            "reason": "test-only internals, not exported from nodes: paintNoiseFbm (the painted-texture nodes' tiling noise, which the test holds to tiling)",
+            "files": [
+                "js/tests/paint-nodes.test.tsx"
+            ]
+        },
+        "nodes/filters/frequencySplit/core": {
+            "reason": "test-only internals, not exported from nodes: frequencySplitPixel (the kernel's CPU twin, which the test holds the GPU to)",
+            "files": [
+                "js/tests/frequency-split.test.tsx"
+            ]
+        },
+        "nodes/filters/makeItTile/core": {
+            "reason": "test-only internals, not exported from nodes: makeItTileCPU, tileMask (Make It Tile's CPU twin, which the test holds the GPU to)",
+            "files": [
+                "js/tests/make-it-tile.test.tsx"
+            ]
+        },
+        "nodes/filters/matchHistogram/core": {
+            "reason": "test-only internals, not exported from nodes: buildMatchTable (the native table's JS twin, which the test holds the GPU to)",
+            "files": [
+                "js/tests/match-histogram.test.tsx"
+            ]
+        },
+        "nodes/filters/multiDirectionalWarp/definition": {
+            "reason": "test-only internals, not exported from nodes: MULTI_DIRECTIONAL_WARP_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/nonUniformBlur/definition": {
+            "reason": "test-only internals, not exported from nodes: NON_UNIFORM_BLUR_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/normalCombine/definition": {
+            "reason": "test-only internals, not exported from nodes: NORMAL_COMBINE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/normalMap/definition": {
+            "reason": "test-only internals, not exported from nodes: NORMAL_MAP_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/pixelate/definition": {
+            "reason": "test-only internals, not exported from nodes: PIXELATE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/posterize/definition": {
+            "reason": "test-only internals, not exported from nodes: POSTERIZE_KERNEL",
+            "files": [
+                "js/tests/kernel-single-source.test.tsx"
+            ]
+        },
+        "nodes/filters/premultiplyAlpha/definition": {
+            "reason": "test-only internals, not exported from nodes: PREMUL_ALPHA_KERNEL",
+            "files": [
+                "js/tests/kernel-single-source.test.tsx"
+            ]
+        },
+        "nodes/filters/resize/definition": {
+            "reason": "test-only internals, not exported from nodes: NEAREST_RESIZE_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/slopeBlur/definition": {
+            "reason": "test-only internals, not exported from nodes: SLOPE_BLUR_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/filters/tonemap/definition": {
+            "reason": "test-only internals, not exported from nodes: TONEMAP_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-c.test.tsx"
+            ]
+        },
+        "nodes/generators/pattern/definition": {
+            "reason": "test-only internals, not exported from nodes: PATTERN_KERNEL, patternColorUniforms, patternShaderForPlatform, patternTiles",
+            "files": [
+                "js/tests/edges-wrap.test.tsx",
+                "js/tests/kernel-parity.test.tsx",
+                "js/tests/kernel-sweep-a.test.tsx"
+            ]
+        },
+        "nodes/generators/plot/ast": {
+            "reason": "test-only internals, not exported from nodes: isEquation",
+            "files": [
+                "js/tests/plot-compiler.test.tsx",
+                "js/tests/plot-parser.test.tsx",
+                "js/tests/plot-sampler.test.tsx"
+            ]
+        },
+        "nodes/generators/plot/classifier": {
+            "reason": "test-only internals, not exported from nodes: classify",
+            "files": [
+                "js/tests/plot-classifier.test.tsx"
+            ]
+        },
+        "nodes/generators/plot/compiler": {
+            "reason": "test-only internals, not exported from nodes: compileExpression",
+            "files": [
+                "js/tests/plot-compiler.test.tsx",
+                "js/tests/plot-identifier-scope.test.tsx",
+                "js/tests/plot-sampler.test.tsx"
+            ]
+        },
+        "nodes/generators/plot/directives": {
+            "reason": "test-only internals, not exported from nodes: parsePlotDirectives",
+            "files": [
+                "js/tests/plot-directives.test.tsx"
+            ]
+        },
+        "nodes/generators/plot/mathRuntime": {
+            "reason": "test-only internals, not exported from nodes: MATH_ALIASES, MATH_FUNCTIONS",
+            "files": [
+                "js/tests/plot-compiler.test.tsx"
+            ]
+        },
+        "nodes/generators/plot/parser": {
+            "reason": "test-only internals, not exported from nodes: parsePlotSource",
+            "files": [
+                "js/tests/plot-classifier.test.tsx",
+                "js/tests/plot-compiler.test.tsx",
+                "js/tests/plot-identifier-scope.test.tsx",
+                "js/tests/plot-parser.test.tsx",
+                "js/tests/plot-sampler.test.tsx"
+            ]
+        },
+        "nodes/generators/plot/sampler": {
+            "reason": "test-only internals, not exported from nodes: sampleExplicitY",
+            "files": [
+                "js/tests/plot-sampler.test.tsx"
+            ]
+        },
+        "nodes/generators/plot/viewport": {
+            "reason": "test-only internals, not exported from nodes: applyAspectLock, niceTickInterval, pixelToWorld, tickPositions, worldToPixel",
+            "files": [
+                "js/tests/plot-viewport.test.tsx"
+            ]
+        },
+        "nodes/generators/sdfShape/sdf": {
+            "reason": "test-only internals, not exported from nodes: SHAPE_TYPES, SHAPE_TYPE_MAP, evaluateSDF, packShapeParams, parseHexColor, sdArc, sdBox, sdCircle, sdCross, sdEgg, sdEllipse, sdEquilateralTriangle, sdHeart, sdHexagon, sdIsoscelesTriangle, sdMoon, sdOctagon, sdPentagon, sdPie, sdRhombus, sdRing, sdRoundedBox, sdVesica",
+            "files": [
+                "js/tests/sdf-shape.test.tsx"
+            ]
+        },
+        "nodes/generators/sl/definition": {
+            "reason": "test-only internals, not exported from nodes: slNodeDiagnose, slNodeReadsTime",
+            "files": [
+                "js/tests/sl-editor.test.tsx",
+                "js/tests/sl-history.test.tsx",
+                "js/tests/sl-node.test.tsx",
+                "js/tests/sl-paste-glsl.test.tsx"
+            ]
+        },
+        "nodes/generators/sl/execute": {
+            "reason": "test-only internals, not exported from nodes: executeSL, slUniformBlob",
+            "files": [
+                "js/tests/sl-data-input.test.tsx",
+                "js/tests/sl-history.test.tsx",
+                "js/tests/sl-node.test.tsx",
+                "js/tests/sl-parity.test.tsx",
+                "js/tests/sl-tex2dlod.test.tsx"
+            ]
+        },
+        "nodes/generators/sl/history": {
+            "reason": "test-only internals, not exported from nodes: nextSLStep, slStepState",
+            "files": [
+                "js/tests/sl-history.test.tsx"
+            ]
+        },
+        "nodes/generators/sl/mipChain": {
+            "reason": "test-only internals, not exported from nodes: slMipChain",
+            "files": [
+                "js/tests/sl-ir6.test.tsx",
+                "js/tests/sl-parity.test.tsx",
+                "js/tests/sl-tex2dlod.test.tsx"
+            ]
+        },
+        "nodes/generators/splatterCircular/core": {
+            "reason": "test-only internals, not exported from nodes: computeIsoLinePlacements, computeSplatterPlacements, extractContour, flattenSplatterInstances",
+            "files": [
+                "js/tests/splatter-circular.test.tsx",
+                "js/tests/splatter-contour-parity.test.tsx"
+            ]
+        },
+        "nodes/generators/splatterCircular/definition": {
+            "reason": "test-only internals, not exported from nodes: DISTANCE_ISO_REMAP_KERNEL, LUMA_TO_ALPHA_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-a.test.tsx",
+                "js/tests/splatter-contour-parity.test.tsx"
+            ]
+        },
+        "nodes/imageHandles": {
+            "reason": "test-only internals, not exported from nodes: createCPUImageHandle, createGPUImageHandle, passThroughGPUHandle",
+            "files": [
+                "js/tests/image-snapshot-toggle.test.tsx",
+                "js/tests/light-from-height.test.tsx",
+                "js/tests/make-it-tile.test.tsx",
+                "js/tests/mesh-modify.test.tsx",
+                "js/tests/node-audit-correctness.test.tsx",
+                "js/tests/node-error-state.test.tsx",
+                "js/tests/node-perf-507.test.tsx",
+                "js/tests/node-structural-506.test.tsx",
+                "js/tests/paint-nodes.test.tsx",
+                "js/tests/scatter-angle.test.tsx",
+                "js/tests/scatter-atlas.test.tsx",
+                "js/tests/scatter-place.test.tsx",
+                "js/tests/scatter-spacing.test.tsx",
+                "js/tests/scatter-wrap-mask.test.tsx",
+                "js/tests/sl-data-input.test.tsx",
+                "js/tests/sl-tex2dlod.test.tsx",
+                "js/tests/subgraph-inner-error.test.tsx",
+                "js/tests/subgraph-stale-inner-error.test.tsx",
+                "js/tests/terrain-node.test.tsx",
+                "js/tests/transform-gizmo.test.tsx"
+            ]
+        },
+        "nodes/material/litPreview": {
+            "reason": "test-only internals, not exported from nodes: AMBIENT, DEFAULT_LIGHT_ANGLE, DEFAULT_LIGHT_ELEVATION, LIGHT_STRENGTH, MATERIAL_LIT_KERNEL, renderLitPreview",
+            "files": [
+                "js/tests/former-node-types.test.tsx",
+                "js/tests/kernel-parity.test.tsx",
+                "js/tests/kernel-sweep-a.test.tsx",
+                "js/tests/lit-preview-hlsl-parity.test.tsx",
+                "js/tests/material-albedo-colorspace.test.tsx",
+                "js/tests/material-and-preview-nodes.test.tsx",
+                "js/tests/node-execution-gpu.test.tsx"
+            ]
+        },
+        "nodes/material/materialBlend/definition": {
+            "reason": "test-only internals, not exported from nodes: ALBEDO_MASK_LERP_KERNEL, NORMAL_RNM_KERNEL",
+            "files": [
+                "js/tests/kernel-sweep-a.test.tsx"
+            ]
+        },
+        "nodes/shaderOutputFormat": {
+            "reason": "test-only internals, not exported from nodes: ShaderOutputFormat",
+            "files": [
+                "js/tests/export-straight-alpha.test.tsx",
+                "js/tests/kernel-parity.test.tsx",
+                "js/tests/kernel-sweep-a.test.tsx",
+                "js/tests/kernel-sweep-b.test.tsx",
+                "js/tests/kernel-sweep-c.test.tsx",
+                "js/tests/pipeline-format-preservation.test.tsx",
+                "js/tests/shader-output-format.test.tsx"
+            ]
+        },
+        "panels/PenLaserToolbar": {
+            "reason": "test-only internals, not exported from panels: LASER_COLORS, PEN_COLORS, PEN_SIZES",
+            "files": [
+                "js/tests/pen-laser-toolbar.test.tsx"
+            ]
+        },
+        "panels/toolSlots": {
+            "reason": "test-only internals, not exported from panels: TOOL_COMMANDS, TOOL_DEFS, TOOL_SLOTS",
+            "files": [
+                "js/tests/frame-tool-keys.test.tsx",
+                "js/tests/pen-path.test.tsx",
+                "js/tests/text-tool-slot.test.tsx"
+            ]
+        },
+        "pipeline-core/noise/voronoi": {
+            "reason": "test-only internals, not exported from pipeline-core: voronoi2DF2",
+            "files": [
+                "js/tests/noise-cells.test.tsx"
+            ]
+        },
+        "pipeline/NativePipelineEngine": {
+            "reason": "test-only internals, not exported from pipeline: encodeNodeOutputToNative, translateNativeOutputToNodeOutput",
+            "files": [
+                "js/tests/native-pipeline-engine.test.tsx"
+            ]
+        },
+        "pipeline/nativeOutputCodec": {
+            "reason": "test-only internals, not exported from pipeline: encodeNodeOutputToNative, translateNativeOutputToNodeOutput",
+            "files": [
+                "js/tests/edges-wrap.test.tsx",
+                "js/tests/mesh-material.test.tsx",
+                "js/tests/mesh-node.test.tsx",
+                "js/tests/mesh-slot-draw.test.tsx",
+                "js/tests/path-port-type.test.tsx",
+                "js/tests/signal-port-type.test.tsx",
+                "js/tests/skeleton-mesh-ports.test.tsx",
+                "js/tests/skeleton-node.test.tsx",
+                "js/tests/skeleton-wiring.test.tsx",
+                "js/tests/table-port-type.test.tsx"
+            ]
+        },
+        "pipeline/nativePipelineHelpers": {
+            "reason": "test-only internals, not exported from pipeline: publishInputHistogram, resolveExplicitSizeFromGraph",
+            "files": [
+                "js/tests/image-output-size.test.tsx",
+                "js/tests/input-histogram-async.test.tsx",
+                "js/tests/vector-frame-scale.test.tsx"
+            ]
+        },
+        "reconciler/enumResolvers": {
+            "reason": "test-only internals, not exported from reconciler: resolveAlignItems, resolveFillRule, resolveFlexDirection, resolveJustifyContent, resolveOverflow, resolvePosition, resolveResizeMode, resolveStrokeCap, resolveStrokeJoin",
+            "files": [
+                "js/tests/reconciler.test.tsx"
+            ]
+        },
+        "reconciler/styleApply/shared": {
+            "reason": "test-only internals, not exported from reconciler: cssAngleToEngineAngle, parseGradientString, parseLinearGradientString, splitTopLevelArgs",
+            "files": [
+                "js/tests/gradient-string-parsing.test.tsx"
+            ]
+        },
+        "components/styled-text-edit/useTextEditModel": {
+            "reason": "test-only internal, not exported from components: useTextEditModel, to run two edits in one React batch as one native dispatch does (#807)",
+            "files": [
+                "js/tests/styled-text-edit-one-batch.test.tsx"
+            ]
+        },
+        "node-graph/colorDropFill": {
+            "reason": "test-only internal, not exported from node-graph: executeHeadlessFloodFill, the MCP Color Drop fill the #1392 maze test drives end to end",
+            "files": [
+                "js/tests/color-drop-exact-1392.test.tsx"
+            ]
+        }
+    }
+}

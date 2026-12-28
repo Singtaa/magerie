@@ -1,0 +1,82 @@
+{
+  "ok": true,
+  "error": "",
+  "width": 64,
+  "height": 48,
+  "fps": 30,
+  "duration": 2,
+  "previewTransparent": false,
+  "droppedMissingSource": false,
+  "video": [
+    {
+      "lane": 0,
+      "path": "tiny-audio.mp4",
+      "mattePath": "",
+      "timelineStart": 0,
+      "duration": 1,
+      "sourceIn": 0,
+      "speed": 1,
+      "fit": "fit",
+      "tx": 0,
+      "ty": 0,
+      "scale": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "transformKeys": [],
+      "liveFilter": "",
+      "transitionGraphRef": "",
+      "transitionStart": 0,
+      "transitionDur": 0,
+      "transitionIncoming": -1
+    },
+    {
+      "lane": 0,
+      "path": "tiny.mp4",
+      "mattePath": "",
+      "timelineStart": 1,
+      "duration": 1,
+      "sourceIn": 0,
+      "speed": 1,
+      "fit": "fit",
+      "tx": 0,
+      "ty": 0,
+      "scale": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "transformKeys": [],
+      "liveFilter": "",
+      "transitionGraphRef": "",
+      "transitionStart": 0,
+      "transitionDur": 0,
+      "transitionIncoming": -1
+    }
+  ],
+  "audio": [
+    {
+      "path": "tiny-audio.mp4",
+      "timelineStart": 0,
+      "duration": 1,
+      "sourceIn": 0,
+      "speed": 1,
+      "gain": 1,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "volumeRamps": []
+    },
+    {
+      "path": "tiny.mp4",
+      "timelineStart": 1,
+      "duration": 1,
+      "sourceIn": 0,
+      "speed": 1,
+      "gain": 1,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "volumeRamps": []
+    }
+  ]
+}

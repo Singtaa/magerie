@@ -1,0 +1,11 @@
+#!/bin/sh
+# MAGERIE-AGENT-SHIM: `codex` typed in a Magerie Terminal node.
+# Only that shell has this folder (Resources/bin/agents) on its PATH, ahead
+# of everything else; a PATH entry or a link made at install names
+# Resources/bin or the magerie file, never this folder, so codex outside
+# Magerie is untouched. It runs `magerie codex`: the person's own codex, found
+# further down PATH, with this board attached over MCP. Arguments go on as
+# typed, the exit code comes back. With no board to reach, or
+# MAGERIE_AGENT_SHIM=off, the plain codex runs. The full path to the real codex
+# skips this file (which -a codex lists both).
+exec "$(dirname "$0")/../magerie" __agent codex "$@"

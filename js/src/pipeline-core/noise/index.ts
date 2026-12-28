@@ -1,0 +1,6 @@
+export { perlin2D, perlin2DFbm } from "./perlin"
+export { simplex2D, simplex2DFbm } from "./simplex"
+export { voronoi2D, voronoi2DFbm, voronoi2DEdges, voronoi2DCell } from "./voronoi"
+export { white2D, noiseToGray } from "./noise"
+export { shapedNoise2D, shapeOctave, warpPosition, tilePeriod, wrapInt } from "./shaping"
+export type { NoiseType, FractalMode, VoronoiMode, NoiseShapingOpts } from "./types"

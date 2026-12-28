@@ -1,0 +1,3454 @@
+{
+  "magerieCommit": "3375222a9",
+  "cases": [
+    {
+      "name": "normalMap/waves-s4-r0-wrap",
+      "node": "normalMap",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "strength": 4,
+        "flipY": false,
+        "smoothRadius": 0,
+        "edges": "wrap"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "normalMap/waves-s4-r0-wrap.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "normalMap/waves-s4-r4-wrap",
+      "node": "normalMap",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "strength": 4,
+        "flipY": false,
+        "smoothRadius": 4,
+        "edges": "wrap"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "normalMap/waves-s4-r4-wrap.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 8
+    },
+    {
+      "name": "normalMap/disc-s2-flipy-clamp",
+      "node": "normalMap",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "strength": 2,
+        "flipY": true,
+        "smoothRadius": 0,
+        "edges": "clamp"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "normalMap/disc-s2-flipy-clamp.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "slopeBlur/waves-by-disc-blur-wrap",
+      "node": "slopeBlur",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "intensity": 12,
+        "samples": 16,
+        "mode": "blur",
+        "edges": "wrap"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        },
+        "in-slope": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "slopeBlur/waves-by-disc-blur-wrap.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "slopeBlur/disc-by-waves-min-clamp",
+      "node": "slopeBlur",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "intensity": 8,
+        "samples": 8,
+        "mode": "min",
+        "edges": "clamp"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        },
+        "in-slope": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "slopeBlur/disc-by-waves-min-clamp.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 4
+    },
+    {
+      "name": "histogramScan/waves-p50-c20",
+      "node": "histogramScan",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "position": 0.5,
+        "contrast": 0.2
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "histogramScan/waves-p50-c20.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "histogramScan/waves-p30-c100",
+      "node": "histogramScan",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "position": 0.3,
+        "contrast": 1
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "histogramScan/waves-p30-c100.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "curvature/waves-both-wrap",
+      "node": "curvature",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "intensity": 1,
+        "mode": "both",
+        "edges": "wrap"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "curvature/waves-both-wrap.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "curvature/disc-convex-clamp",
+      "node": "curvature",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "intensity": 2,
+        "mode": "convex",
+        "edges": "clamp"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "curvature/disc-convex-clamp.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "ambientOcclusion/waves-r6-wrap",
+      "node": "ambientOcclusion",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "radius": 6,
+        "intensity": 1,
+        "samples": 16,
+        "edges": "wrap"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "ambientOcclusion/waves-r6-wrap.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "ambientOcclusion/disc-r8-clamp",
+      "node": "ambientOcclusion",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "radius": 8,
+        "intensity": 1.5,
+        "samples": 16,
+        "edges": "clamp"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "ambientOcclusion/disc-r8-clamp.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "autoLevels/disc-luminance",
+      "node": "autoLevels",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "mode": "luminance"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "autoLevels/disc-luminance.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "autoLevels/waves-per-channel",
+      "node": "autoLevels",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "mode": "perChannel"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "autoLevels/waves-per-channel.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "channelMath/waves-minus-disc-rgb",
+      "node": "channelMath",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "operation": "subtract",
+        "channels": "rgb"
+      },
+      "inputs": {
+        "in-a": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        },
+        "in-b": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "channelMath/waves-minus-disc-rgb.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "channelMath/waves-times-waves-rgb",
+      "node": "channelMath",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "operation": "multiply",
+        "channels": "rgb"
+      },
+      "inputs": {
+        "in-a": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        },
+        "in-b": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "channelMath/waves-times-waves-rgb.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "directionalWarp/waves-by-disc-a30-wrap",
+      "node": "directionalWarp",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "angle": 30,
+        "intensity": 6,
+        "bothWays": false,
+        "edges": "wrap"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        },
+        "in-intensity": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "directionalWarp/waves-by-disc-a30-wrap.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "directionalWarp/disc-by-waves-both-clamp",
+      "node": "directionalWarp",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "angle": 120,
+        "intensity": 4,
+        "bothWays": true,
+        "edges": "clamp"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        },
+        "in-intensity": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "directionalWarp/disc-by-waves-both-clamp.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "pixelate/waves-b4",
+      "node": "pixelate",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "blockSize": 4
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "pixelate/waves-b4.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "curves/waves-sand-points",
+      "node": "curves",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "channel": "rgb",
+        "preset": "custom",
+        "points": [
+          [
+            0,
+            0.15
+          ],
+          [
+            0.2,
+            0.44
+          ],
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.8,
+            0.56
+          ],
+          [
+            1,
+            0.88
+          ]
+        ]
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "curves/waves-sand-points.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "curves/alpha-sand-points",
+      "node": "curves",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "channel": "rgb",
+        "preset": "custom",
+        "points": [
+          [
+            0,
+            0.15
+          ],
+          [
+            0.2,
+            0.44
+          ],
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.8,
+            0.56
+          ],
+          [
+            1,
+            0.88
+          ]
+        ]
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-disc-alpha.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "curves/alpha-sand-points.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "curves/colour-s-curve",
+      "node": "curves",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "channel": "rgb",
+        "preset": "s-curve",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            0.25
+          ],
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.75,
+            0.75
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "curves/colour-s-curve.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "curves/colour-red-sand-points",
+      "node": "curves",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "channel": "red",
+        "preset": "custom",
+        "points": [
+          [
+            0,
+            0.15
+          ],
+          [
+            0.2,
+            0.44
+          ],
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.8,
+            0.56
+          ],
+          [
+            1,
+            0.88
+          ]
+        ]
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "curves/colour-red-sand-points.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "curves/waves-sand-board-points",
+      "node": "curves",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "channel": "rgb",
+        "preset": "custom",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.5,
+            0.1
+          ],
+          [
+            0.8,
+            0.42
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "curves/waves-sand-board-points.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "curves/colour-default",
+      "node": "curves",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "channel": "rgb",
+        "preset": "linear",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            0.25
+          ],
+          [
+            0.5,
+            0.5
+          ],
+          [
+            0.75,
+            0.75
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "curves/colour-default.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "materialLight/board-a135-e60",
+      "node": "materialLight",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "lightAngle": 135,
+        "lightElevation": 60,
+        "lightStrength": 0.9,
+        "ambient": 0.38
+      },
+      "inputs": {
+        "in-material": {
+          "node": "material",
+          "params": {
+            "roughness": 0.5,
+            "metallic": 0,
+            "ao": 1,
+            "opacity": 1,
+            "emissive": "#00000000"
+          },
+          "inputs": {
+            "in-albedo": {
+              "file": "inputs/colour-waves.bin",
+              "tiles": true
+            },
+            "in-normal": {
+              "file": "inputs/normal-waves.bin",
+              "tiles": true
+            },
+            "in-ao": {
+              "file": "inputs/height-disc.bin",
+              "tiles": false
+            },
+            "in-roughness": {
+              "file": "inputs/height-waves.bin",
+              "tiles": true
+            }
+          }
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "materialLight/board-a135-e60.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "materialLight/board-a270-e48",
+      "node": "materialLight",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "lightAngle": 270,
+        "lightElevation": 48,
+        "lightStrength": 0.95,
+        "ambient": 0.36
+      },
+      "inputs": {
+        "in-material": {
+          "node": "material",
+          "params": {
+            "roughness": 0.5,
+            "metallic": 0,
+            "ao": 1,
+            "opacity": 1,
+            "emissive": "#00000000"
+          },
+          "inputs": {
+            "in-albedo": {
+              "file": "inputs/colour-waves.bin",
+              "tiles": true
+            },
+            "in-normal": {
+              "file": "inputs/normal-waves.bin",
+              "tiles": true
+            },
+            "in-ao": {
+              "file": "inputs/height-disc.bin",
+              "tiles": false
+            },
+            "in-roughness": {
+              "file": "inputs/height-waves.bin",
+              "tiles": true
+            }
+          }
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "materialLight/board-a270-e48.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "materialLight/board-default",
+      "node": "materialLight",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "lightAngle": 135,
+        "lightElevation": 45,
+        "lightStrength": 1,
+        "ambient": 0.15
+      },
+      "inputs": {
+        "in-material": {
+          "node": "material",
+          "params": {
+            "roughness": 0.5,
+            "metallic": 0,
+            "ao": 1,
+            "opacity": 1,
+            "emissive": "#00000000"
+          },
+          "inputs": {
+            "in-albedo": {
+              "file": "inputs/colour-waves.bin",
+              "tiles": true
+            },
+            "in-normal": {
+              "file": "inputs/normal-waves.bin",
+              "tiles": true
+            },
+            "in-ao": {
+              "file": "inputs/height-disc.bin",
+              "tiles": false
+            },
+            "in-roughness": {
+              "file": "inputs/height-waves.bin",
+              "tiles": true
+            }
+          }
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "materialLight/board-default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "autoLevels/colour-luminance-default",
+      "node": "autoLevels",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "mode": "luminance"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "autoLevels/colour-luminance-default.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "hslAdjust/colour-sat10",
+      "node": "hslAdjust",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "hue": 0,
+        "saturation": 0.1,
+        "lightness": 0,
+        "targetHue": 0,
+        "targetRange": 180,
+        "targetFalloff": 0.5
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "hslAdjust/colour-sat10.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "hslAdjust/colour-sat25",
+      "node": "hslAdjust",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "hue": 0,
+        "saturation": 0.25,
+        "lightness": 0,
+        "targetHue": 0,
+        "targetRange": 180,
+        "targetFalloff": 0.5
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "hslAdjust/colour-sat25.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "hslAdjust/colour-sat0-default",
+      "node": "hslAdjust",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "hue": 0,
+        "saturation": 0,
+        "lightness": 0,
+        "targetHue": 0,
+        "targetRange": 180,
+        "targetFalloff": 0.5
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "hslAdjust/colour-sat0-default.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "gradient/radial-white-black",
+      "node": "gradient",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "type": "radial",
+        "colors": [
+          {
+            "position": 0,
+            "color": "#ffffff"
+          },
+          {
+            "position": 1,
+            "color": "#000000"
+          }
+        ],
+        "angle": 0,
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "gradient/radial-white-black.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "gradient/linear-white-202020-a90",
+      "node": "gradient",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "type": "linear",
+        "colors": [
+          {
+            "position": 0,
+            "color": "#ffffff"
+          },
+          {
+            "position": 1,
+            "color": "#202020"
+          }
+        ],
+        "angle": 90,
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "gradient/linear-white-202020-a90.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "gradient/linear-black-white-a0-default",
+      "node": "gradient",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "type": "linear",
+        "colors": [
+          {
+            "position": 0,
+            "color": "#000000"
+          },
+          {
+            "position": 1,
+            "color": "#ffffff"
+          }
+        ],
+        "angle": 0,
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "gradient/linear-black-white-a0-default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "gradient/linear-black-white-a90",
+      "node": "gradient",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "type": "linear",
+        "colors": [
+          {
+            "position": 0,
+            "color": "#000000"
+          },
+          {
+            "position": 1,
+            "color": "#ffffff"
+          }
+        ],
+        "angle": 90,
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "gradient/linear-black-white-a90.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "gradient/radial-white-303030",
+      "node": "gradient",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "type": "radial",
+        "colors": [
+          {
+            "position": 0,
+            "color": "#ffffff"
+          },
+          {
+            "position": 1,
+            "color": "#303030"
+          }
+        ],
+        "angle": 0,
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "gradient/radial-white-303030.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "mask/colour-by-disc-default",
+      "node": "mask",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "invert": false
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        },
+        "in-mask": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "mask/colour-by-disc-default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "channelMath/colour-minus-waves-rgb",
+      "node": "channelMath",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "operation": "subtract",
+        "channels": "rgb"
+      },
+      "inputs": {
+        "in-a": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        },
+        "in-b": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "channelMath/colour-minus-waves-rgb.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "channelMath/colour-plus-disc-rgb-default",
+      "node": "channelMath",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "operation": "add",
+        "channels": "rgb"
+      },
+      "inputs": {
+        "in-a": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        },
+        "in-b": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "channelMath/colour-plus-disc-rgb-default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "directionalWarp/waves-by-waves-a30-i20-wrap",
+      "node": "directionalWarp",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "angle": 30,
+        "intensity": 20,
+        "bothWays": false,
+        "edges": "wrap"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        },
+        "in-intensity": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "directionalWarp/waves-by-waves-a30-i20-wrap.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "directionalWarp/waves-by-waves-default",
+      "node": "directionalWarp",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "angle": 0,
+        "intensity": 20,
+        "bothWays": false,
+        "edges": "auto"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        },
+        "in-intensity": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "directionalWarp/waves-by-waves-default.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "solidColor/c8c8c8",
+      "node": "solidColor",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "color": "#c8c8c8ff",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "solidColor/c8c8c8.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "solidColor/1c200c",
+      "node": "solidColor",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "color": "#1c200cff",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "solidColor/1c200c.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "solidColor/default",
+      "node": "solidColor",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "color": "#808080",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "solidColor/default.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "alphaMerge/colour-by-disc-luma-default",
+      "node": "alphaMerge",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "alphaChannel": "luma"
+      },
+      "inputs": {
+        "in-rgb": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        },
+        "in-alpha": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "alphaMerge/colour-by-disc-luma-default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/circle-broad-s084-off",
+      "node": "sdfShape",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "shape": "circle",
+        "size": 0.84,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": -0.25,
+        "offsetY": -0.25,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/circle-broad-s084-off.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/ellipse-broad-s08-h074-off",
+      "node": "sdfShape",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "shape": "ellipse",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": -0.25,
+        "offsetY": 0.23,
+        "shapeWidth": 1,
+        "shapeHeight": 0.74,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/ellipse-broad-s08-h074-off.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/ellipse-broad-rot30",
+      "node": "sdfShape",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "shape": "ellipse",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 30,
+        "offsetX": -0.25,
+        "offsetY": 0.23,
+        "shapeWidth": 1,
+        "shapeHeight": 0.74,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/ellipse-broad-rot30.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/vesica-broad-96x64",
+      "node": "sdfShape",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "vesica",
+        "size": 1,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.92,
+        "vesicaHeight": 0.52,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 96,
+        "height": 64,
+        "stretch": true
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/vesica-broad-96x64.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/vesica-needle-72x14",
+      "node": "sdfShape",
+      "size": [
+        72,
+        14
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "vesica",
+        "size": 1,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.95,
+        "vesicaHeight": 0.22,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 72,
+        "height": 14,
+        "stretch": true
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/vesica-needle-72x14.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-circle-s08-96x64",
+      "node": "sdfShape",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "circle",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/iso-circle-s08-96x64.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-circle-s08-96x64-distance",
+      "node": "sdfShape",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "circle",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-distance",
+        "file": "sdfShape/iso-circle-s08-96x64-distance.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-vesica-broad-96x64",
+      "node": "sdfShape",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "vesica",
+        "size": 1,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.92,
+        "vesicaHeight": 0.52,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/iso-vesica-broad-96x64.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-vesica-broad-96x64-distance",
+      "node": "sdfShape",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "vesica",
+        "size": 1,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.92,
+        "vesicaHeight": 0.52,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-distance",
+        "file": "sdfShape/iso-vesica-broad-96x64-distance.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-vesica-needle-72x14",
+      "node": "sdfShape",
+      "size": [
+        72,
+        14
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "vesica",
+        "size": 1,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.95,
+        "vesicaHeight": 0.22,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 72,
+        "height": 14
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/iso-vesica-needle-72x14.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-vesica-needle-72x14-distance",
+      "node": "sdfShape",
+      "size": [
+        72,
+        14
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "vesica",
+        "size": 1,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.95,
+        "vesicaHeight": 0.22,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 72,
+        "height": 14
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-distance",
+        "file": "sdfShape/iso-vesica-needle-72x14-distance.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-ellipse-rot30-64x96",
+      "node": "sdfShape",
+      "size": [
+        64,
+        96
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "ellipse",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 30,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 1,
+        "shapeHeight": 0.74,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 64,
+        "height": 96
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/iso-ellipse-rot30-64x96.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-ellipse-rot30-64x96-distance",
+      "node": "sdfShape",
+      "size": [
+        64,
+        96
+      ],
+      "params": {
+        "bitDepth": "8",
+        "shape": "ellipse",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 30,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 1,
+        "shapeHeight": 0.74,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 64,
+        "height": 96
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-distance",
+        "file": "sdfShape/iso-ellipse-rot30-64x96-distance.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/iso-circle-s08-96x64-distance-f32",
+      "node": "sdfShape",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "bitDepth": "32",
+        "shape": "circle",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-distance",
+        "file": "sdfShape/iso-circle-s08-96x64-distance-f32.bin",
+        "format": "rgba32f",
+        "tiles": false
+      },
+      "tolerance": 0.03125
+    },
+    {
+      "name": "sdfShape/iso-vesica-broad-96x64-distance-f32",
+      "node": "sdfShape",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "bitDepth": "32",
+        "shape": "vesica",
+        "size": 1,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.92,
+        "vesicaHeight": 0.52,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-distance",
+        "file": "sdfShape/iso-vesica-broad-96x64-distance-f32.bin",
+        "format": "rgba32f",
+        "tiles": false
+      },
+      "tolerance": 0.03125
+    },
+    {
+      "name": "sdfShape/iso-vesica-needle-72x14-distance-f32",
+      "node": "sdfShape",
+      "size": [
+        72,
+        14
+      ],
+      "params": {
+        "bitDepth": "32",
+        "shape": "vesica",
+        "size": 1,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.95,
+        "vesicaHeight": 0.22,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 72,
+        "height": 14
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-distance",
+        "file": "sdfShape/iso-vesica-needle-72x14-distance-f32.bin",
+        "format": "rgba32f",
+        "tiles": false
+      },
+      "tolerance": 0.03125
+    },
+    {
+      "name": "sdfShape/iso-ellipse-rot30-64x96-distance-f32",
+      "node": "sdfShape",
+      "size": [
+        64,
+        96
+      ],
+      "params": {
+        "bitDepth": "32",
+        "shape": "ellipse",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 30,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 1,
+        "shapeHeight": 0.74,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 64,
+        "height": 96
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-distance",
+        "file": "sdfShape/iso-ellipse-rot30-64x96-distance-f32.bin",
+        "format": "rgba32f",
+        "tiles": false
+      },
+      "tolerance": 0.03125
+    },
+    {
+      "name": "sdfShape/circle-needle-s009-128",
+      "node": "sdfShape",
+      "size": [
+        128,
+        128
+      ],
+      "params": {
+        "shape": "circle",
+        "size": 0.09,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": -0.465,
+        "offsetY": -0.25,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 128,
+        "height": 128,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/circle-needle-s009-128.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/ellipse-rock-w032-h09-clear",
+      "node": "sdfShape",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "shape": "ellipse",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.32,
+        "shapeHeight": 0.9,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#00000000",
+        "transparentBackground": true,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/ellipse-rock-w032-h09-clear.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/ellipse-rock-black-h02-clear",
+      "node": "sdfShape",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "shape": "ellipse",
+        "size": 0.8,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 1,
+        "shapeHeight": 0.2,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#000000ff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#00000000",
+        "transparentBackground": true,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/ellipse-rock-black-h02-clear.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "sdfShape/default",
+      "node": "sdfShape",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "shape": "circle",
+        "size": 1.5,
+        "edgeBand": 0,
+        "rotation": 0,
+        "offsetX": 0,
+        "offsetY": 0,
+        "shapeWidth": 0.5,
+        "shapeHeight": 0.5,
+        "capsuleLength": 0.6,
+        "capsuleThickness": 0.3,
+        "cornerRadius": 0.05,
+        "angle": 270,
+        "thickness": 0.05,
+        "eggHeight": 0.45,
+        "eggBottomRadius": 0.3,
+        "eggTopRadius": 0.1,
+        "eggBulge": 0.75,
+        "moonDistance": 0.2,
+        "moonOuterRadius": 0.45,
+        "moonInnerRadius": 0.32,
+        "vesicaWidth": 0.5,
+        "vesicaHeight": 0.8,
+        "fillColor": "#ffffff",
+        "edgeColor": "#ff6b6b",
+        "backgroundColor": "#000000",
+        "transparentBackground": false,
+        "width": 32,
+        "height": 32,
+        "bitDepth": "8"
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "sdfShape/default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "channelShuffle/disc-alpha-aaa1",
+      "node": "channelShuffle",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "outR": "a",
+        "outG": "a",
+        "outB": "a",
+        "outA": "1"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-disc-alpha.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "channelShuffle/disc-alpha-aaa1.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "channelShuffle/disc-alpha-gbra",
+      "node": "channelShuffle",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "outR": "g",
+        "outG": "b",
+        "outB": "r",
+        "outA": "a"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-disc-alpha.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "channelShuffle/disc-alpha-gbra.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "channelShuffle/disc-alpha-default",
+      "node": "channelShuffle",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "outR": "r",
+        "outG": "g",
+        "outB": "b",
+        "outA": "a"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-disc-alpha.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "channelShuffle/disc-alpha-default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "distance/disc-t05-d140-inside-clamp",
+      "node": "distance",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "threshold": 0.5,
+        "maxDistance": 140,
+        "mode": "inside",
+        "edges": "clamp"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "distance/disc-t05-d140-inside-clamp.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "distance/disc128-t05-d140-inside-clamp",
+      "node": "distance",
+      "size": [
+        128,
+        128
+      ],
+      "params": {
+        "threshold": 0.5,
+        "maxDistance": 140,
+        "mode": "inside",
+        "edges": "clamp"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc-128.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "distance/disc128-t05-d140-inside-clamp.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "distance/disc128-t05-d140-outside-clamp",
+      "node": "distance",
+      "size": [
+        128,
+        128
+      ],
+      "params": {
+        "threshold": 0.5,
+        "maxDistance": 140,
+        "mode": "outside",
+        "edges": "clamp"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc-128.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "distance/disc128-t05-d140-outside-clamp.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "distance/disc-default",
+      "node": "distance",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "threshold": 0.5,
+        "maxDistance": 30,
+        "mode": "inside",
+        "edges": "auto"
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-disc.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "distance/disc-default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "threshold/low-waves-t0085",
+      "node": "threshold",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "threshold": 0.085,
+        "smooth": false,
+        "smoothness": 0.02
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-low-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "threshold/low-waves-t0085.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "threshold/waves-t05",
+      "node": "threshold",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "threshold": 0.5,
+        "smooth": false,
+        "smoothness": 0.02
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "threshold/waves-t05.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "threshold/waves-t072",
+      "node": "threshold",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "threshold": 0.72,
+        "smooth": false,
+        "smoothness": 0.02
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "threshold/waves-t072.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "threshold/waves-t05-smooth002",
+      "node": "threshold",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "threshold": 0.5,
+        "smooth": true,
+        "smoothness": 0.02
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/height-waves.bin",
+          "tiles": true
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "threshold/waves-t05-smooth002.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "threshold/colour-disc-alpha-default",
+      "node": "threshold",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "threshold": 0.5,
+        "smooth": false,
+        "smoothness": 0.02
+      },
+      "inputs": {
+        "in-image": {
+          "file": "inputs/colour-disc-alpha.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "threshold/colour-disc-alpha-default.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "composite/board-base-3-layers",
+      "node": "composite",
+      "size": [
+        32,
+        32
+      ],
+      "params": {},
+      "inputs": {
+        "in-base": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        },
+        "in-layer1": {
+          "file": "inputs/colour-disc-alpha.bin",
+          "tiles": false
+        },
+        "in-layer2": {
+          "file": "inputs/spots-alpha.bin",
+          "tiles": false
+        },
+        "in-layer3": {
+          "file": "inputs/stripes-alpha.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "composite/board-base-3-layers.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "composite/base-and-layer2",
+      "node": "composite",
+      "size": [
+        32,
+        32
+      ],
+      "params": {},
+      "inputs": {
+        "in-base": {
+          "file": "inputs/colour-waves.bin",
+          "tiles": true
+        },
+        "in-layer2": {
+          "file": "inputs/spots-alpha.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "composite/base-and-layer2.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "composite/layers-no-base",
+      "node": "composite",
+      "size": [
+        32,
+        32
+      ],
+      "params": {},
+      "inputs": {
+        "in-layer1": {
+          "file": "inputs/colour-disc-alpha.bin",
+          "tiles": false
+        },
+        "in-layer3": {
+          "file": "inputs/stripes-alpha.bin",
+          "tiles": false
+        }
+      },
+      "output": {
+        "port": "out-image",
+        "file": "composite/layers-no-base.bin",
+        "format": "rgba8",
+        "tiles": false
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/bricks-default-height",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 0,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.08,
+        "round": 0,
+        "heightJitter": 0,
+        "seed": 0,
+        "bitDepth": "8",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "tileGrid/bricks-default-height.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/bricks-default-random",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 0,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.08,
+        "round": 0,
+        "heightJitter": 0,
+        "seed": 0,
+        "bitDepth": "8",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-random",
+        "file": "tileGrid/bricks-default-random.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/bricks-default-uv",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 0,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.08,
+        "round": 0,
+        "heightJitter": 0,
+        "seed": 0,
+        "bitDepth": "8",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-uv",
+        "file": "tileGrid/bricks-default-uv.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/old-bond-height",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0.2,
+        "lengthJitter": 0.5,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.12,
+        "round": 0,
+        "heightJitter": 0.3,
+        "seed": 7,
+        "bitDepth": "8",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "tileGrid/old-bond-height.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/old-bond-random",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0.2,
+        "lengthJitter": 0.5,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.12,
+        "round": 0,
+        "heightJitter": 0.3,
+        "seed": 7,
+        "bitDepth": "8",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-random",
+        "file": "tileGrid/old-bond-random.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/old-bond-uv",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0.2,
+        "lengthJitter": 0.5,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.12,
+        "round": 0,
+        "heightJitter": 0.3,
+        "seed": 7,
+        "bitDepth": "8",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-uv",
+        "file": "tileGrid/old-bond-uv.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/squares-6x6-height",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 6,
+        "rows": 6,
+        "rowOffset": 0,
+        "offsetJitter": 0,
+        "lengthJitter": 0,
+        "sizeJitter": 0,
+        "jointWidth": 0.04,
+        "bevel": 0.05,
+        "round": 0,
+        "heightJitter": 0,
+        "seed": 0,
+        "bitDepth": "8",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "tileGrid/squares-6x6-height.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/pavers-64x48-height",
+      "node": "tileGrid",
+      "size": [
+        64,
+        48
+      ],
+      "params": {
+        "columns": 5,
+        "rows": 5,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 0,
+        "sizeJitter": 0.35,
+        "jointWidth": 0.1,
+        "bevel": 0.12,
+        "round": 0.7,
+        "heightJitter": 0.2,
+        "seed": 3,
+        "bitDepth": "8",
+        "width": 64,
+        "height": 48
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "tileGrid/pavers-64x48-height.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/pavers-64x48-random",
+      "node": "tileGrid",
+      "size": [
+        64,
+        48
+      ],
+      "params": {
+        "columns": 5,
+        "rows": 5,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 0,
+        "sizeJitter": 0.35,
+        "jointWidth": 0.1,
+        "bevel": 0.12,
+        "round": 0.7,
+        "heightJitter": 0.2,
+        "seed": 3,
+        "bitDepth": "8",
+        "width": 64,
+        "height": 48
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-random",
+        "file": "tileGrid/pavers-64x48-random.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/pavers-64x48-uv",
+      "node": "tileGrid",
+      "size": [
+        64,
+        48
+      ],
+      "params": {
+        "columns": 5,
+        "rows": 5,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 0,
+        "sizeJitter": 0.35,
+        "jointWidth": 0.1,
+        "bevel": 0.12,
+        "round": 0.7,
+        "heightJitter": 0.2,
+        "seed": 3,
+        "bitDepth": "8",
+        "width": 64,
+        "height": 48
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-uv",
+        "file": "tileGrid/pavers-64x48-uv.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/planks-96x64-height",
+      "node": "tileGrid",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "columns": 3,
+        "rows": 10,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 1,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0,
+        "round": 0,
+        "heightJitter": 0,
+        "seed": 11,
+        "bitDepth": "8",
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "tileGrid/planks-96x64-height.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/planks-96x64-random",
+      "node": "tileGrid",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "columns": 3,
+        "rows": 10,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 1,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0,
+        "round": 0,
+        "heightJitter": 0,
+        "seed": 11,
+        "bitDepth": "8",
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-random",
+        "file": "tileGrid/planks-96x64-random.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/planks-96x64-uv",
+      "node": "tileGrid",
+      "size": [
+        96,
+        64
+      ],
+      "params": {
+        "columns": 3,
+        "rows": 10,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 1,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0,
+        "round": 0,
+        "heightJitter": 0,
+        "seed": 11,
+        "bitDepth": "8",
+        "width": 96,
+        "height": 64
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-uv",
+        "file": "tileGrid/planks-96x64-uv.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/cobbles-128x96-height",
+      "node": "tileGrid",
+      "size": [
+        128,
+        96
+      ],
+      "params": {
+        "columns": 6,
+        "rows": 5,
+        "rowOffset": 0.5,
+        "offsetJitter": 0.5,
+        "lengthJitter": 0,
+        "sizeJitter": 0.6,
+        "jointWidth": 0.06,
+        "bevel": 0.08,
+        "round": 0.8,
+        "heightJitter": 0.25,
+        "seed": 5,
+        "bitDepth": "8",
+        "width": 128,
+        "height": 96
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "tileGrid/cobbles-128x96-height.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/cobbles-128x96-uv",
+      "node": "tileGrid",
+      "size": [
+        128,
+        96
+      ],
+      "params": {
+        "columns": 6,
+        "rows": 5,
+        "rowOffset": 0.5,
+        "offsetJitter": 0.5,
+        "lengthJitter": 0,
+        "sizeJitter": 0.6,
+        "jointWidth": 0.06,
+        "bevel": 0.08,
+        "round": 0.8,
+        "heightJitter": 0.25,
+        "seed": 5,
+        "bitDepth": "8",
+        "width": 128,
+        "height": 96
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-uv",
+        "file": "tileGrid/cobbles-128x96-uv.bin",
+        "format": "rgba8",
+        "tiles": true
+      },
+      "tolerance": 1
+    },
+    {
+      "name": "tileGrid/old-bond-f32-height",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0.2,
+        "lengthJitter": 0.5,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.12,
+        "round": 0,
+        "heightJitter": 0.3,
+        "seed": 7,
+        "bitDepth": "32",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "tileGrid/old-bond-f32-height.bin",
+        "format": "rgba32f",
+        "tiles": true
+      },
+      "tolerance": 0.0001220703125
+    },
+    {
+      "name": "tileGrid/old-bond-f32-random",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0.2,
+        "lengthJitter": 0.5,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.12,
+        "round": 0,
+        "heightJitter": 0.3,
+        "seed": 7,
+        "bitDepth": "32",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-random",
+        "file": "tileGrid/old-bond-f32-random.bin",
+        "format": "rgba32f",
+        "tiles": true
+      },
+      "tolerance": 0.0001220703125
+    },
+    {
+      "name": "tileGrid/old-bond-f32-uv",
+      "node": "tileGrid",
+      "size": [
+        32,
+        32
+      ],
+      "params": {
+        "columns": 4,
+        "rows": 8,
+        "rowOffset": 0.5,
+        "offsetJitter": 0.2,
+        "lengthJitter": 0.5,
+        "sizeJitter": 0,
+        "jointWidth": 0.06,
+        "bevel": 0.12,
+        "round": 0,
+        "heightJitter": 0.3,
+        "seed": 7,
+        "bitDepth": "32",
+        "width": 32,
+        "height": 32
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-uv",
+        "file": "tileGrid/old-bond-f32-uv.bin",
+        "format": "rgba32f",
+        "tiles": true
+      },
+      "tolerance": 0.0001220703125
+    },
+    {
+      "name": "tileGrid/pavers-f32-64x48-height",
+      "node": "tileGrid",
+      "size": [
+        64,
+        48
+      ],
+      "params": {
+        "columns": 5,
+        "rows": 5,
+        "rowOffset": 0.5,
+        "offsetJitter": 0,
+        "lengthJitter": 0,
+        "sizeJitter": 0.35,
+        "jointWidth": 0.1,
+        "bevel": 0.12,
+        "round": 0.7,
+        "heightJitter": 0.2,
+        "seed": 3,
+        "bitDepth": "32",
+        "width": 64,
+        "height": 48
+      },
+      "inputs": {},
+      "output": {
+        "port": "out-image",
+        "file": "tileGrid/pavers-f32-64x48-height.bin",
+        "format": "rgba32f",
+        "tiles": true
+      },
+      "tolerance": 0.0001220703125
+    }
+  ]
+}

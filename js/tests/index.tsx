@@ -1,0 +1,2302 @@
+// Magerie Test Entry Point
+// This file is bundled as test-bundle.js and loaded when --test flag is used
+//
+// The bootstrap (globalThis.bootstrap) lives in ./bootstrap so build.js file
+// mode (`--filter <test-file-name>`) can bundle one test file with the same
+// host contract. Keep this file to imports only, and keep "./bootstrap" the
+// LAST import: createApp() (reconciler) also assigns globalThis.bootstrap, and
+// at least one test module calls it at import time, so whichever assignment
+// evaluates last wins. First-imported, the test runner never starts and the
+// suite hangs until the 600s timeout.
+
+// Import all test files
+// FIRST, on purpose: this one must run before anything in the process joins
+// the COM multithreaded apartment, or it cannot see the Windows fresh-launch
+// image decode failure it pins (see the file's header).
+import "./image-reopen-fresh-process.test"
+// Phase 1: Core Input & Events
+import "./renderer2d.test"
+import "./renderer2d-frame-cost.test"
+import "./text-directive-ports.test"
+import "./javascript-node.test"
+import "./javascript-node-frames.test"
+import "./javascript-node-pixel-baseline.test"
+import "./script-anim.test"
+import "./script-anim-v2.test"
+import "./script-api.test"
+import "./script-api-texture.test"
+import "./script-draws-node.test"
+import "./script-past-slider.test"
+import "./ojplay-emit.test"
+import "./ojplay-tex-table.test"
+import "./ojplay-code-ui.test"
+import "./js-completions.test"
+import "./renderer2d-dispatch.test"
+import "./renderer2d-canvas2d-perf.test"
+import "./canvas2d-command-list.test"
+import "./blit-affine-rotation.test"
+import "./draw-canvas2d-backend.test"
+import "./resolution-directive-regression.test"
+import "./renderable-id-invalidation.test"
+import "./plot-parser.test"
+import "./plot-compiler.test"
+import "./plot-classifier.test"
+import "./plot-viewport.test"
+import "./plot-sampler.test"
+import "./plot-directives.test"
+import "./plot-integration.test"
+import "./plot-time-definitions.test"
+import "./node-capabilities.test"
+import "./canvas2d-arcTo.test"
+import "./font-metrics-zero-answer.test"
+import "./canvas2d-gradients.test"
+import "./canvas2d-gradient-stops.test"
+import "./canvas2d-gradient-geometry.test"
+import "./canvas2d-color-parser.test"
+import "./canvas2d-transform.test"
+import "./canvas2d-context.test"
+import "./canvas2d-recorder.test"
+import "./canvas2d-pathFlatten.test"
+import "./canvas2d-strokeFlatten.test"
+import "./vector-fit.test"
+import "./vector-transform.test"
+import "./vector-path-tool.test"
+import "./vector-path-edit.test"
+import "./vector-shapes.test"
+import "./vector-arc.test"
+import "./vector-arc-keys.test"
+import "./frame-arc.test"
+import "./frame-arc-keys.test"
+import "./vector-points.test"
+import "./vector-mirror-bend.test"
+import "./vector-mirror-shape-key.test"
+import "./vector-pen-draft.test"
+import "./pen-path.test"
+import "./frame-snap.test"
+import "./frame-guides.test"
+import "./frame-rulers-e2e.test"
+import "./frame-snap-e2e.test"
+import "./vector-toolbar.test"
+import "./text-layout-idempotence.test"
+import "./stamp-path-stroke.test"
+import "./vector-bake.test"
+import "./markdown-renderer-migration.test"
+import "./markdown-renderer-node.test"
+import "./input.test"
+import "./gesture-receipts.test"
+import "./gesture-fidelity.test"
+import "./paint-proof.test"
+import "./pointer-events.test"
+import "./keyboard.test"
+
+// Phase 2: Component State & Interactions
+import "./pressable.test"
+import "./run-button.test"
+import "./breadcrumb-hover.test"
+import "./subgraph-empty-state.test"
+import "./subgraph-inline-edit.test"
+import "./subgraph-port-reorder.test"
+import "./subgraph-one-name.test"
+import "./subgraph-sidecar-integrity.test"
+import "./brush-discovery.test"
+import "./brush-clone.test"
+import "./brush-buildup.test"
+import "./brush-grain-height.test"
+import "./airbrush-flow-size.test"
+import "./brush-grain-multiply-filter.test"
+import "./brush-grain-pencil-filtered.test"
+import "./brush-grain-movement.test"
+import "./brush-paint-tuning.test"
+import "./brush-grain-plumbing.test"
+import "./brush-textured-stamp-aa.test"
+import "./brush-shape-roundness-flip.test"
+import "./mal-grain-render.test"
+import "./mal-brush-live-tip.test"
+import "./text-input.test"
+import "./caret-take-clock.test"
+import "./text-input-overflow.test"
+import "./text-input-ime.test"
+import "./win32-key-messages.test"
+import "./win32-pointer-messages.test"
+import "./win32-mouse-pressure.test"
+import "./win32-wintab.test"
+import "./pen-coalesce.test"
+import "./win32-pen-eraser.test"
+import "./mac-tablet-eraser.test"
+import "./pen-eraser-end.test"
+import "./win32-text-size.test"
+import "./text-input-trailing-newline.test"
+import "./text-input-autogrow-fit.test"
+import "./text-input-wrap-path-stability.test"
+import "./scroll-view.test"
+import "./state.test"
+
+// Phase 3: Layout & Transforms
+import "./transforms.test"
+import "./clipping.test"
+import "./layout.test"
+
+// Phase 4: Animation System
+import "./shared-value.test"
+import "./transitions.test"
+import "./use-animation.test"
+
+// Phase 5: Higher-Level Components
+// Note: These tests mount their own harnesses and should be last
+import "./flatlist.test"
+import "./context-menu.test"
+import "./context-menu-placement.test"
+import "./confirm-dialog.test"
+import "./document-trust-dialog.test"
+import "./dialog-lifetime.test"
+import "./dialog-callback-liveness.test"
+import "./dialog-expectations.test"
+import "./eyedropper-windows.test"
+import "./board-empty-hint.test"
+import "./alt-to-pick.test"
+import "./subgraph-stale-inner-error.test"
+import "./board-dropdown-overlay.test"
+import "./board-dropdown-reclick.test"
+import "./focus-cleanup.test"
+import "./overlay-focus.test"
+import "./text-input-focus-unmount.test"
+import "./text-input-flag-exits.test"
+import "./key-diag.test"
+import "./scrub-confirm-held-stroke.test"
+import "./paint-unmount-owned-log.test"
+import "./paint-injected-input.test"
+import "./export-modal.test"
+import "./export-formats.test"
+import "./export-exr-float-1250.test"
+import "./export-node.test"
+import "./export-straight-alpha.test"
+import "./export-alpha-input.test"
+import "./export-path-confirm.test"
+import "./image.test"
+import "./image-tint-luminance.test"
+import "./path.test"
+import "./marching-ants.test"
+import "./marching-ants-take-clock.test"
+import "./preview-players-take-clock.test"
+import "./lasso-tool.test"
+import "./lasso-boolean-ops.test"
+import "./lasso-clipping.test"
+import "./lasso-unclip.test"
+import "./lasso-per-node-mask.test"
+import "./lasso-blit-bindings.test"
+import "./lasso-lift.test"
+import "./lasso-delete-action.test"
+import "./lasso-invert.test"
+import "./lasso-overlay-rect.test"
+import "./lasso-floating-drag-hook.test"
+import "./lasso-toolbar-transform.test"
+import "./lasso-transform-hook.test"
+import "./lasso-transform-overlay.test"
+import "./lasso-transform-flip.test"
+import "./transform-small-box.test"
+import "./lasso-transform-commit.test"
+import "./lasso-brush-clip.test"
+import "./lasso-selection-context-menu.test"
+import "./lasso-pixel-clipboard.test"
+import "./paste-returns-tool.test"
+import "./inpaint-progress-indicator.test"
+import "./live-filter-stroke.test"
+import "./live-filter-stroke-e2e.test"
+import "./layer-filter-timelapse.test"
+import "./visual-inspection.test"
+
+// Phase 6: File System
+import "./fs-native.test"
+import "./fs-delete-links.test"
+
+// Phase 8: Command System
+import "./commands.test"
+import "./command-menu-integration.test"
+
+// Phase 9: BlobStore & Document System
+import "./document.test"
+import "./draft.test"
+import "./long-paths.test"
+import "./media-long-paths.test"
+import "./session-log.test"
+import "./draft-failure.test"
+import "./recovery-gaps-notice.test"
+import "./dev-app-data.test"
+import "./agent-dir-test-isolation.test"
+import "./test-temp-root.test"
+import "./test-user-library-root.test"
+import "./volume-kind.test"
+import "./working-copy.test"
+import "./working-copy-document.test"
+import "./working-copy-two-machines.test"
+import "./draft-session-lifetime.test"
+import "./graph-container.test"
+import "./board-scanner.test"
+import "./wrap-document-as-subgraph.test"
+import "./import-subgraph-asset-ids.test"
+import "./convert-to-subgraph.test"
+import "./export-open-ports.test"
+import "./assets-resolver.test"
+import "./mal-loader.test"
+import "./mal-resolver.test"
+import "./mal-image-roundtrip.test"
+import "./user-library.test"
+import "./library-drop-run-state.test"
+import "./scrub-userlib-refs.test"
+
+// Phase 10: Node Graph
+import "./infinite-grid.test"
+import "./transform-nested-scale-drag.test"
+import "./node-graph-connections.test"
+import "./node-graph-unmount-timers.test"
+import "./connection-pointer-disabled-in-brush-mode.test"
+import "./node-selection.test"
+import "./selection-groups.test"
+import "./view-transition.test"
+import "./node-fit-port-dots.test"
+import "./node-fit-port-dots-winproc.test"
+import "./document-open-autoframe.test"
+import "./document-board-view.test"
+import "./document-save-request.test"
+import "./save-on-close-outcome.test"
+import "./omni-menu.test"
+import "./omni-commands.test"
+import "./omni-families.test"
+import "./node-resize.test"
+import "./node-graph-gesture-isolation.test"
+import "./param-layout-no-board-render.test"
+import "./board-param-commit-renders.test"
+import "./board-skeleton-mount.test"
+import "./fit-to-content.test"
+import "./fit-many-nodes.test"
+import "./system-fonts.test"
+import "./text-object-model.test"
+import "./node-parameters.test"
+import "./node-param-groups.test"
+import "./node-stored-height.test"
+import "./node-preview.test"
+import "./node-minimal-mode.test"
+import "./node-rename.test"
+import "./text-node-edit.test"
+import "./text-node.test"
+import "./text-video-overlay-e2e.test"
+
+// Phase 11: Hit Testing Improvements
+import "./hit-testing.test"
+import "./path-hit-slop.test"
+import "./path-gestures.test"
+import "./scroll-hit-testing.test"
+import "./core-json.test"
+import "./scroll-dnd.test"
+
+// Phase 12: Titlebar Layout
+
+// Phase 13: Keybindings System
+import "./keybindings.test"
+import "./key-layouts.test"
+import "./key-window-deactivate.test"
+import "./os-key-path.test"
+import "./space-pan-on-node.test"
+import "./pointer-buttons.test"
+import "./focus-after-unmount.test"
+import "./key-repeat-ime.test"
+
+// Phase 14: Shortcut Hints
+import "./shortcut-hints.test"
+
+// Phase 16: Noise Algorithms
+import "./noise.test"
+
+// Phase 18: App Shell
+
+// Phase 19: UI Components
+import "./slider.test"
+import "./number-drag-pins.test"
+import "./slider-log-track.test"
+import "./number-node-range.test"
+import "./number-drag-pixels.test"
+import "./seed-node.test"
+import "./button.test"
+
+// Phase 20: Node Graph V2 (undo/redo)
+import "./keybinding-integration.test"
+import "./board-field-keys.test"
+import "./text-input-flag-lifetime.test"
+import "./frame-enter-yields.test"
+import "./board-modal-keys.test"
+import "./board-escape-declines.test"
+import "./key-dispatch-rules.test"
+import "./key-scopes-stack.test"
+import "./field-text-scope.test"
+import "./key-scopes-widgets.test"
+import "./key-scopes-edit.test"
+import "./key-scopes-members.test"
+import "./key-scopes-nodes.test"
+import "./key-scopes-commands.test"
+import "./key-scopes-board.test"
+import "./key-scopes.test"
+import "./node-key-declarations.test"
+import "./member-key-declarations.test"
+import "./space-tap-play.test"
+import "./shortcuts-by-scope.test"
+import "./tooltip-live-keys.test"
+import "./node-graph-delete.test"
+import "./graph-history-hook.test"
+import "./node-graph-v2-undo.test"
+import "./action-log.test"
+import "./action-bar.test"
+import "./action-bar-migration.test"
+import "./action-bar-ui.test"
+import "./action-bar-look.test"
+import "./text-align-cap-centering.test"
+import "./action-bar-paint-recall.test"
+import "./action-bar-portable-brush.test"
+import "./action-bar-tool-bind.test"
+import "./action-bar-view-bars.test"
+import "./action-bar-mesh-commands.test"
+import "./action-bar-board-commands.test"
+import "./action-bar-editor.test"
+import "./action-bar-scene.test"
+import "./action-bar-cells.test"
+import "./internal-drag-context.test"
+import "./paint-redo-integration.test"
+import "./history-popover.test"
+import "./history-popover-tooltips.test"
+import "./image-scrub-playback.test"
+import "./history-cap-merge-redo-bugs.test"
+import "./layer-delete-undo.test"
+import "./merge-down-keeps-picture.test"
+import "./layer-op-paint-version.test"
+import "./layer-filter-subcache-e2e.test"
+import "./paint-frame-batching.test"
+import "./paint-live-pointer.test"
+import "./paint-take-determinism.test"
+import "./dab-oracle.test"
+import "./mark-instrument.test"
+import "./dab-router-native.test"
+import "./active-strokes.test"
+import "./make-it-tile.test"
+import "./light-from-height.test"
+import "./paint-nodes.test"
+import "./match-histogram.test"
+import "./frequency-split.test"
+import "./paint-delete-mid-stroke.test"
+import "./layer-op-scope.test"
+import "./layer-drag-modifiers.test"
+import "./image-node-checker-size.test"
+import "./mouse-pressure.test"
+import "./scrubber-tracks-undo.test"
+import "./scrubber-tracks-layer-ops.test"
+import "./scrubber-undo-integration.test"
+import "./opacity-strokes-bug.test"
+
+// Phase 21: NodeGraph Actions (undo/redo for controls)
+import "./node-graph-actions.test"
+
+// Phase 22: NodeGraph Test Utilities (autonomous testing infrastructure)
+import "./node-graph-test-utils.test"
+
+// Phase 23: Box Selection
+import "./node-graph-box-select.test"
+
+// Phase 24: Node Types Verification
+import "./node-types.test"
+
+// Phase 24b: Time Node
+import "./time-node.test"
+
+// Phase 25b: Text Centering
+import "./text-centering.test"
+
+// Phase 25: Resizable Divider
+import "./resizable-divider.test"
+
+// Phase 26: .mage Format v2
+import "./mage-no-sidecars.test"
+import "./node-migration.test"
+
+// Phase 27: Transform Hit Testing
+import "./transform-hit-test.test"
+
+// Phase 28: ImageNode
+import "./image-node.test"
+import "./image-node-canvas-zoom-filter.test"
+import "./image-rendering-pixelated.test"
+
+// Phase 29: Frame Debugger
+import "./frame-debugger.test"
+import "./snapshot-style.test"
+
+// Phase 30: Text Selection
+import "./text-selection.test"
+
+// Phase 32: SDF Shapes & SVG
+import "./sdf-shape.test"
+import "./sdf-shape-aspect-1213.test"
+import "./shape-arc-sweep.test"
+import "./bevel-height-1214.test"
+import "./wired-param-migration.test"
+import "./svg-multipath.test"
+
+// Phase 33: Nested Describe
+import "./nested-describe.test"
+
+// Phase 34: Hook Unit Tests
+import "./viewport-hook.test"
+import "./drag-hook.test"
+import "./rotate-hook.test"
+import "./node-shell-hook.test"
+
+// Phase 35: Additional UI Components
+import "./icon.test"
+import "./icon-fill-fringe.test"
+import "./icon-aa-regression.test"
+import "./icon-thin-stroke-aa.test"
+import "./backdrop-blur.test"
+import "./caption-pill-snap.test"
+import "./layer-id-source.test"
+import "./text-offscreen-cull.test"
+import "./element-map-release.test"
+import "./image-element-release.test"
+import "./image-transparency-checker.test"
+import "./press-holder-unmount.test"
+import "./pen-eyedropper-press.test"
+import "./clipboard-native.test"
+import "./clipboard-image-source-url.test"
+import "./clipboard-cf-html.test"
+import "./clipboard-raw-image.test"
+import "./lit-preview-hlsl-parity.test"
+import "./apply-opened-document.test"
+import "./annotations-without-strokes.test"
+import "./use-document-open.test"
+import "./transitions-width.test"
+import "./animation-take-clock.test"
+import "./hover-after-capture.test"
+import "./pen-tool.test"
+import "./pen-select.test"
+import "./laser-pointer-overlay.test"
+import "./laser-capture-system-clipboard.test"
+import "./laser-capture-views.test"
+import "./tooltip-hud.test"
+import "./tooltip-description-wrap.test"
+import "./node-pill-tooltips.test"
+import "./body-text.test"
+import "./svg-component.test"
+
+// Phase 36: Node Definition Tests
+import "./node-definitions.test"
+import "./node-default-params.test"
+
+// Phase 37: ReorderableList
+import "./reorderable-list.test"
+
+// Phase 38: Reconciler & Graph Model
+import "./reconciler.test"
+import "./reconciler-hide-instance.test"
+import "./graph-model.test"
+import "./asset-gc-retained-graphs.test"
+
+// Phase 39: TextEditor, Controls, Settings, Theme
+import "./theme.test"
+import "./theme-node-body-contrast.test"
+import "./settings.test"
+import "./settings-page.test"
+import "./board-aids-settings.test"
+import "./recipe-settings.test"
+import "./property-panel.test"
+import "./recipe-node-anatomy.test"
+import "./recipe-toolbar-gallery.test"
+import "./recipe-node-list.test"
+import "./ui-audit-gallery.test"
+import "./ui-audit-ink.test"
+import "./keycap-ink.test"
+import "./keycap-ink-app.test"
+import "./rounded-rect-pill.test"
+import "./per-corner-radius.test"
+import "./node-controls.test"
+import "./node-slider-zoom.test"
+
+// Phase 40: Painting System
+import "./stroke-coordinator.test"
+import "./stroke-coordinator-settle.test"
+import "./stroke-coordinator-binding.test"
+import "./safe-js-call-takes.test"
+import "./stroke-route-b.test"
+import "./stroke-coordinator-users.test"
+import "./stroke-settle-lifecycle.test"
+import "./painting-integration.test"
+import "./quickshape-recognizer.test"
+import "./quickshape-replay.test"
+import "./quickshape-hook.test"
+import "./quickshape-live-edit.test"
+import "./quickshape-paint-clock.test"
+
+// Phase 42: Image Node Controls
+import "./image-node-controls.test"
+import "./resize-crop-pill-centering.test"
+
+// Phase 43: Compositing Layer (Group Opacity)
+import "./compositing.test"
+
+// Phase 45: Testing Utilities (self-tests for new infrastructure)
+import "./testing-utils.test"
+
+// Phase 46: Viewport Culling
+import "./viewport-culling.test"
+
+// Phase 47: Deep Node Execution Tests
+import "./node-execution-deep.test"
+
+// Phase 48: GPU Node Execution
+import "./node-execution-gpu.test"
+import "./flood-fill-large-regions.test"
+import "./health-globe.test"
+import "./health-globe-subgraph.test"
+import "./subgraph-load-execute.test"
+import "./subgraph-offmain-load-execute.test"
+
+// Phase 49: Pipeline End-to-End
+import "./pipeline-e2e.test"
+import "./param-driven-ports.test"
+import "./graph-seed.test"
+import "./working-size.test"
+import "./curve-node.test"
+import "./curve-playhead-write.test"
+import "./curve-filter-interior.test"
+import "./transition-child-graph.test"
+import "./pipeline-pending-retain.test"
+import "./pipeline-unmount-dispose.test"
+import "./pipeline-flush-pending.test"
+
+// Phase 51: Warp Node
+import "./warp-node.test"
+
+// Phase 54: HSL Adjust Node
+import "./hsl-adjust-node.test"
+
+// Phase 55: Node Graph Pan (Space+drag, Middle mouse button)
+import "./node-graph-pan.test"
+
+// Phase 56b: Clipboard Image Paste
+import "./node-graph-clipboard-image.test"
+
+// File-drop scatter geometry
+import "./scatter-offsets.test"
+import "./splatter-circular.test"
+
+// NodePackage serialization round-trip
+import "./node-package.test"
+
+// NodePackage asset helpers (sha256, base64)
+
+// Native magerie.crypto.sha256 binding (#144)
+import "./native-sha256.test"
+
+// Native magerie.progress binding
+import "./native-progress.test"
+
+// Progress JS system (runWithProgress, runChunked, hook, toasts)
+import "./progress-system.test"
+
+// Native magerie.actionLog binding (#143 A0–A1)
+import "./native-action-log.test"
+import "./native-pipeline.test"
+import "./native-pipeline-engine.test"
+import "./pipeline-transient-outputs.test"
+import "./native-session.test"
+import "./session-atomic-writes.test"
+import "./session-backup-order.test"
+import "./backup-archive-atomic.test"
+import "./layer-files.test"
+import "./autosave-layer-refs.test"
+import "./paint-save-heap.test"
+import "./paint-save-old-board.test"
+import "./document-new-save.test"
+import "./document-save-after-save-as.test"
+import "./autosave-dirty-layer-off-main.test"
+import "./save-dirty-layer-off-main.test"
+import "./native-settings.test"
+import "./settings-multi-window.test"
+import "./recents-multi-window.test"
+import "./keybindings-multi-window.test"
+import "./keybindings-disabled-override.test"
+import "./command-registry-live.test"
+import "./extension-keys.test"
+import "./extension-slot.test"
+import "./extension-app.test"
+import "./mcp-library.test"
+import "./extension-guide.test"
+import "./run-rollback-board.test"
+import "./script-write-file.test"
+import "./session-wrapper.test"
+import "./crash-restore.test"
+import "./reload-handoff.test"
+import "./reload-session-backup.test"
+import "./autosave-after-stroke.test"
+import "./session-tracking-builds-at-backup.test"
+import "./backup-archive-rotation.test"
+import "./autosave-bake-pixels.test"
+import "./autosave-flipbook-layer-files.test"
+import "./autosave-interval.test"
+
+// Production wiring smoke test (#143 A5)
+import "./action-log-production-wiring.test"
+
+// Subgraph round-trip preserves minimal-node dimensions (bug fix)
+import "./subgraph-minimal-roundtrip.test"
+
+// #151 Phase 2 regression: layerOp doesn't pollute the ActionLog
+import "./layer-op-no-history-pollution.test"
+
+// #151 Phase 2 regression: duplicate-layer thumbnail shows cloned pixels
+import "./layer-op-duplicate-thumbnail.test"
+
+// setFilter routes to graph scope (not per-node scrubber scope) so filter
+// add/remove is undoable by Cmd+Z but the per-node scrubber slider ignores it
+import "./set-filter-graph-scope.test"
+
+// Alt-drop image onto image: gesture wiring + compositeImage action shape
+import "./image-alt-drop-composite.test"
+import "./image-alt-drop-unpainted-target.test"
+import "./board-pointer-at-zoom.test"
+import "./lasso-delete-member-precedence.test"
+import "./frame-lone-shape-delete.test"
+import "./frame-tool-keys.test"
+import "./wrapper-command-context.test"
+import "./frame-flip-keys.test"
+import "./frame-background-none.test"
+import "./text-input-utf16-positions.test"
+import "./text-input-word-keys.test"
+import "./frame-members-shadow-push.test"
+
+// Scrub-discard confirm: paint from a scrubbed cursor surfaces a
+// "Keep stroke / Undo stroke" prompt when discardCount >= threshold
+import "./scrub-confirm-discard.test"
+
+// #151 follow-up: lasso changes are undoable graph-scope actions
+import "./lasso-change-undoable.test"
+
+// NodePackage asset marker walking and extraction plumbing
+import "./node-package-walk.test"
+
+// Text per-segment backgroundColor + getSegmentRects native APIs
+import "./text-segment-bg.test"
+
+// Phase 56: Cursor Style Support
+import "./cursor.test"
+
+// Phase 57: Drop Shadow Node
+import "./drop-shadow-node.test"
+
+// Phase 59: MVP Fixes & Features
+import "./painting-bugs.test"
+import "./paint-persistence.test"
+import "./brush-cursor.test"
+import "./brush-cursor-shape-repaint.test"
+import "./brush-ring-every-size.test"
+import "./cursor-states.test"
+import "./win32-brush-pen-stroke.test"
+import "./brush-ring-look.test"
+import "./brush-ring-through-stroke.test"
+import "./brush-size-press-renders.test"
+import "./recipe-getting-started.test"
+import "./recipe-add-a-glow.test"
+import "./recipe-repeating-pattern.test"
+import "./recipe-game-frame.test"
+import "./recipe-color-grade.test"
+import "./export-press-current.test"
+import "./recipe-watercolor.test"
+import "./brush-preview-stroke-renders.test"
+import "./paint-tools-over-frame-art.test"
+import "./tool-defaults-undo.test"
+import "./brush-ring-after-popover-closes.test"
+import "./brush-ring-over-node-chrome.test"
+import "./pen-down-board-render.test"
+import "./prop-mirror.test"
+import "./brush-over-frame.test"
+
+// Phase 60: Compact Paint Toolbar
+import "./vertical-slider.test"
+import "./hsv-color-picker.test"
+import "./image-gradient.test"
+import "./gpu-kernel-parity.test"
+import "./kernel-parity.test"
+import "./gpu-op-no-wait.test"
+import "./upload-texture-compute.test"
+import "./kernel-parity-record-run.test"
+import "./store-rounding-probe.test"
+// gpu.computeKeyStats exactness (#503 per-key reduction)
+import "./compute-key-stats.test"
+import "./titlebar-buttons.test"
+import "./title-menus-side.test"
+import "./titlebar-color.test"
+import "./pen-laser-toolbar.test"
+import "./tool-hotkeys.test"
+import "./text-tool-slot.test"
+import "./text-tool-placement.test"
+import "./text-tool-select-move.test"
+import "./text-format-toolbar.test"
+import "./text-tool-undo-e2e.test"
+import "./frame-text-member.test"
+import "./tooltip-trigger.test"
+import "./titlebar-menu.test"
+import "./board-file-location.test"
+import "./agent-sign.test"
+import "./own-steps-undo.test"
+import "./app-menu-about.test"
+import "./app-menu-command-line.test"
+import "./app-menu-agent-connect.test"
+import "./codex-config.test"
+import "./app-boot.test"
+import "./app-layers.test"
+import "./native-edit-menu-undo.test"
+import "./titlebar-dirty-breadcrumb.test"
+import "./main-board-popover.test"
+import "./subgraph-popover.test"
+import "./paint-toolbar.test"
+import "./eyedropper-color.test"
+import "./paint-mode.test"
+
+// Phase 61: Hidden Nodes
+import "./hidden-nodes.test"
+
+// Phase 61: Built-in Brush Delivery & Painting Enhancements
+import "./builtin-brushes.test"
+
+// Phase 62: Layer System
+import "./layers-compositing.test"
+import "./layers-popover.test"
+import "./layer-rename-inline-edit.test"
+import "./inline-edit-backdrop.test"
+import "./layers-popover-multi.test"
+import "./layer-filter-missing.test"
+import "./layers-painting.test"
+import "./canvas-seed-reaches-native-layer.test"
+import "./multilayer-output-downstream.test"
+import "./export-edited-dropped-image.test"
+import "./export-after-board-undo.test"
+import "./undo-redo-graph-reset.test"
+import "./video-recorder-bridge.test"
+import "./video-recorder-settle.test"
+import "./video-recorder-clock.test"
+import "./video-read-settle.test"
+import "./compositor-blend-parity.test"
+
+// OKLCH Color Space
+import "./oklch.test"
+
+// Test infrastructure audit improvements
+import "./test-infrastructure.test"
+import "./framework-failure-context.test"
+import "./audit-layout-clipped.test"
+
+// Devtools (React Inspector)
+import "./devtools.test"
+
+// Phase 63: Untested Node Coverage
+import "./channel-nodes.test"
+import "./gradient-map-node.test"
+import "./gradient-map-alpha-1212.test"
+import "./gradient-map-luma.test"
+import "./biome-map.test"
+import "./gradient-stops-editor.test"
+import "./color-picker-panel.test"
+import "./tile-node.test"
+import "./tile-offset-direction.test"
+import "./text-textinput-baseline.test"
+
+// Phase 64: JS-Driven Editor Model
+import "./editor-model.test"
+
+// Phase 64: StyledTextEdit & Tokenizers
+import "./styled-text-edit.test"
+import "./styled-text-edit-one-batch.test"
+import "./tokenizer.test"
+
+// Graph audit gap coverage (undo/redo, connection edge cases, export node)
+import "./graph-audit-fixes.test"
+
+// Brush Node Ports
+import "./brush-ports.test"
+
+// Brush Node Preview Canvas
+import "./brush-preview.test"
+import "./brush-dynamics.test"
+import "./brush-smoothing-lag.test"
+import "./brush-tilt-pressure-curve.test"
+import "./pointer-tilt-plumbing.test"
+import "./pen-calibration-wizard.test"
+import "./pressure-calibration.test"
+import "./pointer-timestamp-plumbing.test"
+import "./brush-curve-editor.test"
+import "./brush-pen-panel.test"
+
+// Brush Auto-Preview Stroke
+import "./brush-auto-preview.test"
+import "./brush-preview-cache-bounds.test"
+import "./brush-texture-retry.test"
+import "./brush-preview-in-place.test"
+import "./brush-regen-queue.test"
+import "./brush-regen-over-invalidation.test"
+import "./brush-preview-undo-scope.test"
+import "./brush-preview-menu.test"
+import "./brush-control-memo.test"
+import "./brush-thumbnail-cascade.test"
+import "./omni-live-preview-leak.test"
+
+// Color Palette Node
+import "./color-palette.test"
+import "./color-palette-async-1307.test"
+import "./flood-fill-regions-1306.test"
+import "./color-palette-image.test"
+import "./paint-history-crop.test"
+import "./paint-commit-bounds.test"
+import "./smudge-determinism.test"
+import "./paint-history-tiers.test"
+import "./paint-history-burst.test"
+
+// Color Key Node
+import "./color-key.test"
+
+// MCP Server
+import "./mcp-server.test"
+import "./mcp-transport-origin.test"
+import "./mcp-http-hardening.test"
+import "./mcp-claude-cli-non-ascii.test"
+import "./mcp-claude-ownership.test"
+import "./command-link-ownership.test"
+import "./mcp-export-image.test"
+import "./mcp-save-and-members.test"
+import "./mcp-headless-documents.test"
+import "./mcp-headless-wait.test"
+import "./mcp-picture-board.test"
+import "./window-picture.test"
+import "./agent-log.test"
+import "./video-export-agent-path.test"
+import "./video-export-windows-formats.test"
+import "./video-export-surfaces.test"
+import "./video-export-image-gpu.test"
+import "./mcp-read-output.test"
+
+// MCP addConnection cycle-check routes through native shadow (#156 MCP subset)
+import "./mcp-addconnection-cycle.test"
+import "./mcp-undo-coalescing.test"
+import "./mcp-zoom-to-fit.test"
+import "./mcp-path-policy.test"
+// MCP script-node loop: code auto-sync + codeSync results + renderer2d/video read_output
+import "./mcp-script-node.test"
+import "./mcp-graph-action-shape.test"
+import "./mcp-secret-files.test"
+import "./agent-runtime-file.test"
+import "./fs-held-write.test"
+import "./video-export-publish.test"
+import "./settings-save-safe.test"
+import "./agent-access-settings.test"
+import "./platform-services.test"
+// MCP agent surface: catalog buttons, triggerButton validation, rename/resize/duplicate/select, per-node resource
+import "./mcp-agent-surface.test"
+import "./mcp-node-buttons.test"
+// Agent plan 19: AGENTS.txt next to Magerie.exe on Windows
+import "./agents-install-pointer.test"
+// MCP awaitable operations: completion contracts, async tool plumbing
+import "./mcp-await.test"
+// MCP graph addressing: root-anchored reads, subgraph interior edits via graphPath
+import "./mcp-graph-path.test"
+import "./mcp-graph-verbs.test"
+import "./visible-node-placement.test"
+import "./command-path.test"
+import "./agent-line-tip.test"
+import "./mcp-picture-flipbook.test"
+import "./mcp-graph-action-one-render.test"
+import "./board-selection-forget.test"
+import "./mcp-ui-agent-gesture.test"
+import "./mcp-refuse-what-cannot-work.test"
+import "./mcp-layer-action.test"
+import "./mcp-undo-redo-names-1343.test"
+import "./mcp-export-path-proposal.test"
+import "./mcp-recovery-blocks-edits.test"
+import "./mcp-recover-document.test"
+import "./mcp-agent-edit-session.test"
+import "./mcp-changes-loop.test"
+import "./feedback.test"
+import "./mcp-import-embeds.test"
+import "./mcp-import-refusals.test"
+import "./mcp-import-video.test"
+import "./mcp-import-audio.test"
+import "./terminal-cli-import.test"
+import "./file-drop-names.test"
+import "./mcp-terminal-no-autostart.test"
+import "./one-shot-on-open-1384.test"
+import "./mcp-subgraph-verbs.test"
+import "./mcp-transport-control.test"
+import "./mcp-paint.test"
+import "./mcp-paint-paced.test"
+import "./mcp-paint-flipbook.test"
+import "./mcp-paint-timelapse.test"
+import "./mcp-zero-config.test"
+
+// Diagnostic: native canConnect with unregistered types
+import "./diagnostic-canconnect.test"
+
+// ErrorBoundary
+import "./error-boundary.test"
+
+// Test framework autonomy tools (#42)
+import "./framework-autonomy.test"
+import "./framework-equality.test"
+import "./framework-settle.test"
+import "./framework-expect.test"
+import "./framework-pixels.test"
+import "./framework-hooks.test"
+import "./test-boundary.test"
+import "./shard-plan.test"
+
+// Untested component coverage (#41)
+import "./code-editor.test"
+import "./markdown-renderer.test"
+import "./markdown-vs-handrolled.test"
+import "./text-rich-wrap.test"
+import "./issue-109-glyph-y-position.test"
+import "./issue-110-css-half-leading.test"
+import "./markdown-bullet-optical-alignment.test"
+import "./text-input-cap-centering.test"
+import "./text-background-edge.test"
+import "./text-cap-mass-centering.test"
+import "./text-captrim-centering-noise-x.test"
+import "./text-captrim-multiline-reservation.test"
+import "./text-align-geometry.test"
+import "./text-style-prop-reset.test"
+import "./view-size-prop-reset.test"
+import "./audit-captrim-wrap.test"
+import "./audit-layout-flushes.test"
+import "./text-truncation.test"
+import "./simple-components.test"
+
+// Brush Library (#40)
+import "./brush-library.test"
+
+// Pass-through node refcount enforcement (#38)
+import "./passthrough-refcount.test"
+import "./copy-texture-pipeline.test"
+import "./gpu-context-binding.test"
+import "./dashed-rounded-border-warning.test"
+
+// Material + Material Preview nodes — SD parity foundation (#146)
+import "./material-and-preview-nodes.test"
+
+// Schema migration: geometry -> materialPreview (2.2.0 -> 2.3.0)
+import "./geometry-rename-migration.test"
+
+// Node state persistence (minimal flag etc.) through save / reopen
+import "./node-state-persistence.test"
+import "./brush-restore-defaults.test"
+
+// Slope Blur filter (#146 - natural-weathering SD primitive)
+import "./slope-blur-node.test"
+
+// Directional Warp filter (#173 - SD-parity anisotropic displacement)
+import "./directional-warp-node.test"
+import "./directional-warp-both-ways.test"
+
+// Anisotropic noise (scaleY parameter) (#173 - SD-parity anisotropic generator)
+import "./noise-anisotropic.test"
+
+// End-to-end pixel verification that the anisotropic binding + shader work
+import "./noise-anisotropic-pixel.test"
+
+// Histogram Scan + Histogram Range filters (#173 Phase 1 closeout)
+import "./histogram-filters-node.test"
+
+// Flood Fill chain (#173 Phase 2): FloodFill + RandomGrayscale + Position + BBoxSize
+import "./flood-fill-node.test"
+
+// Scatter upgrade (#173 Phase 2): grid layout + per-instance ID-map output
+import "./scatter-upgrade-node.test"
+
+// Distance + Bevel (#173 Phase 2): chamfer DT + pillowed height
+import "./distance-bevel-node.test"
+
+// Voronoi Cells variants (#173 Phase 2): F1 / F2 / F2-F1 modes
+import "./noise-cells.test"
+
+// #588 noise library: fractal shaping, lacunarity, domain warp, Cell mode
+import "./noise-shaping.test"
+// Tileable noise: per-octave period snap + lattice wrap (brush grains)
+import "./noise-tileable.test"
+// White is white: flat spectrum, no lattice lines (#1251)
+import "./noise-white-spectrum.test"
+// Production path: the native C++ Noise executor honours every schema param
+import "./noise-native-executor.test"
+import "./edges-wrap.test"
+import "./height-precision.test"
+// Scale X / Scale Y lock (SliderParameterSchema.link + hidden lock param)
+import "./noise-scale-lock.test"
+import "./node-slider-press.test"
+// Scatter per-instance softness (mip-sampled blur per instance)
+import "./scatter-softness.test"
+import "./scatter-premul-1162.test"
+import "./scatter-wrap-mask.test"
+import "./scatter-angle.test"
+import "./scatter-instance-cap.test"
+import "./scatter-place.test"
+import "./scatter-spacing.test"
+import "./scatter-determinism.test"
+import "./scatter-atlas.test"
+import "./ojplay-goldens.test"
+import "./tile-grid.test"
+// Particles node: analytic disc / ring / streak spray (placement, coverage, GPU kernel)
+import "./particles.test"
+import "./particles-motion.test"
+import "./sl-package.test"
+import "./sl-parity.test"
+import "./sl-control-flow.test"
+import "./sl-select.test"
+import "./sl-ir6.test"
+import "./sl-tex2dlod.test"
+import "./sl-history.test"
+import "./sl-node.test"
+import "./image-output-size.test"
+import "./sl-docs.test"
+import "./sl-editor.test"
+// Parameter UX: tooltips on every control, Min/Max range pairs, percent + unit display
+import "./param-ux.test"
+import "./deprecated-param-sizing.test"
+import "./material-channel-retain.test"
+import "./node-context-delete.test"
+import "./rotated-shadow.test"
+import "./glow-falloff.test"
+import "./plot-identifier-scope.test"
+
+// Non-Uniform Blur (#173 Phase 3): per-pixel variable-radius blur
+import "./non-uniform-blur-node.test"
+
+// Normal Combine (#173 Phase 3): whiteout blend of two normal maps
+import "./normal-combine-node.test"
+
+// Auto Levels + Multi-Directional Warp (#173 Phase 3): closeout pair
+import "./auto-levels-multi-warp-node.test"
+import "./auto-levels-gpu-range.test"
+
+// MaterialBlend — bundle-level blend operation (#146 v1.1)
+import "./material-blend-node.test"
+import "./material-blend-channel-dims.test"
+import "./mix-size-rule.test"
+import "./blend-opacity.test"
+import "./stamp-node.test"
+import "./path-node.test"
+
+// Fixtures round-trip schema-drift guard (#146)
+import "./fixtures-roundtrip.test"
+import "./frame-image-members-engine.test"
+
+// Native canvas binding (N1, N2)
+import "./canvas-native-binding.test"
+import "./wet-mix.test"
+import "./watercolor-run-dry.test"
+import "./history-frame-render.test"
+import "./history-walk.test"
+import "./timelapse-bake-e2e.test"
+import "./timelapse-node-layout.test"
+import "./timelapse-recording.test"
+import "./timelapse-save-reopen.test"
+import "./timelapse-save-failure.test"
+import "./timelapse-segments.test"
+import "./timelapse-segments-save.test"
+import "./timelapse-lazy-reopen.test"
+import "./timelapse-first-paint-resume.test"
+import "./timelapse-segments-recovery.test"
+import "./timelapse-backup-seal.test"
+import "./timelapse-timestamps.test"
+import "./timelapse-asdrawn.test"
+import "./timelapse-dab-capture.test"
+import "./timelapse-masked-patches.test"
+import "./timelapse-masked-capture.test"
+import "./timelapse-mirror-off-main.test"
+import "./timelapse-staging-reuse.test"
+import "./timelapse-masked-resume.test"
+import "./timelapse-tile-hash-off-main.test"
+import "./flipbook-node.test"
+import "./animated-image-decode.test"
+import "./image-array.test"
+import "./frame-baker.test"
+import "./image-array-p3.test"
+import "./image-asset-session-seed.test"
+import "./flipbook-bake-e2e.test"
+import "./flipbook-into-filter.test"
+import "./fed-flipbook-reopen.test"
+import "./pending-sources.test"
+import "./flipbook-lasso.test"
+import "./flipbook-undo-redo-regressions.test"
+import "./flipbook-save-reload-e2e.test"
+import "./flipbook-frames-after-reopen.test"
+import "./canvas-undo-byte-cap.test"
+import "./canvas-undo-bounds-crop.test"
+import "./canvas-resize.test"
+
+// Native graph binding (#142 G1-G4)
+import "./graph-native-binding.test"
+
+// Native graph shadow integration (#142 G5a)
+import "./graph-native-shadow.test"
+import "./graph-pipeline-sync-actions.test"
+import "./port-follows.test"
+import "./port-video-refusal.test"
+import "./growing-inputs-undo.test"
+import "./growing-inputs-load.test"
+import "./former-node-types.test"
+import "./glb-material-wires.test"
+import "./glb-nodes-apart.test"
+import "./port-diamonds.test"
+import "./port-former-ids.test"
+import "./port-param-ids.test"
+import "./addon-port-ids.test"
+import "./port-labels.test"
+
+// Child-graph native shadow — subgraph interiors mirrored into native
+// child GraphCores (AGR P5.1.1, #321)
+import "./child-graph-shadow.test"
+
+// Native subgraph re-entry — interior run through the same scheduler
+// behind the default-off setNativeSubgraphEnabled flag (AGR P5.1.2, #321)
+import "./native-subgraph-reentry.test"
+import "./subgraph-time-seed.test"
+import "./bake-stale-subgraph-interior.test"
+import "./bake-stale-keeps-playing.test"
+import "./frame-bake-stale-node-image.test"
+import "./upstream-walk-subgraph.test"
+import "./subgraph-video-drop.test"
+import "./subgraph-interior-ids.test"
+import "./subgraph-instance-runs.test"
+import "./subgraph-interior-edit-output.test"
+import "./subgraph-interior-table.test"
+import "./subgraph-inner-error.test"
+import "./paste-subgraph-paint.test"
+import "./paste-flipbook-frames.test"
+import "./paste-node-refs.test"
+import "./paste-across-documents.test"
+import "./subgraph-image-instance.test"
+import "./subgraph-javascript-arm.test"
+import "./timeline-stills-depth.test"
+import "./audio-envelope-depth.test"
+import "./audio-envelope-failure.test"
+import "./depth-mirror.test"
+import "./mcp-read-output-depth.test"
+import "./document-trust-depth.test"
+import "./subgraph-exit-annotations.test"
+import "./convert-keeps-frame-drawings.test"
+import "./subgraph-render-drop.test"
+import "./image-snapshot-toggle.test"
+import "./nested-filter-context.test"
+
+// Stale-action gating: per-action `_documentKey` stamp (#154) replaces
+// the older subgraphTransitioningRef mechanism. Integration coverage
+// via graph-history.test + node-graph-actions.test (any regression in
+// the stamp/gate path breaks action flow end-to-end).
+
+// NativeStrokeSession wrapper (N2d-skeleton)
+import "./native-painting-wrapper.test"
+
+// N3 production — JS layer ops mirror to native session
+import "./use-painting-n3-layers.test"
+
+// N5 production — JS Selection mirrors to native LassoState
+import "./node-graph-n5-selection-mirror.test"
+
+// N5 production — JS lassoClipPolygons mirrors to native LassoState
+import "./node-graph-n5-clip-polygons-mirror.test"
+
+// N5 cleanup — lasso cache survives dispose-park, dies on release
+import "./use-painting-lasso-cache-cleanup.test"
+
+// Phase 4 — NativeStrokeSession zombie/restore on delete→undo
+import "./use-painting-native-zombie.test"
+
+// N5 production — getOrBuildLassoMask native maskForCanvas swap
+import "./use-painting-native-mask-swap.test"
+
+// Phase 4 — ImageControl native composite overlay
+import "./image-control-native-overlay.test"
+
+// Phase 4 — native session layer bootstrap pre-fill
+import "./native-bootstrap-prefill.test"
+
+// Paint flow integration — covers the bugs that bit us in Phase 4
+import "./paint-flow-integration.test"
+
+// brushSettings → native CanvasStrokeOpts converter (shape texture forwarding)
+import "./brush-settings-to-native-opts.test"
+
+// Native multi-layer composite (#137 Phase 4)
+import "./canvas-native-multi-layer-composite.test"
+import "./canvas-display-override.test"
+import "./canvas-clip-mask-composite.test"
+// Clone stamp brush mode (retouch milestone 1, #335)
+import "./clone-stamp.test"
+// Healing brush Tier A (retouch milestone 2, #338)
+import "./healing-brush.test"
+// Spot removal auto-source picker (retouch milestone 3, #339)
+import "./spot-source.test"
+// Poisson seamless healing Tier B (retouch milestone 9, #340)
+import "./poisson-heal.test"
+
+// Region-clipped multi-layer composite during stroke (#215)
+import "./multilayer-composite-region.test"
+
+// Dirty-tracking on the multi-layer composite cache (#217)
+import "./composite-dirty-tracking.test"
+
+// Native LassoState (#140)
+import "./lasso-state-native.test"
+import "./mask-rasterize-upload.test"
+import "./texture-release-memory.test"
+
+// Canvas BlobStore round-trip (N6)
+
+// FillColorPicker (#37 — extracted from NodeGraph.tsx)
+import "./fill-color-picker.test"
+
+// PBR Nodes (Normal Map, Edge Detect, Curvature, Ambient Occlusion)
+import "./pbr-nodes.test"
+
+// Layout & Style Testing Utilities (self-tests)
+import "./layout-testing.test"
+import "./contrast-ground.test"
+
+// SteppedControl Layout
+import "./stepped-control-layout.test"
+
+// New Channel & Color Nodes
+import "./channel-nodes-new.test"
+
+// Phase 65: New Node Execution Coverage
+import "./new-nodes.test"
+import "./source-directives.test"
+
+// Instance Drag (Alt+Drag)
+import "./node-graph-instance-drag.test"
+import "./instance-source-missing.test"
+
+// Phase 66: Playback & Pipeline Integration
+import "./playback-pipeline.test"
+import "./playback-flush-render.test"
+import "./gesture-fast-lane.test"
+import "./shader-output-format.test"
+import "./shader-dither.test"
+import "./stroke-buffer-precision.test"
+import "./pixel-brush.test"
+import "./pixel-brush-board.test"
+import "./pixel-brush-ring.test"
+import "./pipeline-format-preservation.test"
+import "./playback-store.test"
+import "./port-manifest.test"
+
+// AI Agent Exploration Framework
+import "./explore.test"
+
+// Default destination drag-out (drag output port into empty space to auto-create a node)
+import "./default-destination-drag.test"
+import "./wire-dragoff-input.test"
+import "./wire-spawn-clear.test"
+
+// Port-vs-node alignment during drag (regression: port dots double-offset)
+import "./node-drag-port-alignment.test"
+
+// Brush-node sliders should remain interactive in brush/paint mode
+import "./brush-node-sliders-in-brush-mode.test"
+
+// In-place Brush-node param edits re-sync into the active paint tool
+import "./brush-node-live-param-sync.test"
+
+// Brush-node STROKE/RENDERING/WET MIX/GRAIN section headers are collapsible
+import "./brush-section-collapse.test"
+
+// Brush-node Simple mode: category chips + macro sliders + mode toggle
+import "./brush-simple-mode.test"
+
+// Simple-mode recipes: every category x macro extreme renders non-blank
+import "./brush-simple-recipes.test"
+import "./pencil-tip.test"
+import "./airbrush-recipe.test"
+import "./blender-glow.test"
+
+// Advanced-view polish: header summaries/dots/icons, accordion, macro dots
+import "./brush-advanced-polish.test"
+import "./brush-backdrop.test"
+import "./brush-thumbnail-stroke.test"
+
+// BrushRangeSlider inline edit overlay preserves height + centers the input
+import "./brush-range-slider-edit.test"
+import "./capture-loss-finalizers.test"
+
+// Native textAlign (single-line): right anchor, overflow fallback, hit-test parity
+import "./text-input-text-align.test"
+
+// Painting on a collapsed (minimal-mode) brush node
+import "./brush-minimal-painting.test"
+import "./paint-timers-teardown.test"
+
+// Layer thumbnail rehydrate after document reload (Phase E2)
+import "./layer-thumbnail-rehydrate.test"
+
+// Layer-thumbnail drag-out (spawn-an-Image-node-on-drop gesture wiring)
+import "./layer-thumbnail-drag-out.test"
+import "./layer-drag-out-pixels.test"
+
+// Image contain-mode coord transform (#38 P1.3)
+import "./image-contain-transform.test"
+
+// Shift+Alt+F image real-size full/half toggle
+import "./image-real-size-toggle.test"
+
+// Filter subgraph caching (#20)
+import "./filter-subgraph-cache.test"
+
+// Image node fixes: resize param sync + deferred drag commit
+import "./image-node-fixes.test"
+import "./image-flip-undo.test"
+import "./save-reopen-colour.test"
+import "./save-one-transaction.test"
+import "./brush-thumbnail-keeps-saved.test"
+import "./brush-thumbnail-staging.test"
+import "./import-wide-gamut.test"
+import "./import-exif-orientation-1372.test"
+import "./import-untagged-png.test"
+import "./reopen-shows-file-pixels.test"
+import "./mage-import-stored-once.test"
+import "./blobstore-create-one-commit.test"
+import "./blobstore-tells-written.test"
+import "./blobstore-copy-streams.test"
+import "./recovery-archive.test"
+import "./mage-refused-write.test"
+import "./image-open-reads-off-main.test"
+import "./image-restore-failed-load.test"
+import "./shared-mage-two-openers.test"
+import "./flipbook-open-reads-off-main.test"
+import "./timelapse-reads-off-main.test"
+import "./png-encoder.test"
+import "./document-switch-releases-canvases.test"
+import "./paint-zombie-eviction.test"
+import "./paint-session-directory.test"
+import "./flipbook-frame-source.test"
+import "./node-body-sizes.test"
+import "./history-across-levels.test"
+import "./history-remount.test"
+import "./flipbook-zombie-eviction.test"
+import "./flipbook-evict-to-document.test"
+
+// Image node: non-square image aspect preservation (workflow diagnosis 2026-06-16)
+import "./image-node-non-square.test"
+
+// Vector Frame container node (Phase 0: node shell) — Vector Frame node
+import "./vector-frame-node.test"
+
+// Vector Frame membership data model (Phase 1: frameId tag) — Vector Frame node
+import "./vector-frame-membership.test"
+
+// Vector Frame pill + popover (Phase 2: hierarchy + Size) — Vector Frame node
+import "./vector-frame-pill.test"
+
+// Vector Frame auto-capture on draw-over (Phase 3) — Vector Frame node
+import "./vector-frame-capture.test"
+import "./frame-no-rotation.test"
+import "./vector-frame-members-leak.test"
+import "./time-dependence-registry.test"
+import "./vector-frame-style-parity.test"
+import "./frame-states-model.test"
+import "./frame-states-e2e.test"
+import "./frame-image-base-transform.test"
+import "./frame-image-drop.test"
+import "./frame-text-transform.test"
+import "./member-multi-select.test"
+import "./frame-contents-multi-select.test"
+import "./frame-snap-align.test"
+import "./frame-snap-tidy.test"
+import "./frame-tidy-e2e.test"
+import "./frame-align-e2e.test"
+import "./board-arrange-nodes.test"
+import "./frame-nudge-settings.test"
+import "./frame-measure.test"
+import "./frame-size-label.test"
+import "./frame-points.test"
+import "./frame-multi-point.test"
+import "./frame-points-box.test"
+import "./points-lasso.test"
+import "./frame-points-lasso.test"
+import "./points-box.test"
+import "./frame-anchor-snap.test"
+import "./frame-move-e2e.test"
+import "./frame-duplicate.test"
+import "./frame-select-e2e.test"
+import "./frame-board-slot-renders.test"
+import "./frame-member-os-keys.test"
+import "./frame-member-stale-selection.test"
+import "./frame-mirror-hold.test"
+import "./frame-member-store.test"
+import "./frame-edit-path-mixed.test"
+import "./frame-snap-sweep.test"
+import "./frame-body-marquee.test"
+import "./frame-stale-body-press.test"
+import "./frame-select-all.test"
+import "./frame-hover-outline.test"
+import "./frame-hover-path-outline.test"
+import "./frame-group-delete.test"
+import "./every-action-changes-graph.test"
+import "./pipeline-core-anim.test"
+import "./frame-state-schedule.test"
+
+// Vector Frame move-follows-children + drag-in/out (Phase 4) — Vector Frame node
+import "./vector-frame-move.test"
+import "./vector-mask-authoring.test"
+import "./vector-blend-mode.test"
+import "./vector-paint.test"
+import "./vector-gradient.test"
+import "./vector-arrowheads.test"
+import "./frame-glide.test"
+import "./hide-ui-tool-bars.test"
+import "./ui-blend-mode.test"
+
+// Vector Frame raster spike (Phase 5: bezier fill/stroke feasibility) — Vector Frame node
+import "./vector-frame-raster-spike.test"
+
+// Vector Frame raster output (Phase 5: member rasterization + data path) — Vector Frame node
+import "./vector-frame-raster.test"
+
+// Vector Frame lifecycle (Phase 6: orphan cascade + drag-in undo coalescing) — Vector Frame node
+import "./vector-frame-lifecycle.test"
+
+// Vector Frame on-board clipping (clipContents) — Vector Frame node
+import "./vector-frame-clip.test"
+
+// Vector Frame nesting tree (groups + parentId/order) — Vector Frame node
+import "./vector-frame-tree.test"
+
+// Vector Frame nesting actions (group/ungroup/reparent/props/orphan) — Vector Frame node
+import "./vector-frame-nesting.test"
+
+// Vector Frame hierarchy tree DnD UI (#12) — Vector Frame node
+import "./vector-frame-hierarchy.test"
+
+// Full-screen typography hook (#38 P2.2)
+import "./full-screen-typography.test"
+
+// Fuzzy matcher used by the Omni menu
+import "./fuzzy-match.test"
+
+// Library plumbing — typed AssetRef + cross-doc parsing (preps for User Library #75)
+import "./library-plumbing.test"
+import "./asset-ref-helpers.test"
+
+// buildAddMalAssetPayload — Omni Assets click handler shape
+import "./add-mal-asset.test"
+import "./subgraph-asset-transport.test"
+
+// DocumentAssetRegistry — in-document LibraryRegistry (export-gated)
+import "./document-asset-registry.test"
+
+// Image instance live mirror — phantom connection wiring + dynamic update
+import "./image-instance-live-mirror.test"
+
+// Image display source rule — pipeline output vs native composite
+import "./image-pipeline-vs-native-display.test"
+
+// Bug B repro — delete Image + Instance, Noise's preview must survive
+import "./image-delete-with-instance-noise-preview.test"
+
+// Bug D E2E repro — full action-handler stack
+import "./bug-d-e2e-repro.test"
+
+// Image-instance redo-after-paint regression
+import "./image-instance-redo-after-paint.test"
+
+// Dab routing on grid-adjacent image nodes (#503 P0-B solo fast path)
+import "./paint-solo-adjacent-nodes.test"
+
+// AGR P3.0 mid-pass safety net (paint / undo / save during a sliced epoch)
+import "./agr-midpass-safety.test"
+import "./agr-eval-thread.test"
+import "./pipeline-release-mid-slice.test"
+import "./pipeline-settle-before-park.test"
+import "./pipeline-settle-order.test"
+import "./pipeline-stale-restart.test"
+import "./pipeline-async-redirty.test"
+import "./pipeline-same-params-copy.test"
+import "./removed-node-memory.test"
+import "./removed-scene-memory.test"
+import "./removed-model-release.test"
+import "./kernel-batch-order.test"
+import "./task-queue-throwing-completion.test"
+import "./js-boundary-exceptions.test"
+import "./async-image-decode.test"
+import "./image-executor-async-decode.test"
+
+// AGR P3.2 native executor registry (blend A/B parity vs JS executor)
+import "./native-executor-registry.test"
+
+// Upstream-override on Image nodes (connect overrides, undo restores)
+import "./upstream-override.test"
+import "./upstream-drag-reaches-terminal.test"
+import "./upstream-drag-edge-cases.test"
+import "./drag-final-picture.test"
+import "./slider-row-live.test"
+import "./interim-param-sizing.test"
+import "./preview-live-during-gesture.test"
+import "./drag-release-hops.test"
+import "./pipeline-draft.test"
+
+// Color Drop — GPU helper sanity check
+import "./color-drop-gpu.test"
+import "./color-drop-drag.test"
+import "./color-drop-exact-1392.test"
+import "./audio-audition-strip.test"
+import "./paste-package-clipboard.test"
+import "./paste-classifier.test"
+import "./webvideo.test"
+import "./webvideo-player.test"
+import "./webvideo-cover-cost.test"
+import "./webvideo-youtube-live.test"
+import "./win32-webvideo-input.test"
+import "./test-window-hidden.test"
+import "./smart-paste-e2e.test"
+import "./video-embed.test"
+import "./video-copy-paste.test"
+import "./video-drop-chooser.test"
+import "./video-proxy-to-video.test"
+import "./spreadsheet-board-paste.test"
+import "./webpage-node.test"
+import "./webpage-proxy.test"
+import "./webpage-video-node.test"
+import "./node-outline-outside.test"
+
+// Taper paint e2e — StrokeCoordinator -> native pixels
+import "./taper-paint-e2e.test"
+
+// NodeInteractionStore subscription semantics (#314)
+import "./interaction-store.test"
+
+// Gesture edges must not re-render NodeGraph's host body (#314)
+import "./node-graph-gesture-render.test"
+
+// Native zIndex — paint + hit-test stacking among siblings (#314)
+import "./zindex.test"
+
+// AGR P4.3: pipeline output thumbnail save/load round-trip
+
+// Generative Fill: "Generating..." button feedback (status -> label mapping)
+import "./button-control-status.test"
+
+// On-device AI Addons system (#343): manifest parse, install state machine, manager
+import "./addons-manifest.test"
+import "./addon-registry-contract.test"
+import "./addons-install-state.test"
+import "./crypto-ed25519.test"
+import "./crypto-base64.test"
+import "./addons-manager.test"
+import "./addons-mkdirp-root-guard.test"
+import "./addons-inventory-phase1.test"
+import "./addons-phase2.test"
+import "./addons-signed-registry.test"
+import "./addons-native-downloader.test"
+import "./addons-quarantine.test"
+import "./addons-panel.test"
+import "./addon-features.test"
+import "./inference-runtime.test"
+import "./inference-onnx-runtime.test"
+import "./imaging-native-parity.test"
+import "./splatter-contour-parity.test"
+import "./splatter-alpha-verdict.test"
+import "./sheet-engine.test"
+import "./mesh-engine.test"
+import "./mesh-modeling.test"
+import "./mesh-uv.test"
+import "./mesh-unwrap.test"
+import "./mesh-uv-saved-before.test"
+import "./mesh-uv-stack.test"
+import "./mesh-uv-editor.test"
+import "./mesh-uv-pictures.test"
+import "./mesh-editor-kept-surface.test"
+import "./scene-view.test"
+import "./scene-model.test"
+import "./scene-node.test"
+import "./scene-import-async.test"
+import "./mesh-pass-targets-memory.test"
+import "./scene-gltf-read.test"
+import "./scene-editor.test"
+import "./scene-editor-move.test"
+import "./scene-editor-cast.test"
+import "./scene-mcp-tool.test"
+import "./sheet-mcp-tool.test"
+import "./mcp-import-model-table.test"
+import "./mesh-uv-layout.test"
+import "./mesh-editor-menu.test"
+import "./mesh-pack.test"
+import "./skin-bind.test"
+import "./mesh-sharp.test"
+import "./mesh-normals.test"
+import "./mesh-bake.test"
+import "./mesh-modify.test"
+import "./terrain-node.test"
+import "./mesh-part.test"
+import "./mesh-part-frame.test"
+import "./mesh-sockets.test"
+import "./mesh-attach.test"
+import "./mesh-shell.test"
+import "./mesh-pipeline.test"
+import "./scene-wired.test"
+import "./scene-clips.test"
+import "./scene-light.test"
+import "./scene-effects.test"
+import "./scene-lights.test"
+import "./scene-viewport-light.test"
+import "./cast-scene-fixture.test"
+import "./timeline-keyband.test"
+import "./timeline-component.test"
+import "./scene-timeline.test"
+import "./scene-op-undo.test"
+import "./effect-core.test"
+import "./effect-node.test"
+import "./effect-scene.test"
+import "./effect-textures.test"
+import "./effect-frames.test"
+import "./effect-editor.test"
+import "./effect-editor-parts.test"
+import "./mesh-build.test"
+import "./mesh-rig.test"
+import "./mesh-glb-parts.test"
+import "./mesh-parts.test"
+import "./mesh-split-loops.test"
+import "./mesh-slots.test"
+import "./mesh-format-v6.test"
+import "./mesh-fed-hold.test"
+import "./mesh-format-fed-sockets.test"
+import "./node-title-pill-tooltip.test"
+import "./mesh-glb-slots.test"
+import "./mesh-many-slots.test"
+import "./mesh-colours.test"
+import "./mesh-second-uvs.test"
+import "./mesh-slot-draw.test"
+import "./mesh-editor-slots.test"
+import "./mesh-editor-parts.test"
+import "./mesh-part-inspector.test"
+import "./hierarchy-panel.test"
+import "./glb-file-drop.test"
+import "./mesh-joints.test"
+import "./mesh-bad-layer.test"
+import "./mesh-wear.test"
+import "./board-wearing.test"
+import "./bind-row.test"
+import "./skeleton-node.test"
+import "./skeleton-wiring.test"
+import "./skeleton-mesh-ports.test"
+import "./skeleton-editor.test"
+import "./skeleton-custom-rig.test"
+import "./joint-motion.test"
+import "./skeleton-model-view.test"
+import "./mesh-paint-weights.test"
+import "./rig-pose.test"
+import "./rig-hold.test"
+import "./rig-keys.test"
+import "./skeleton-conform.test"
+import "./check-body.test"
+import "./rig-tools.test"
+import "./clip-transport.test"
+import "./clip-retarget.test"
+import "./clip-edit.test"
+import "./live-pose.test"
+import "./ik-solve.test"
+import "./scene-dummy.test"
+import "./conform-agent.test"
+import "./cast-stand-in.test"
+import "./conform-modern.test"
+import "./conform-digits.test"
+import "./rig-twist.test"
+import "./mesh-join.test"
+import "./weapon.test"
+import "magerie-body-tests"
+import "./skeleton-fed-input.test"
+import "./mesh-material.test"
+import "./mesh-quiet-ports.test"
+import "./mesh-board-texture.test"
+import "./mesh-save.test"
+import "./mesh-node.test"
+import "./mesh-editor.test"
+import "./mesh-select.test"
+import "./mesh-selection-undo.test"
+import "./mesh-typed-numbers.test"
+import "./mesh-scale-centre.test"
+import "./mesh-copies.test"
+import "./mesh-xray-snap.test"
+import "./mesh-weights-view.test"
+import "./mesh-seam-normals.test"
+import "./mesh-laser.test"
+import "./mesh-pointer-key.test"
+import "./mesh-view-cube.test"
+import "./mesh-editor-motion.test"
+import "./mesh-planes.test"
+import "./mesh-symmetry.test"
+import "./mesh-symmetrize.test"
+import "./mesh-symmetry-pairing.test"
+import "./mesh-shaping.test"
+import "./mesh-tool-gaps.test"
+import "./mesh-box-ops.test"
+import "./mesh-quads.test"
+import "./mesh-editor-material.test"
+import "./mesh-hand-paint.test"
+import "./mesh-light.test"
+import "./mesh-paint-projection.test"
+import "./mesh-paint-on-model.test"
+import "./mesh-paint-imported-glb.test"
+import "./mcp-mesh.test"
+import "./mcp-mesh-picture.test"
+import "./mcp-picture-sheet.test"
+import "./mcp-picture-node-arg.test"
+import "./mcp-picture-scene.test"
+import "./run-script.test"
+import "./script-bytes-channel.test"
+import "./script-file-pixels.test"
+import "./script-straight-encode.test"
+import "./extension-host.test"
+import "./path-access.test"
+import "./script-list-folder.test"
+import "./script-pixels.test"
+import "./script-texture-ops.test"
+import "./script-picture-checks.test"
+import "./mesh-record.test"
+import "./mesh-recovery.test"
+import "./mesh-edit-dirty.test"
+import "./spreadsheet-grid.test"
+import "./spreadsheet-node.test"
+import "./spreadsheet-format-menu.test"
+import "./spreadsheet-rich-text.test"
+import "./spreadsheet-markdown.test"
+import "./spreadsheet-multiline.test"
+import "./spreadsheet-multiselect.test"
+import "./spreadsheet-save.test"
+import "./inference-esrgan-op.test"
+import "./addon-model-node.test"
+import "./addon-node-bridge.test"
+import "./addon-node-placeholder.test"
+import "./addon-install-register-e2e.test"
+import "./inference-birefnet-op.test"
+import "./inference-inpaint-op.test"
+import "./inference-bundled-inpaint.test"
+import "./tonemap-node.test"
+import "./node-resource-release.test"
+import "./video-nodes.test"
+import "./video-empty-proxy.test"
+import "./audio-always-embedded.test"
+import "./proxy-extract.test"
+import "./missing-media-scan.test"
+import "./asset-write-failure.test"
+import "./video-export-overrides.test"
+import "./video-render.test"
+import "./bake-scale.test"
+import "./filters-follow-video.test"
+import "./port-colours.test"
+import "./filters-on-video.test"
+import "./timeline-clip-filters-gone.test"
+import "./filters-on-video-render.test"
+import "./render-staging.test"
+import "./render-stage-off-main.test"
+import "./drop-size-from-header.test"
+import "./close-prompt.test"
+import "./update-restart.test"
+import "./native-window-watch.test"
+import "./fs-watch-teardown.test"
+import "./save-precopy-off-main.test"
+import "./blobstore-written-once.test"
+import "./blobstore-migrate-v1.test"
+import "./clone-staging.test"
+import "./crash-recovery-keeps-drops.test"
+import "./render-offer.test"
+import "./filters-on-video-subgraph.test"
+import "./filters-on-video-subgraph-gaps.test"
+import "./fed-preview-position.test"
+import "./fed-preview-matches-monitor.test"
+import "./fed-live-cache-hit.test"
+import "./fed-chain-batch-order.test"
+import "./wire-replace-by-drop.test"
+import "./video-timelapse-playback.test"
+import "./video-render-loop-e2e.test"
+import "./video-compose-quantization.test"
+import "./video-decoder-reuse.test"
+import "./video-frame-copies.test"
+import "./video-gpu-compositor.test"
+import "./test-mode-modals.test"
+import "./video-render-bake-e2e.test"
+import "./script-video-bake-e2e.test"
+import "./canvas2d-text.test"
+import "./canvas2d-rect-composite.test"
+import "./canvas2d-clipped-fillrect.test"
+import "./video-matte-composite-e2e.test"
+import "./video-four-lane-fps.test"
+import "./video-alpha-recipe-e2e.test"
+import "./video-monitor-click-select.test"
+import "./video-monitor-volume-slider.test"
+import "./video-monitor-select-manipulate.test"
+import "./video-proxy-preview.test"
+import "./video-proxy-cache.test"
+import "./video-v2y.test"
+import "./timeline-clip-keyboard.test"
+import "./timeline-inspector-timing.test"
+import "./timeline-add-undo.test"
+import "./open-records-nothing.test"
+import "./video-timeline-ops.test"
+import "./video-timeline-ui.test"
+import "./timeline-stills.test"
+import "./still-encode-loop.test"
+import "./timeline-time-driven-drop.test"
+import "./timeline-drop-fed-video.test"
+import "./timeline-gesture-one-undo.test"
+import "./timeline-prune-filtered-wire.test"
+import "./video-timeline-trim.test"
+import "./timeline-long-music.test"
+import "./video-timeline-loop.test"
+import "./timeline-loop-marks.test"
+import "./video-timeline-transitions.test"
+import "./video-timeline-volume-ramps.test"
+import "./signal-ops.test"
+import "./signal-nodes.test"
+import "./signal-port-type.test"
+import "./path-port-type.test"
+import "./table-port-type.test"
+import "./chart-node.test"
+import "./signal-timeline-binding.test"
+import "./signal-timeline-ports.test"
+import "./signal-clip-channels.test"
+import "./signal-apply-subgraph.test"
+import "./signal-first-use.test"
+import "./signal-drop-gesture.test"
+import "./signal-export-badge.test"
+import "./signal-channel-rename.test"
+import "./signal-auto-gate.test"
+import "./signal-load-race.test"
+import "./signal-live-bind.test"
+import "./timeline-drop-ghost-regression.test"
+import "./timeline-waveform-perf.test"
+import "./signal-audio-e2e.test"
+import "./audio-priming.test"
+import "./signal-redirty-cost.test"
+import "./video-timeline-transform-keys.test"
+import "./video-live-frame-service.test"
+import "./video-session-teardown.test"
+import "./video-engine-teardown-mf.test"
+import "./video-frame-export-writer-failure.test"
+import "./video-frame-export-stall.test"
+import "./live-frame-provider.test"
+import "./video-live-filter-e2e.test"
+import "./video-transition-graph-e2e.test"
+import "./video-live-filter-bench-e2e.test"
+import "./timeline-settings.test"
+import "./video-waveform.test"
+import "./video-filmstrip.test"
+import "./timeline-clips-draw-on-open.test"
+import "./video-playback-clock.test"
+import "./video-descriptor-parity.test"
+import "./video-frame-pick.test"
+import "./video-frame-reader-close.test"
+import "./video-frame-read-bound.test"
+import "./video-frame-reader-failure.test"
+import "./video-audio-read-bound.test"
+import "./video-sound-wait-bound.test"
+import "./video-thumbnail-frame.test"
+import "./video-fresh-session.test"
+import "./video-resume-clock.test"
+import "./test-audio-silenced.test"
+import "./video-system-sleep.test"
+import "./win32-video-output.test"
+import "./win32-audio-resample.test"
+import "./win32-audio-loop-join.test"
+import "./video-paused-live-requests.test"
+import "./video-loop-wrap-frames.test"
+import "./video-first-frame-hold.test"
+import "./video-session-audio-feed.test"
+import "./video-output-silent.test"
+import "./video-gizmo.test"
+import "./video-win-probe.test"
+
+// Initial placeholder app - shows while test framework initializes
+
+import "./filter-hlsl-gpu.test"
+
+import "./playback-downstream-refresh-e2e.test"
+
+import "./video-preview-after-bake-e2e.test"
+import "./generated-assets-no-source-path.test"
+
+import "./video-preview-two-consumers.test"
+
+import "./video-monitor-transparency-grid.test"
+import "./video-checker-cell-size.test"
+import "./video-monitor-loop.test"
+import "./video-idle-poll.test"
+import "./video-reader-retry.test"
+import "./video-take-status.test"
+import "./video-poll-render.test"
+import "./stale-frame-check.test"
+import "./timer-render-dirty.test"
+import "./completion-render-dirty.test"
+import "./layout-keys-changed.test"
+import "./board-change-node-card-isolation.test"
+import "./board-retain-layer.test"
+import "./slot-facts.test"
+import "./board-gesture-node-card-isolation.test"
+import "./aligned-port-after-mount.test"
+import "./layout-rects-incremental.test"
+import "./layout-callback-unmount.test"
+import "./handler-slot-lifetime.test"
+import "./layout-rounding-skip.test"
+import "./mesh-redraw-determinism.test"
+import "./mesh-batch-clear.test"
+import "./node-stale-dot.test"
+import "./node-error-state.test"
+import "./node-error-output.test"
+import "./video-monitor-transport-accent.test"
+import "./video-monitor-audio-body.test"
+
+import "./component-primitives.test"
+
+import "./websocket-nonblocking.test"
+import "./http-loopback.test"
+import "./frame-driver-paused.test"
+import "./frame-driver-paused-http.test"
+import "./agent-activity-hold.test"
+import "./long-job-hold.test"
+import "./export-audio-format.test"
+import "./frame-driver-caret.test"
+import "./frame-driver-video.test"
+import "./frame-driver-mainq.test"
+import "./pen-latency-line.test"
+import "./raf-timestamp.test"
+import "./timer-clock-from-call.test"
+import "./native-callback-jobs.test"
+import "./frame-driver-link.test"
+import "./window-opaque.test"
+import "./frame-owed-refresh.test"
+import "./frame-driver-asleep.test"
+import "./frame-latency-slot.test"
+import "./pen-down-render-isolation.test"
+
+import "./save-after-save-repaint.test"
+
+import "./filter-child-graph-async-executor.test"
+
+import "./save-after-save-repaint-e2e.test"
+import "./save-gc-keeps-undoable-assets.test"
+import "./save-drops-saved-thumbnails.test"
+import "./document-owner.test"
+import "./document-command.test"
+import "./document-owner-two-machines.test"
+import "./save-as-keeps-draft.test"
+
+import "./node-audit-correctness.test"
+import "./animatable-sweep.test"
+import "./param-drivability-affordance.test"
+import "./node-perf-507.test"
+import "./node-gpu-no-readback.test"
+import "./node-structural-506.test"
+import "./histogram-strip.test"
+import "./input-histogram-async.test"
+
+import "./license-account.test"
+import "./distribution-steam.test"
+import "./notifications.test"
+import "./tone-curve-editor.test"
+import "./hue-band-strip.test"
+import "./transform-gizmo.test"
+import "./crop-rect-and-backdrops.test"
+import "./vec-driven-display.test"
+import "./sdf-border-aa.test"
+
+import "./video-recorder.test"
+import "./video-footage.test"
+import "./video-recorder-steps.test"
+import "./video-recorder-commands.test"
+import "./video-shot-tool.test"
+import "./video-shot-created.test"
+import "./code-edit-clock.test"
+import "./dab-batch-integrity.test"
+import "./dab-batch-split.test"
+import "./timelapse-capture-recovery.test"
+import "./timelapse-async-capture.test"
+import "./png-encode-memory.test"
+import "./metal-frame-pool.test"
+import "./texture-sweep.test"
+import "./timelapse-burst-integrity.test"
+import "./long-sync-stroke.test"
+import "./script-sandbox-surface.test"
+import "./glyph-atlas-p0.test"
+import "./glyph-atlas-large-text.test"
+import "./text-line-cache.test"
+import "./text-texture-cache.test"
+import "./text-segment-cache-key.test"
+import "./omni-library-preview-cache.test"
+import "./brush-picker-thumbs.test"
+import "./brush-picker-more-below.test"
+import "./brush-picker-local-first.test"
+import "./terminal-p1.test"
+import "./terminal-pid-identity.test"
+import "./terminal-node.test"
+import "./terminal-resize.test"
+import "./os-key-path-win.test"
+import "./terminal-teardown-start.test"
+import "./terminal-board-control.test"
+import "./terminal-cli-token.test"
+import "./terminal-cli-discovery.test"
+import "./terminal-cli-host.test"
+import "./terminal-cli-stop-hint.test"
+import "./terminal-cli-other-copy.test"
+import "./terminal-cli-headless.test"
+import "./terminal-cli-run-help.test"
+import "./terminal-cli-parent-pipe.test"
+import "./terminal-cli-run-off-board.test"
+import "./terminal-cli-names.test"
+import "./test-run-environment.test"
+import "./board-names.test"
+import "./terminal-cli-parity.test"
+import "./terminal-cli-stale-env.test"
+import "./terminal-agent-shim.test"
+import "./agent-server-shell-only.test"
+import "./terminal-cli-busy.test"
+import "./test-ports.test"
+import "./taken-port-holder.test"
+import "./test-temp-dir.test"
+import "./binding-state-teardown.test"
+import "./js-runtime-teardown.test"
+import "./byte-read-probe.test"
+import "./binding-services.test"
+import "./board-control.test"
+import "./mcp-cli-endpoint.test"
+import "./mcp-board-short.test"
+import "./mcp-ui-cli.test"
+import "./fantasy-button-ui.test"
+
+import "./material-albedo-colorspace.test"
+
+import "./material-light-controls.test"
+
+import "./material-channel-export.test"
+
+import "./sharpen-radius.test"
+
+import "./gradient-string-parsing.test"
+
+import "./visibility-clip-detection.test"
+
+import "./resize-box-filter.test"
+
+import "./ao-sampling.test"
+import "./ao-long-ray.test"
+import "./run-off.test"
+import "./drainage-nodes.test"
+import "./route-node.test"
+
+import "./gradient-pixel-centre.test"
+
+import "./blur-separable.test"
+import "./blur-reduced-size.test"
+
+import "./image-pill-row-parity.test"
+
+import "./react-one-interop.test"
+
+// Keep LAST: pins that the whole run ended with the settings store
+// still isolated from the user's real settings.json.
+import "./settings-isolation.test"
+import "./publish-node.test"
+import "./share-client.test"
+import "./share-paused.test"
+import "./api-target-single-source.test"
+import "./third-party-notices.test"
+import "./publish-bake.test"
+import "./publish-handler.test"
+import "./share-package-drop.test"
+import "./share-roundtrip.test"
+import "./share-paste-textures.test"
+import "./brush-grain-subscription.test"
+import "./unknown-node-type-board.test"
+import "./port-label-contrast.test"
+import "./svg-import.test"
+import "./svg-drop-e2e.test"
+import "./metal-batch-oversize.test"
+import "./metal-batch-text-over-sdf.test"
+import "./vector-raster-native.test"
+import "./vector-frame-scale.test"
+import "./frame-followups.test"
+import "./frame-keyframes-evaluator.test"
+import "./frame-keyframes-model.test"
+import "./frame-hierarchy.test"
+import "./frame-hierarchy-reparent.test"
+import "./frame-cross-frame.test"
+import "./frame-joint-transform.test"
+import "./frame-joint-box.test"
+import "./frame-pivot-tap.test"
+import "./pointer-pass-through.test"
+import "./frame-box-small-drag.test"
+import "./frame-hierarchy-board.test"
+import "./frame-hierarchy-select.test"
+import "./frame-keyframes-e2e.test"
+import "./frame-member-fields.test"
+import "./frame-field-enter-focus.test"
+import "./frame-member-fields-multi.test"
+import "./frame-field-math.test"
+import "./frame-member-order-keys.test"
+import "./frame-group-enter-keys.test"
+import "./frame-hide-lock-keys.test"
+import "./frame-group-keys.test"
+import "./frame-shape-tool-finish.test"
+import "./frame-member-actions-pipeline-sync.test"
+import "./frame-size-fields.test"
+import "./frame-size-past-design.test"
+import "./frame-group-fields.test"
+import "./frame-kf-group-channels.test"
+import "./frame-disk-four-arcs.test"
+import "./frame-member-in-group-edit.test"
+import "./frame-keyframes-raster.test"
+import "./frame-keyframes-panel.test"
+import "./frame-keyframes-wheel.test"
+import "./lottie-import.test"
+import "./lottie-drop-e2e.test"
+import "./sl-file-drop.test"
+import "./sl-source-file.test"
+import "./suite-globals-text-raster.test"
+import "./text-raster-scale-layout.test"
+import "./suite-globals-registry.test"
+import "./suite-globals-custom-cursor.test"
+import "./suite-globals-progress.test"
+import "./suite-globals-brush-regen.test"
+import "./suite-globals-harness.test"
+import "./suite-globals-root-graph.test"
+import "./suite-globals-window-place.test"
+import "./suite-globals-framebuffer.test"
+import "./suite-globals.test"
+import "./sl-paste-glsl.test"
+import "./sl-uniform-controls.test"
+import "./sl-data-input.test"
+import "./switch-off-track.test"
+import "./node-body-audit.test"
+import "./sl-editor-assist.test"
+import "./pill-context-click.test"
+import "./lottie-export.test"
+import "./lottie-export-groups.test"
+import "./frame-keyframes-trim.test"
+import "./frame-keyframes-colour.test"
+import "./frame-keyframes-morph.test"
+import "./frame-masks.test"
+import "./ui-layer-mask.test"
+import "./frame-keyframes-lanes.test"
+import "./frame-board-ghost.test"
+import "./frame-contents-delete.test"
+import "./frame-playback-lane.test"
+import "./frame-node-picture-paint.test"
+import "./mcp-picture-after-paint.test"
+import "./frame-chrome-z.test"
+import "./frame-outline.test"
+import "./node-panel-z.test"
+import "./node-panel-placement.test"
+import "./frame-panel-below-pill.test"
+import "./frame-contents-rename.test"
+import "./frame-field-live-scrub.test"
+import "./frame-contents-row-gap.test"
+import "./frame-arc-fields-room.test"
+import "./layers-opacity-slider.test"
+import "./layers-opacity-drag-renders.test"
+import "./lottie-fidelity.test"
+import "./path-stroke-caps.test"
+import "./kernel-single-source.test"
+import "./kernel-sweep-a.test"
+import "./kernel-sweep-b.test"
+import "./kernel-sweep-c.test"
+import "./test-viewport-parity.test"
+import "./renderer-resize-recovery.test"
+import "./windows-test-mode-capture.test"
+import "./node-sizing-parity.test"
+import "./node-fits-window.test"
+import "./node-body-registry.test"
+
+import "./color-utils.test"
+import "./random-utils.test"
+import "./word-nav.test"
+import "./caret-keymap.test"
+import "./frame-hierarchy-raster.test"
+import "./frame-hierarchy-deep-select.test"
+import "./frame-path-press.test"
+import "./frame-snap-off-key.test"
+import "./frame-hierarchy-snap.test"
+import "./frame-rotated-group-e2e.test"
+import "./frame-path-rotation.test"
+import "./frame-path-box.test"
+import "./frame-member-opacity.test"
+import "./frame-member-clipboard.test"
+import "./frame-member-paste.test"
+import "./frame-contents-inspector.test"
+import "./frame-member-eye-lock.test"
+import "./frame-snap-along.test"
+import "./frame-resize-snap.test"
+import "./frame-member-flip.test"
+import "./shape-tools.test"
+import "./field-tab-keys.test"
+import "./frame-group-pivot.test"
+import "./frame-group-select-paths.test"
+import "./click-clock.test"
+import "./apply-mask-mapping.test"
+import "./record-take.test"
+import "./voice-join.test"
+import "./voice-talk.test"
+import "./voice-talk-breaks.test"
+import "./voice-talk-breaks2.test"
+import "./voice-talk-breaks3.test"
+import "./voice-talk-breaks4.test"
+import "./voice-talk-strokes.test"
+import "./voice-hold.test"
+import "./voice-in-take.test"
+import "./voice-flow.test"
+import "./voice-level.test"
+import "./voice-model.test"
+import "./voice-mics.test"
+import "./voice-hung.test"
+import "./voice-intent.test"
+import "./voice-track.test"
+import "./voice-surface.test"
+import "./voice-first-words.test"
+import "./mesh-voice.test"
+import "./voice-names.test"
+import "./voice-notes-e2e.test"
+import "./voice-addon-gate.test"
+import "./speech-engine.test"
+import "./voice-skill.test"
+import "./voice-cli-shell.test"
+import "./voice-cli-win.test"
+import "./import-labels.test"
+import "./record-replay.test"
+import "./record-cost-budget.test"
+import "./record-format.test"
+import "./record-export-clock.test"
+import "./record-export-cursor.test"
+import "./record-external-drag.test"
+import "./record-export-keys.test"
+import "./record-dialogs.test"
+import "./record-web.test"
+import "./record-export-card.test"
+import "./record-paint-state.test"
+import "./record-export-stepped.test"
+import "./record-window-size.test"
+import "./record-export-background.test"
+import "./record-export-video.test"
+import "./press-after-drop.test"
+import "./record-punch-in.test"
+import "./record-from-here.test"
+import "./record-take-saved.test"
+import "./record-hidden.test"
+import "./record-board-bake.test"
+import "./determinism-take.test"
+import "./determinism-live-pointer.test"
+import "./determinism-settings.test"
+import "./determinism-clock.test"
+import "./determinism-takes.test"
+import "./determinism-async.test"
+import "./determinism-executors.test"
+import "./texture-digest.test"
+import "./record-live-pointer.test"
+import "./record-cold-review.test"
+// LAST on purpose: see the header comment.
+import "./bootstrap"

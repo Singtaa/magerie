@@ -1,0 +1,368 @@
+{
+ "info": {
+  "vertices": 38,
+  "edges": 55,
+  "faces": 24,
+  "triangles": 24,
+  "shownTriangles": 16,
+  "pairTolerance": 0.00035999999,
+  "revision": 2,
+  "contentRevision": 2,
+  "hash": "96220bfa6879a04c",
+  "bounds": {
+   "min": [
+    -0.125,
+    0.0500000007,
+    0.299999982
+   ],
+   "max": [
+    0.324999988,
+    0.174999997,
+    0.925000012
+   ]
+  },
+  "selected": {
+   "verts": [],
+   "edges": [],
+   "faces": []
+  },
+  "origin": {
+   "kind": "edited"
+  },
+  "skeleton": [
+   {
+    "id": 1,
+    "name": "hips",
+    "parent": null,
+    "parentId": null,
+    "at": [
+     0,
+     0.100000001,
+     0.449999988
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre"
+   },
+   {
+    "id": 2,
+    "name": "spine",
+    "parent": "hips",
+    "parentId": 1,
+    "at": [
+     0,
+     0.100000001,
+     0.600000024
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre"
+   },
+   {
+    "id": 3,
+    "name": "head",
+    "parent": "spine",
+    "parentId": 2,
+    "at": [
+     0,
+     0.100000001,
+     0.800000012
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre"
+   },
+   {
+    "id": 4,
+    "name": "upperarm.L",
+    "parent": "spine",
+    "parentId": 2,
+    "at": [
+     0.100000001,
+     0.100000001,
+     0.699999988
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "left"
+   },
+   {
+    "id": 5,
+    "name": "hand.L",
+    "parent": "upperarm.L",
+    "parentId": 4,
+    "at": [
+     0.300000012,
+     0.100000001,
+     0.699999988
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "left"
+   },
+   {
+    "id": 6,
+    "name": "socket_hand_R",
+    "parent": "spine",
+    "parentId": 2,
+    "at": [
+     -0.300000012,
+     0.100000001,
+     0.699999988
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "right"
+   },
+   {
+    "id": 7,
+    "name": "socket_back",
+    "parent": "spine",
+    "parentId": 2,
+    "at": [
+     0,
+     0.174999997,
+     0.699999988
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre"
+   }
+  ],
+  "armature": {
+   "name": "Armature",
+   "translation": [
+    0,
+    0.100000001,
+    0
+   ],
+   "rotation": [
+    0.707106769,
+    0,
+    0,
+    0.707106769
+   ],
+   "scale": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "clips": [
+   {
+    "name": "Stand",
+    "frames": 10,
+    "fps": 30,
+    "length": 0.3,
+    "loop": false,
+    "markers": {},
+    "rotations": [
+     "hips",
+     "spine"
+    ],
+    "translations": [
+     "hips"
+    ]
+   },
+   {
+    "name": "Walk",
+    "frames": 10,
+    "fps": 30,
+    "length": 0.3,
+    "loop": false,
+    "markers": {},
+    "rotations": [
+     "spine"
+    ],
+    "translations": []
+   }
+  ],
+  "parts": [
+   {
+    "part": 0,
+    "name": "body_torso",
+    "group": "body",
+    "variant": "bare",
+    "visible": true,
+    "locked": false,
+    "shownByDefault": true,
+    "faces": 4,
+    "triangles": 4,
+    "selected": 0,
+    "slot": 0
+   },
+   {
+    "part": 1,
+    "name": "body_head",
+    "group": "body",
+    "variant": "bare",
+    "visible": true,
+    "locked": false,
+    "shownByDefault": true,
+    "faces": 2,
+    "triangles": 2,
+    "selected": 0,
+    "slot": 0
+   },
+   {
+    "part": 2,
+    "name": "body_head eyes",
+    "group": "body",
+    "variant": "bare",
+    "visible": true,
+    "locked": false,
+    "shownByDefault": true,
+    "faces": 2,
+    "triangles": 2,
+    "selected": 0,
+    "slot": 3
+   },
+   {
+    "part": 3,
+    "name": "arm_L",
+    "group": "body",
+    "variant": "bare",
+    "visible": true,
+    "locked": false,
+    "shownByDefault": true,
+    "faces": 4,
+    "triangles": 4,
+    "selected": 0,
+    "slot": 0
+   },
+   {
+    "part": 4,
+    "name": "glove_cuff_L",
+    "group": "gloves",
+    "variant": "leather",
+    "visible": true,
+    "locked": false,
+    "shownByDefault": true,
+    "faces": 4,
+    "triangles": 4,
+    "selected": 0,
+    "slot": 0
+   },
+   {
+    "part": 5,
+    "name": "cape_long",
+    "group": "back",
+    "variant": "long",
+    "visible": false,
+    "locked": false,
+    "shownByDefault": false,
+    "faces": 4,
+    "triangles": 4,
+    "selected": 0,
+    "slot": 2
+   },
+   {
+    "part": 6,
+    "name": "hair_long",
+    "group": "hair",
+    "variant": "long",
+    "visible": false,
+    "locked": false,
+    "shownByDefault": false,
+    "faces": 4,
+    "triangles": 4,
+    "selected": 0,
+    "slot": 1
+   }
+  ],
+  "slots": [
+   {
+    "slot": 0,
+    "name": "skin",
+    "mode": "opaque",
+    "cutoff": 0.5,
+    "twoSided": false,
+    "unlit": false,
+    "color": [
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "slot": 1,
+    "name": "hair",
+    "mode": "alphaTest",
+    "cutoff": 0.3,
+    "twoSided": true,
+    "unlit": false,
+    "color": [
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "slot": 2,
+    "name": "cape",
+    "mode": "alphaBlend",
+    "cutoff": 0.5,
+    "twoSided": false,
+    "unlit": false,
+    "color": [
+     0.2,
+     0.3,
+     0.9,
+     0.8
+    ]
+   },
+   {
+    "slot": 3,
+    "name": "eyes",
+    "mode": "alphaBlend",
+    "cutoff": 0.5,
+    "twoSided": false,
+    "unlit": true,
+    "color": [
+     1,
+     1,
+     1,
+     1
+    ]
+   }
+  ],
+  "valid": true
+ }
+}

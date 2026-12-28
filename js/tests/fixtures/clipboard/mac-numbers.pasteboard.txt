@@ -1,0 +1,58 @@
+com.apple.iWork.TSPNativeData
+com.apple.iWork.TSPNativeMetadata
+com.apple.iWork.TSPDescription
+com.apple.iWork.pasteboardState.maxinlinenestingdepth-1
+com.apple.iWork.pasteboardState.singleTableId-68B384C7-9E7F-4B90-A1F5-067B81524A6A
+com.apple.iWork.pasteboardState.numberOfDrawables-1
+com.apple.iWork.pasteboardState.hasNativeDrawables
+com.apple.iWork.pasteboardState.numberOfTopLevelDrawables-1
+com.apple.iWork.pasteboardState.elementKinds-4
+com.apple.iWork.pasteboardState.numberOfColumnsInFirstTable-4
+com.apple.iWork.pasteboardState.singleTableDrawable
+com.apple.iWork.pasteboardState.hasNativeTypes
+com.apple.iWork.pasteboardState.numberOfRowsInFirstTable-1
+com.apple.iWork.pasteboardState.documentId-2429864338492002590
+com.apple.iWork.pasteboardState.drawableInfoKinds-1
+com.apple.iWork.pasteboardState.countOfObject-1
+com.apple.iWork.pasteboardState.numberOfTables-1
+com.apple.iWork.pasteboardState.applicationName-Numbers
+com.apple.iWork.pasteboardState.hasTables
+com.apple.iWork.pasteboardState.largestRowsAndColumnsInTables-1-4
+com.apple.flat-rtfd
+NeXT RTFD pasteboard type
+com.apple.webarchive
+Apple Web Archive pasteboard type
+public.rtf
+NeXT Rich Text Format v1.0 pasteboard type
+public.utf16-external-plain-text
+CorePasteboardFlavorType 0x75743136
+public.utf8-plain-text
+NSStringPboardType
+public.html
+Apple HTML pasteboard type
+public.png
+Apple PNG pasteboard type
+com.adobe.pdf
+Apple PDF pasteboard type
+public.tiff
+NeXT TIFF v4.0 pasteboard type
+---
+<table cellspacing="0" cellpadding="0" style="border-collapse: collapse">
+<tbody>
+<tr>
+<td valign="top" style="width: 89.0px; height: 11.0px; background-color: #7aff3e; border-style: solid; border-width: 1.0px 1.0px 1.0px 1.0px; border-color: #000000 #000000 #000000 #000000; padding: 4.0px 4.0px 4.0px 4.0px">
+<p style="margin: 0.0px 0.0px 0.0px 0.0px; -webkit-hyphens: auto"><font face="Helvetica Neue" size="2" color="#000000" style="font: 10.0px 'Helvetica Neue'; font-variant-ligatures: common-ligatures; color: #000000">abc</font></p>
+</td>
+<td valign="top" style="width: 89.0px; height: 11.0px; border-style: solid; border-width: 1.0px 1.0px 1.0px 1.0px; border-color: #000000 #000000 #000000 #000000; padding: 4.0px 4.0px 4.0px 4.0px">
+<p style="margin: 0.0px 0.0px 0.0px 0.0px; -webkit-hyphens: auto"><font face="Helvetica Neue" size="2" color="#000000" style="font: 10.0px 'Helvetica Neue'; font-variant-ligatures: common-ligatures; color: #000000"><b>ggg</b><b></b></font></p>
+</td>
+<td valign="top" style="width: 89.0px; height: 11.0px; border-style: solid; border-width: 1.0px 1.0px 1.0px 1.0px; border-color: #000000 #000000 #000000 #000000; padding: 4.0px 4.0px 4.0px 4.0px">
+<p style="margin: 0.0px 0.0px 0.0px 0.0px; -webkit-hyphens: auto"><font face="Helvetica Neue" size="2" color="#000000" style="font: 10.0px 'Helvetica Neue'; font-variant-ligatures: common-ligatures; color: #000000">Off</font></p>
+</td>
+<td valign="top" style="width: 89.0px; height: 11.0px; border-style: solid; border-width: 1.0px 1.0px 1.0px 1.0px; border-color: #000000 #000000 #000000 #000000; padding: 4.0px 4.0px 4.0px 4.0px">
+<p style="margin: 0.0px 0.0px 0.0px 0.0px; -webkit-hyphens: auto"><font face="Helvetica Neue" size="2" color="#000000" style="font: 10.0px 'Helvetica Neue'; font-variant-ligatures: common-ligatures; color: #000000">$111.00</font></p>
+</td>
+</tr>
+</tbody>
+</table>
+

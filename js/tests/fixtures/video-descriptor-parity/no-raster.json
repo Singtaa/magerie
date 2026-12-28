@@ -1,0 +1,12 @@
+{
+  "ok": false,
+  "error": "(failed)",
+  "width": 0,
+  "height": 0,
+  "fps": 30,
+  "duration": 1,
+  "previewTransparent": false,
+  "droppedMissingSource": false,
+  "video": [],
+  "audio": []
+}

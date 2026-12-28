@@ -1,0 +1,1 @@
+export { multiBlendNode } from "./definition"

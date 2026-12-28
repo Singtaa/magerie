@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "error": "",
+  "width": 64,
+  "height": 48,
+  "fps": 30,
+  "duration": 1,
+  "previewTransparent": false,
+  "droppedMissingSource": false,
+  "video": [],
+  "audio": [
+    {
+      "path": "tiny-tone.m4a",
+      "timelineStart": 0,
+      "duration": 1,
+      "sourceIn": 0,
+      "speed": 1,
+      "gain": 1,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "volumeRamps": []
+    }
+  ]
+}

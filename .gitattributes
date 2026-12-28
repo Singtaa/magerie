@@ -1,0 +1,31 @@
+# Bash hook scripts must keep LF line endings on Windows checkouts.
+# Without this, core.autocrlf=true converts the shebang's trailing newline
+# to CRLF and bash fails with "bad interpreter" or silently mis-parses.
+*.sh text eol=lf
+
+# .mage documents are SQLite blobs: never run EOL/text conversion on them
+# (-text), but show a readable digest in `git diff` via the `mage` textconv
+# driver. Register the command once per clone: scripts/setup-git-mage-diff.sh
+# (driver lives in scripts/mage-params.sh).
+*.mage -text diff=mage
+
+# Dab-oracle goldens (#770) are binary records behind an ASCII header that
+# can run past git's 8 KB text sniff: never EOL-convert them.
+*.dabo binary
+
+# Kernel-parity baselines (#226) are raw RGBA bytes compared byte for byte; one
+# with no NUL reads as text to git's sniff (#981): never EOL-convert them.
+*.bin binary
+
+# JSONTestSuite cases (#819) are byte-exact test data, including invalid UTF-8,
+# UTF-16 and BOMs: never convert their line endings or encoding.
+js/tests/fixtures/json-test-suite/** -text
+
+# The brush probe's rig scripts (#962) are what the probe writes, compared
+# byte for byte, and the rig reads them: LF on every checkout. A Windows
+# autocrlf checkout made them CRLF and reddened m78.
+docs/brush-probe/rig/*.json text eol=lf
+
+# Clipboard captures (#1088) are the bytes another app put on the clipboard:
+# CF_HTML's offsets count them, CRLF included. Never convert them.
+js/tests/fixtures/clipboard/** -text

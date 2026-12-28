@@ -1,0 +1,171 @@
+{
+ "info": {
+  "vertices": 20,
+  "edges": 36,
+  "faces": 16,
+  "triangles": 32,
+  "shownTriangles": 24,
+  "pairTolerance": 0.0006,
+  "revision": 6,
+  "contentRevision": 6,
+  "hash": "0b599a9dcabc8646",
+  "bounds": {
+   "min": [
+    -0.100000001,
+    0,
+    -0.100000001
+   ],
+   "max": [
+    0.100000001,
+    1,
+    0.100000001
+   ]
+  },
+  "selected": {
+   "verts": [],
+   "edges": [],
+   "faces": []
+  },
+  "origin": {
+   "kind": "edited"
+  },
+  "skeleton": [
+   {
+    "id": 1,
+    "name": "upper",
+    "parent": null,
+    "parentId": null,
+    "at": [
+     0,
+     2,
+     0
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre"
+   },
+   {
+    "id": 2,
+    "name": "lower",
+    "parent": "upper",
+    "parentId": 1,
+    "at": [
+     0,
+     1,
+     0
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre"
+   },
+   {
+    "id": 3,
+    "name": "hand",
+    "parent": "lower",
+    "parentId": 2,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre"
+   },
+   {
+    "id": 4,
+    "name": "upper.twist",
+    "parent": "upper",
+    "parentId": 1,
+    "at": [
+     0,
+     1.75,
+     0
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre",
+    "twist": {
+     "from": "upper",
+     "share": -0.5
+    }
+   },
+   {
+    "id": 5,
+    "name": "lower.twist",
+    "parent": "lower",
+    "parentId": 2,
+    "at": [
+     0,
+     0.25,
+     0
+    ],
+    "orient": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "rotateOrder": "XYZ",
+    "side": "centre",
+    "twist": {
+     "from": "hand",
+     "share": 0.5
+    }
+   }
+  ],
+  "clips": [
+   {
+    "name": "wrist",
+    "frames": 2,
+    "fps": 30,
+    "length": 0.0333333333,
+    "loop": false,
+    "markers": {},
+    "rotations": [
+     "hand"
+    ],
+    "translations": []
+   }
+  ],
+  "parts": [
+   {
+    "part": 0,
+    "name": "",
+    "group": "",
+    "variant": "",
+    "visible": true,
+    "faces": 12
+   },
+   {
+    "part": 1,
+    "name": "cuff",
+    "group": "",
+    "variant": "",
+    "visible": false,
+    "faces": 4
+   }
+  ],
+  "valid": true
+ }
+}

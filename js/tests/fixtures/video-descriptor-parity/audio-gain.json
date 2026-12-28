@@ -1,0 +1,95 @@
+{
+  "ok": true,
+  "error": "",
+  "width": 64,
+  "height": 48,
+  "fps": 30,
+  "duration": 4,
+  "previewTransparent": false,
+  "droppedMissingSource": false,
+  "video": [
+    {
+      "lane": 0,
+      "path": "tiny-audio.mp4",
+      "mattePath": "",
+      "timelineStart": 0,
+      "duration": 2,
+      "sourceIn": 0,
+      "speed": 1,
+      "fit": "fit",
+      "tx": 0,
+      "ty": 0,
+      "scale": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "transformKeys": [],
+      "liveFilter": "",
+      "transitionGraphRef": "",
+      "transitionStart": 0,
+      "transitionDur": 0,
+      "transitionIncoming": -1
+    },
+    {
+      "lane": 0,
+      "path": "tiny-audio.mp4",
+      "mattePath": "",
+      "timelineStart": 2,
+      "duration": 1,
+      "sourceIn": 0,
+      "speed": 1,
+      "fit": "fit",
+      "tx": 0,
+      "ty": 0,
+      "scale": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "transformKeys": [],
+      "liveFilter": "",
+      "transitionGraphRef": "",
+      "transitionStart": 0,
+      "transitionDur": 0,
+      "transitionIncoming": -1
+    }
+  ],
+  "audio": [
+    {
+      "path": "tiny-tone.m4a",
+      "timelineStart": 1,
+      "duration": 1,
+      "sourceIn": 0,
+      "speed": 1,
+      "gain": 1.5,
+      "fadeInSec": 0.1,
+      "fadeOutSec": 0,
+      "volumeRamps": []
+    },
+    {
+      "path": "sweep-44k.wav",
+      "timelineStart": 2,
+      "duration": 2,
+      "sourceIn": 0.5,
+      "speed": 1,
+      "gain": 0,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "volumeRamps": [
+        [
+          0,
+          0.25
+        ],
+        [
+          0.5,
+          0
+        ],
+        [
+          1.5,
+          2
+        ]
+      ]
+    }
+  ]
+}

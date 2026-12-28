@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2020", "ES2022.Array"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "declaration": false,
+    "incremental": true,
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "types": ["react", "react-reconciler"],
+    "baseUrl": "./src",
+    "paths": {
+      "magerie-react": ["./magerie-react.ts"],
+      "magerie-body-parts": ["./nodes/3d/noBodyParts.ts"],
+      "magerie-body-fixtures": ["./fixtures/no-body-parts.ts"],
+      "magerie-body-tests": ["../tests/no-body-parts.ts"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "src/nodes/3d/body", "src/fixtures/body-parts"]
+}

@@ -1,0 +1,1655 @@
+#!/bin/sh
+# magerie: drive the Magerie board from a shell, or run an AI coding agent
+# with it attached.
+#
+# Shipped in <Magerie.app>/Contents/Resources/bin. Two ways to find the app:
+#  - Inside a Terminal node (#618) the PTY environment carries both:
+#      MAGERIE_MCP_URL     http://127.0.0.1:<port>/mcp of this app's server
+#      MAGERIE_MCP_HELPER  path of magerie-mcp-auth (emits the Authorization
+#                          header; the token never enters any process's argv)
+#      MAGERIE_MCP_PID     the app's pid, which names its runtime file (below).
+#                          The environment is fixed at spawn, so a shell opened
+#                          before the server moved to another port holds a
+#                          dead URL; the app's live runtime file wins (#694).
+#      MAGERIE_MCP_SHELL_TOKEN  this app's per-launch shell credential (A0,
+#                          docs/agent-review.md). The bundle's helper sends it
+#                          instead of the shared token; with the Agent Server
+#                          switch off it is the only one the app accepts, and
+#                          only from its own Terminal-node shells.
+#  - Anywhere else (D2, docs/agent-access-research.md) it reads the running
+#    app's runtime file, ~/.magerie/run/<pid>.info (flat key=value, written
+#    by the app, removed on exit), and takes the url AND the helper from it:
+#    the helper lives in the running app's own bundle, so this script never
+#    has to locate itself (a symlink onto PATH cannot mislead it, H4).
+#
+# Rules: forward every user argument untouched; never pass permission or
+# approval flags (the user's harness config is theirs); never write to the
+# user's shell profile or harness config. Keep POSIX sh (dash/zsh/bash).
+
+# Windows ships this script beside magerie.cmd, and Git Bash (an agent's usual
+# shell there) finds this one first on PATH: hand the call to magerie.cmd,
+# which knows the Windows app, with every argument as given.
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*)
+        here=$(dirname "$0")
+        [ -f "$here/magerie.cmd" ] && exec "$here/magerie.cmd" "$@"
+        ;;
+esac
+
+usage() {
+    cat <<'USAGE'
+magerie: drive running Magerie windows from any shell (Magerie: a node-graph
+board for painting, procedural, vector and video). A window is named by its
+board name, the pill at the left of its title bar.
+
+  magerie list [--json]             Every window and headless Magerie, board name first
+  magerie --target <name|id> <cmd>  Which one: a board name ("Foobar"), a file name, or an id from
+                                    list. One open: no target needed. Several: a change needs one,
+                                    and a read goes to the frontmost window
+  magerie board [--full]            The board: node ids, types, names and wires. Start here (--full: JSON)
+  magerie import <file...> [--link] Files onto the board in view: pictures, videos, sounds, .glb, tables (--beside <node>, --label)
+  magerie rename <name>             Rename the board (its title bar pill)
+  magerie picture <node> [-o f.png] [--size N] [--view V]   A PNG of a node (--board: the board)
+  magerie mesh <node> check [--symmetry x] [--hidden]   A Mesh node's health in numbers
+  magerie call <tool> [json|@file|-]   Any tool; magerie tools lists them with their schemas
+  magerie read <uri> | resources    magerie://docs/graph-actions, magerie://docs/script-api, ...
+  magerie run <x.js> [-o f.mage]       A JS script, one undo step; picture checks, no app (run --help)
+  magerie extension new | list | check | run   The person's own commands (magerie://docs/extensions)
+  magerie library                   What the brush picker and the Library offer, each from its file
+  magerie new | open <f.mage> | save [f.mage] | export <node> <file> | logs [-f] | wait
+  magerie start [f.mage] [--name N] | stop [--save|--discard]   A headless Magerie of your own
+  magerie start --window [f.mage|f.glb] [--name N]   A window of yours for the person to work in
+  magerie changes [--since C] [--by person|agent] [--wait S]   What happened on the board since cursor C, who did it, each field old and new
+  magerie export-take <take.mgr> | feedback bug|feature|suggestion <title> <text|->   A take's video, headless; a report to Magerie's makers, the person sends it
+  magerie ui <verb> ...             The screen of a dev build run with --dev-ui (tree, click, ...)
+  magerie claude | codex [args]     That agent, attached to the target over MCP
+
+Every answer says on stderr which window it acted on. A picture without -o goes to
+$TMPDIR/magerie-pictures, or /tmp when TMPDIR is hidden (the path is printed; files
+there older than a day are removed).
+Another machine: --host <ssh host> (list, board, rename, import, picture, ...).
+Nothing waits past 50 s: a longer job goes on in the app (exit 75; then magerie wait).
+
+Exit: 0 ok; 2 usage; 3 no Magerie reachable, or none matches (the message lists what
+is open); 4 several match, or a change needs --target (the list follows); 22 the tool
+refused (its message says why); 75 still working; 127 claude/codex missing; 1 other.
+
+  magerie --target Foobar call graph_action '{"actions":[{"action":"addNode",
+    "type":"noise","position":{"x":0,"y":0}},{"action":"zoomToFit","nodeIds":["$0"]}]}'
+Every graph_action step is one undo step for the person. All options: magerie help all.
+What you can change in Magerie, and what is not possible yet: ~/.magerie/README.
+USAGE
+}
+
+usage_all() {
+    cat <<'USAGE'
+magerie: every command and option (magerie help: the short form)
+
+Which window: --target <name|id>, before or after the command (-i before it), or
+MAGERIE_TARGET. A board name (the title bar pill), its file name, an id from
+magerie list (4120/w2), a headless name, or frontmost (reads only).
+
+Another machine: --host <ssh host>, before or after the command (or MAGERIE_HOST): a Host
+from ~/.ssh/config, or user@machine, with its own Magerie open. Over ssh with one
+connection kept open 10 minutes; its token stays there. list, board, rename,
+import (the picture travels), picture and ui screenshot (they come back here),
+wait, call, read, tools, resources, ui and logs; the rest run on that machine itself.
+
+  magerie list [--json]             Every window and headless Magerie: board name, id, kind, document
+  magerie board [--full]            Windows, then each node's id, type and name, and what feeds its
+                                    inputs. Start here. --full: the graph as JSON (params, ports, positions)
+  magerie rename <name>             Rename the board (its title bar pill)
+  magerie import <file...> [--link] Pictures, videos, sounds, .glb models (a Scene node each) and
+                                    tables (.csv, .tsv, .xlsx: a Spreadsheet node) onto the board where the
+                                    person is looking, clear of other nodes, selected (the view moves only to show
+                                    all of it). A video is copied into the board; --link plays it from
+                                    its file instead. A sound is always copied in. A video's or a
+                                    sound's https:// address downloads and copies in.
+                                    --beside <node> (label or id): right of that node, level with it,
+                                    an answer beside what it answers. --label <words>: the new node's name
+  magerie open <file.mage> [--discard]  Open a document in place of the board
+  magerie new [--discard]           A fresh, untitled board in place
+  magerie save [file.mage]          Save (a file: Save As; an untitled board needs one)
+  magerie picture <node> [-o file.png] [--size N] [--port P] [--time T] [--view V] [--wire] [--checker] [--clip C] [--oversample N]
+                                    A lossless PNG of a node's output (1024 px; without -o, in
+                                    $TMPDIR/magerie-pictures). A Mesh node: its mesh from --view iso
+                                    (default), front, back, left, right, top or bottom, or its UV layout
+                                    (--view uv); --wire draws every edge, --checker a UV checker in place
+                                    of its picture, --oversample 4, 8 or 16 draws it that many times the
+                                    size and averages it down, --clip C --time T poses it T seconds into
+                                    clip C (--time alone leaves a mesh at rest). A camera of your own
+                                    (yaw, pitch, distance): magerie call picture with view as a camera
+                                    (magerie tools). A Scene node cannot be pictured yet
+  magerie picture --board [--nodes a,b | --viewport] [-o file.png] [--size N]
+                                    The board itself: every node framed, those nodes, or the view as it
+                                    is. Framing runs only headless
+  magerie export <node> <file>      Write a node's image at full size (.png .jpg .webp .tif .exr).
+                                    A Mesh node's model: the mesh tool's export op, .glb only (no FBX)
+  magerie mesh <node> check [--symmetry x|y|z] [--hidden]
+                                    A Mesh node's health: open, non-manifold and flipped edges, empty
+                                    faces, as held and welded across parts; with --symmetry the points
+                                    and faces with no twin and centre points off the plane. The shown
+                                    parts only unless --hidden
+  magerie logs [-n N] [-f] [--kind K]
+                                    The recent log: stderr, console, tool calls, dialogs (default the
+                                    last 200 lines; -f keeps following; --kind, repeatable)
+  magerie wait [--timeout S]        Until the board is done: every change run, no export, render or
+                                    paint still working (at most 45 s a call; past it, exit 22 naming
+                                    what is busy). A playing timeline is not busy: pause or seek first
+  magerie run <build.js> [-o file.mage] [-- args...]
+                                    A whole JS build script: one launch, one undo step, all or nothing.
+                                    With no --target it runs on a new headless board, prints the result
+                                    as JSON and stops; -o saves that board. The person's open board does not
+                                    change: to build on it, magerie --target <name> run build.js
+                                    A refused op exits 22 naming the script's line
+                                    Checking pictures: stats(f, { mask: "r > 1.25*g", rows: 4 }),
+                                    picture.compare(a, b), picture.edges(f, { mask: m }) and
+                                    picture.sheet({ ..., crop, zoom: 2, blind: true }), f a { file:
+                                    "a.png" } beside the script. Local: no MCP server needed, and
+                                    nothing leaves this computer
+  magerie run --types               The script's API as a .d.ts: read it before writing one
+  magerie run --light <check.js>    Off the graphics card: on Windows its Magerie draws on the CPU
+                                    (WARP), so a light check (stats, a sheet of crops) needs no GPU
+                                    turn; slower on a big graph. On the Mac, a run as any other
+  magerie extension new <name>      A starter extension in the extensions folder: one working command.
+                                    It loads at once, and again whenever a file in it is saved
+  magerie extension list            Each extension: loaded, or broken with the file and line; its
+                                    commands, their args and keys, and a default key another holds
+  magerie extension check <name>    Read it afresh, registering nothing: the reasons and the warnings
+  magerie extension run <ext.command> [name=value ...]
+                                    Run a command as its key does: one undo step, all or nothing.
+                                    A write outside the folders the person allowed asks them
+  magerie library                   What the brush picker and the Library offer: each item's kind,
+                                    name and file; assets left unexported; a file not loaded yet
+  magerie tools                     Every tool with its input schema (graph_action, paint, export_image, ...)
+  magerie call <tool> [json|@file|-] Run a tool. Args = a JSON object; "-" reads stdin
+  magerie read <uri>                A resource: magerie://windows, magerie://window/<id>/graph,
+                                    magerie://docs/script-api (read BEFORE writing script-node code),
+                                    magerie://docs/paint-api (read BEFORE painting),
+                                    magerie://docs/sl (read BEFORE writing Shader code),
+                                    magerie://docs/graph-actions (exact graph_action fields)
+                                    magerie://docs/extensions (read BEFORE writing an extension)
+  magerie resources                 Every resource and template
+  magerie env                       Connection variables for an MCP client of your own
+  magerie ui <verb> [args...]       The app's SCREEN (dev builds run with --dev-ui, or the test host):
+                                    ui tree, ui element <testId>, ui click <testId>, ui type <testId>
+                                    <text>, ui key <key>, ui drag <testId> <dx> <dy>, ui screenshot,
+                                    ui pixel <x> <y>, ui drop <testId> <file...>, ui menu save |
+                                    save-as <path> | open-recent <path> | record
+
+Headless Magerie: a board of your own, no window, nothing on the screen:
+  magerie start [file.mage] [--name N] [--viewport WxH] [--scale S]
+                                    Start one; prints name, pid, port, url and log as key=value lines.
+                                    magerie list marks it yours in this session
+  magerie start --window [file.mage|file.glb] [--name N]
+                                    A Magerie WINDOW of yours, for the person to work in while you
+                                    read and edit the same board (docs/agent-edit-session.md). A .glb
+                                    opens as a Mesh node named for the file. The name defaults to the
+                                    file name; stop --save or --discard closes it
+  magerie changes [--since <cursor>] [--by person|agent] [--wait S]
+                                    The board's history step by step: label, who (person or agent),
+                                    each field a graph step changed with its old and new value, the
+                                    node a mesh edit or stroke belongs to, time, undone; and each
+                                    Mesh node edited, as it is now. Pass the answer's cursor back as
+                                    --since to read only what came after (and the undos and redos
+                                    since). --wait S (up to 45): when nothing came after yet, wait
+                                    for the person's next step; run it again to keep following
+  magerie feedback bug|feature|suggestion <title> <text|-> [--no-logs]
+                                    A bug report, feature request or suggestion to Magerie's makers.
+                                    A card shows the person your title and text (they may edit both)
+                                    and what else goes; only they can press Send. - reads the text
+                                    from stdin. A bug offers Magerie's recent log, paths and secrets
+                                    removed (--no-logs: not offered). Answers sent with a reference,
+                                    declined, or waiting with a ticket after 40 s
+  magerie feedback --ticket <t>     Keep waiting on that card
+  magerie export-take <take.mgr> [--half] [--fps 60|30] [--folder DIR]
+                                    A take's video, headless, at the take's size (--half: its points,
+                                    not its pixels); the .mp4 goes in DIR (default Movies/Magerie Takes)
+  magerie stop [--save|--discard]   Quit it cleanly (headless only: a person's window refuses)
+  magerie voice [--listen] [--name N] [--timeout S] | voice --leave [--name N] | voice --read N[,N] [--plain]
+                                    Wait for the person's voice note (where Magerie has it, macOS 26:
+                                    the mic button bottom left; they hold a key to talk while pointing).
+                                    The panel lists you as N (default: Claude Code or Shell, and
+                                    this folder's name). It prints the whole note: the words, Magerie's
+                                    guess at what each "this" pointed at, each laser stroke, the changes
+                                    (--plain: no guesses), and all of the notes sent while you worked,
+                                    in order. --read N[,N] prints them again. Waits up to 45 s (exit
+                                    75: none yet); --listen waits until one comes: run it as a
+                                    background command that wakes you. Any number of
+                                    agents can listen, each under its own N; after each note run it
+                                    again to stay listed. --leave
+                                    (disconnect) takes N off the list at once; a stopped --listen
+                                    leaves by itself.
+  magerie voice --at N <time> | voice --over N <node> | voice --read N --track <file|->
+                                    Ask note N's track (every cursor and laser point, each playhead):
+                                    what was under the pointer at a time (1:02.50, 62.5s or ms), the
+                                    spans on a node; --track writes all of it as JSON for a script
+A bare command never picks a headless Magerie while a window runs: name it.
+
+  magerie claude [args...]          Claude Code with the target attached over MCP
+  magerie codex  [args...]          Codex CLI with the target attached over MCP
+  magerie help [all]                The short form, or this
+
+Exit: 0 ok; 2 usage; 3 no Magerie reachable, or none matches (the message says which and
+lists what is open: not running, Agent Server off, runtime file behind, busy with a
+dialog); 4 several match, or a change needs --target (the list follows); 22 the tool
+refused, unknown tool included; 75 still working after 50 s (it goes on: magerie wait);
+127 claude/codex not installed; 1 anything else.
+USAGE
+}
+
+# The agent dir: the runtime files (run/), the access token, the ssh sockets.
+# ~/.magerie, or MAGERIE_AGENT_DIR, which a test run sets to its own so a
+# person's open Magerie is invisible to it (#1424). The router and the auth
+# helper read the same.
+AGENT_DIR="${MAGERIE_AGENT_DIR:-$HOME/.magerie}"
+
+fail() {
+    printf 'magerie: %s\n' "$1" >&2
+    [ "${2:-1}" = 2 ] && other_copy_hint
+    exit "${2:-1}"
+}
+
+# Under a usage refusal: when a live Magerie runs from another bundle and none
+# from this script's own, this copy may simply be older or newer than the one
+# in use (the cold round's A2, 22 Nov: an /Applications copy said "unknown
+# command '--target'" while a newer build ran). Names the live one started
+# last, and its own magerie.
+other_copy_hint() {
+    own="$(cd "$(dirname "$(self_path)")" 2>/dev/null && pwd -P)" || return 0
+    hb="" ht=-1 hv=""
+    for hf in "$AGENT_DIR"/run/*.info; do
+        [ -f "$hf" ] || continue
+        live_magerie "$(field "$hf" pid)" || continue
+        hbin="$(field "$hf" bin)"
+        [ -n "$hbin" ] || continue
+        [ "$(cd "$hbin" 2>/dev/null && pwd -P)" = "$own" ] && return 0
+        hs="$(field "$hf" started)"
+        case "$hs" in ''|*[!0-9]*) hs=0 ;; esac
+        [ "$hs" -gt "$ht" ] && { hb="$hbin"; ht="$hs"; hv="$(field "$hf" version)"; }
+    done
+    [ -n "$hb" ] || return 0
+    printf "magerie: this magerie (%s) is not the running Magerie's own. Magerie%s runs from %s: use %s/magerie, or ~/.magerie/bin/magerie\n" \
+        "$own/magerie" "${hv:+ $hv}" "$hb" "$hb" >&2
+}
+
+# One field of a runtime file: `field <file> <key>`.
+field() {
+    sed -n "s/^$2=//p" "$1" | head -1
+}
+
+# True when `pid` is a running Magerie (not a dead pid, and not one reused by
+# another program after a crash left its runtime file behind).
+live_magerie() {
+    case "$1" in ''|*[!0-9]*) return 1 ;; esac
+    kill -0 "$1" 2>/dev/null || return 1
+    case "$(ps -p "$1" -o comm= 2>/dev/null)" in
+        *Magerie*) return 0 ;;
+    esac
+    return 1
+}
+
+# This script's own path, through any symlinks onto PATH (the ~/.magerie/bin
+# shim runs it by its real path).
+self_path() {
+    self="$0"
+    while [ -L "$self" ]; do
+        l="$(readlink "$self")"
+        case "$l" in /*) self="$l" ;; *) self="$(dirname "$self")/$l" ;; esac
+    done
+    printf '%s' "$self"
+}
+
+# The router (src/tools/route): reads the runtime files, lists the windows and
+# resolves a target, in one native copy of the rule shared with the app. It
+# sits beside the app's binary: <Magerie.app>/Contents/MacOS/magerie-route.
+route_bin() {
+    [ -n "${MAGERIE_ROUTE-}" ] && { printf '%s' "$MAGERIE_ROUTE"; return 0; }
+    r="$(cd "$(dirname "$(self_path)")/../.." 2>/dev/null && pwd)/MacOS/magerie-route"
+    [ -x "$r" ] || fail "magerie-route is missing beside this script ($r). Reinstall Magerie, or run the magerie inside the Magerie app you use." 1
+    printf '%s' "$r"
+}
+
+# The session a headless Magerie belongs to ("yours" in magerie list).
+SESSION="${MAGERIE_SESSION:-${CLAUDE_CODE_SESSION_ID-}}"
+
+# Resolve the target once: MAGERIE_MCP_URL, the helper, TARGET_PID, HOW and
+# OPEN for cli(). The router prints the reason and the list on a refusal, and
+# its exit code is ours (3 not reachable, 4 name one).
+need_board() {
+    [ -n "${BOARD_FOUND-}" ] && return 0
+    BOARD_FOUND=1
+    resolved="$("$(route_bin)" resolve --target "$TARGET" --session "$SESSION" \
+        --home-pid "${MAGERIE_MCP_PID-}" --home-window "${MAGERIE_MCP_WINDOW-}" --home-url "${MAGERIE_MCP_URL-}")" || exit $?
+    rfield() { printf '%s\n' "$resolved" | sed -n "s/^$1=//p" | head -1; }
+    MAGERIE_MCP_URL="$(rfield url)"
+    TARGET_PID="$(rfield pid)"
+    TARGET_ID="$(rfield target)"
+    TARGET_KIND="$(rfield kind)"
+    TARGET_AGENT="$(rfield agent)"
+    HOW="$(rfield how)"
+    OPEN="$(rfield open)"
+    bin="$(rfield bin)"
+    [ -n "$bin" ] && MAGERIE_MCP_HELPER="$bin/magerie-mcp-auth"
+    # A shell credential is this shell's own app's alone (A0).
+    [ "$TARGET_PID" = "${MAGERIE_MCP_PID-}" ] || unset MAGERIE_MCP_SHELL_TOKEN
+    [ -n "${MAGERIE_MCP_HELPER-}" ] || fail "Magerie at $MAGERIE_MCP_URL named no auth helper (an older build?). Run the magerie inside that app's bundle." 1
+}
+
+need_cmd() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        fail "$1 is not installed or not on PATH. $2" 127
+    fi
+}
+
+# The person's own claude / codex: the first on PATH that is not one of the
+# Terminal node's shims (bin/agents, marked MAGERIE-AGENT-SHIM in their first
+# lines). A shim runs this script, so finding one again would loop.
+real_agent() {
+    ra_ifs="$IFS"; IFS=:
+    set -f
+    for ra_d in ${PATH-}; do
+        [ -n "$ra_d" ] || ra_d=.
+        ra_f="$ra_d/$1"
+        if [ -f "$ra_f" ] && [ -x "$ra_f" ] && ! head -c 512 "$ra_f" 2>/dev/null | grep -q MAGERIE-AGENT-SHIM; then
+            set +f; IFS="$ra_ifs"
+            printf '%s\n' "$ra_f"
+            return 0
+        fi
+    done
+    set +f; IFS="$ra_ifs"
+    return 1
+}
+
+# A shim's claude / codex with no board to reach (no Magerie answers, its
+# agent server is off) or with MAGERIE_AGENT_SHIM=off: the plain command, so
+# typing claude in a Terminal never fails for Magerie's sake. Only for a
+# shim; `magerie claude` typed as such keeps its errors.
+agent_or_plain() {
+    [ -n "$FROM_SHIM" ] || return 0
+    ap_name="$1" ap_real="$2"; shift 2
+    [ "${MAGERIE_AGENT_SHIM-}" = off ] && exec "$ap_real" "$@"
+    ap_why="$("$(route_bin)" resolve --target "$TARGET" --session "$SESSION" \
+        --home-pid "${MAGERIE_MCP_PID-}" --home-window "${MAGERIE_MCP_WINDOW-}" --home-url "${MAGERIE_MCP_URL-}" 2>&1 >/dev/null)" && return 0
+    ap_why="$(printf '%s\n' "$ap_why" | sed 's/^magerie: //; s/\. .*//; s/\.$//' | head -1)"
+    printf 'magerie: %s; %s runs without the board.\n' "${ap_why:-no Magerie board to reach}" "$ap_name" >&2
+    exec "$ap_real" "$@"
+}
+
+# Authorization header value from the helper's {"Authorization": "..."} line.
+auth_header() {
+    "$MAGERIE_MCP_HELPER" 2>/dev/null | sed 's/.*"Authorization" *: *"\([^"]*\)".*/\1/'
+}
+
+# POST a /cli op and relay: body to stdout, HTTP status -> exit code (200 ->
+# 0, 422 tool error -> 22, 409 a change with no target -> 4 and the list).
+# The op also says how the target was reached (guard: the app refuses a change
+# on a guessed window), how many are open, and who is calling (the chip). The
+# answer's X-Magerie-Target names the window it acted on, printed on stderr.
+# No JSON parsing here on purpose: the server answers plain text so this stays
+# a dumb pipe that works with nothing but curl (jq / python are not guaranteed).
+cli() {
+    if [ -n "$HOST" ]; then
+        host_call cli "$1"
+        return $?
+    fi
+    need_board
+    base="${MAGERIE_MCP_URL%/mcp}"
+    # The token stays off every command line and off the network (H3,
+    # docs/agent-access-research.md). `ps` shows every user's argv, so the
+    # header rides a curl config on fd 3 rather than -H; stdin already
+    # carries the body. --noproxy: curl honours http_proxy / ALL_PROXY even
+    # for 127.0.0.1, and a configured proxy would receive the token.
+    hdr="$(auth_header)"
+    case "$hdr" in
+        "Bearer "?*) ;;
+        *) fail "could not read Magerie's access token (the auth helper $MAGERIE_MCP_HELPER printed no token)" 1 ;;
+    esac
+    # Is anyone answering (A8)? A native modal dialog holds the app's main
+    # thread: the server accepts the connection and says nothing.
+    busy_s="${MAGERIE_CLI_BUSY_SECONDS:-5}"
+    # Nothing waits past 50 s (an agent's tool call is cut near 60): a longer
+    # job goes on in the app, and `magerie wait` waits for it.
+    max_s="${MAGERIE_CLI_MAX_SECONDS:-50}"
+    rc=0
+    curl -s --noproxy '*' --max-time "$busy_s" -o /dev/null "$base/" </dev/null >/dev/null 2>&1 || rc=$?
+    case "$rc" in
+        0) ;;
+        28) fail "Magerie ($TARGET_ID) is running but not answering: it is busy, and a dialog may be open (a save prompt, maybe behind another window). Close it, then run this again." 3 ;;
+        *) fail "Magerie's agent server at $base ($TARGET_ID) did not answer. Is it still running? magerie list shows what is." 3 ;;
+    esac
+    extra="\"guard\":\"$HOW\",\"open\":${OPEN:-0},"
+    body="{$extra${1#\{}"
+    rc=0
+    out="$(printf '%s' "$body" | curl -s --noproxy '*' --max-time "$max_s" -K /dev/fd/3 -X POST "$base/cli" \
+        -H "Content-Type: application/json" \
+        -w '\n%{http_code} %header{x-magerie-target}' --data-binary @- 2>/dev/null 3<<CURLCFG
+header = "Authorization: $hdr"
+CURLCFG
+)" || rc=$?
+    case "$rc" in
+        0) ;;
+        28) printf 'magerie: %s is still working on this after %s s. It goes on in the app: run magerie --target %s wait, then read the result.\n' "$TARGET_ID" "$max_s" "$TARGET_ID" >&2; return 75 ;;
+        *) fail "Magerie's agent server at $base ($TARGET_ID) did not answer. Is it still running?" 3 ;;
+    esac
+    last="${out##*
+}"
+    body="${out%
+*}"
+    status="${last%% *}"
+    acted="${last#* }"
+    [ "$acted" = "$last" ] && acted=""
+    case "$status" in
+        409)
+            printf '%s\n' "$body" >&2
+            "$(route_bin)" list --session "$SESSION" >&2
+            return 4 ;;
+    esac
+    [ -n "$body" ] && printf '%s\n' "$body"
+    [ -n "$acted" ] && [ -z "${MAGERIE_QUIET-}" ] && printf 'magerie: on %s\n' "$acted" >&2
+    case "$status" in
+        200) return 0 ;;
+        422) return 22 ;;
+        000) fail "Magerie's agent server at $base did not answer. Is Magerie still running?" 3 ;;
+        *) return 1 ;;
+    esac
+}
+
+# --host: the same command against a Magerie on another machine, over ssh
+# (docs/design/driving-magerie.md, Road 1). The far end is that machine's own
+# magerie-route call: one request on its stdin, every value base64, so no
+# remote shell (sh, PowerShell, cmd) quotes any of it; the far token never
+# leaves that machine. One kept-open connection per machine (ControlMaster,
+# 10 minutes) makes a call cost one remote process start, not a handshake.
+host_dir() {
+    hd="$AGENT_DIR/ssh"
+    mkdir -p "$hd" 2>/dev/null && chmod 700 "$hd" 2>/dev/null || fail "could not make $hd" 1
+    printf '%s' "$hd"
+}
+
+host_ssh() {
+    hd="$(host_dir)"
+    ${MAGERIE_SSH:-ssh} -o BatchMode=yes -o ConnectTimeout=10 -o ControlMaster=auto \
+        -o "ControlPath=$hd/%C" -o ControlPersist=600 "$HOST" "$@"
+}
+
+# The far command, by the shell ssh runs it in there. `echo $HOME
+# %USERPROFILE%` tells the three apart: sh expands the first, PowerShell the
+# first as a Windows path, cmd the second. Kept per machine.
+host_command() {
+    kf="$(host_dir)/$(printf '%s' "$HOST" | tr -c 'A-Za-z0-9._-' '_').shell"
+    kind="$(cat "$kf" 2>/dev/null)"
+    if [ -z "$kind" ]; then
+        rc=0
+        probe="$(host_ssh 'echo $HOME %USERPROFILE%' </dev/null 2>"$HOST_ERR")" || rc=$?
+        [ "$rc" -eq 0 ] || fail "could not reach $HOST over ssh: $(tail -1 "$HOST_ERR")" 3
+        case "$probe" in
+            /*) kind=posix ;;
+            '$HOME'*) kind=cmd ;;
+            *%USERPROFILE%*) kind=pwsh ;;
+            *) fail "could not tell which shell $HOST runs ssh commands in (it printed: $probe)" 1 ;;
+        esac
+        printf '%s\n' "$kind" > "$kf"
+    fi
+    case "$kind" in
+        posix) printf '%s' '"$HOME/.magerie/bin/magerie" __route call' ;;
+        pwsh) printf '%s' '& "$HOME\.magerie\bin\magerie-route.cmd" call' ;;
+        cmd) printf '%s' '"%USERPROFILE%\.magerie\bin\magerie-route.cmd" call' ;;
+    esac
+}
+
+b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+
+# One call: $1 the verb (cli or list), $2 the op. HOST_FILE travels with it
+# (import), HOST_OUT is where a picture coming back is written.
+host_call() {
+    HOST_ERR="$(mktemp "${TMPDIR:-/tmp}/magerie-host.XXXXXX")" || fail "could not make a temp file" 1
+    req="$HOST_ERR.req" rep="$HOST_ERR.rep"
+    trap 'rm -f "$HOST_ERR" "$req" "$rep"' EXIT
+    far="$(host_command)" || exit $?
+    max_s="${MAGERIE_CLI_MAX_SECONDS:-50}"
+    [ "$max_s" -gt 10 ] && max_s=$((max_s - 5))
+    {
+        printf 'magerie-call 1\nverb=%s\n' "$(b64 "$1")"
+        [ -n "$TARGET" ] && printf 'target=%s\n' "$(b64 "$TARGET")"
+        [ -n "${2-}" ] && printf 'op=%s\n' "$(b64 "$2")"
+        [ -n "${HOST_JSON-}" ] && printf 'json=%s\n' "$(b64 1)"
+        if [ -n "${HOST_FILE-}" ]; then
+            printf 'file-name=%s\nfile=' "$(b64 "$(basename "$HOST_FILE")")"
+            base64 < "$HOST_FILE" | tr -d '\n'
+            printf '\n'
+        fi
+        [ -n "${HOST_OUT-}" ] && printf 'out-name=%s\n' "$(b64 "$(basename "$HOST_OUT")")"
+        printf 'max=%s\nbusy=%s\n' "$max_s" "${MAGERIE_CLI_BUSY_SECONDS:-5}"
+    } > "$req"
+    rc=0
+    host_ssh "$far" < "$req" > "$rep" 2>"$HOST_ERR" || rc=$?
+    if [ "$(head -1 "$rep" | tr -d '\r')" != "magerie-reply 1" ]; then
+        [ "$rc" -eq 255 ] && fail "could not reach $HOST over ssh: $(tail -1 "$HOST_ERR")" 3
+        # The far shell may have changed: probe again next time.
+        rm -f "$(host_dir)/$(printf '%s' "$HOST" | tr -c 'A-Za-z0-9._-' '_').shell"
+        fail "$HOST answered over ssh, but no Magerie with the shell road did. Start this Magerie build there once (it writes ~/.magerie/bin). It said: $(tail -2 "$HOST_ERR" | tr '\n' ' ')" 3
+    fi
+    field() { sed -n "s/^$1=//p" "$rep" | tr -d '\r' | head -1; }
+    code="$(field exit)"
+    case "$code" in ''|*[!0-9]*) code=1 ;; esac
+    acted="$(field target | base64 -d 2>/dev/null)"
+    field stderr | base64 -d >&2 2>/dev/null
+    body="$(field body | base64 -d 2>/dev/null)"
+    if [ -n "${HOST_OUT-}" ] && [ -n "$(field file)" ]; then
+        field file | base64 -d > "$HOST_OUT" 2>/dev/null || fail "could not write $HOST_OUT" 1
+        # In JSON ("filePath": "@MAGERIE_OUT@") the path is escaped; a bare
+        # answer (ui screenshot) is the path itself.
+        body="$(printf '%s\n' "$body" | Q="\"$(json_str "$HOST_OUT")\"" R="$HOST_OUT" awk '{
+            while ((i = index($0, "\"@MAGERIE_OUT@\"")) > 0) $0 = substr($0, 1, i - 1) ENVIRON["Q"] substr($0, i + 15)
+            while ((i = index($0, "@MAGERIE_OUT@")) > 0) $0 = substr($0, 1, i - 1) ENVIRON["R"] substr($0, i + 13)
+            print }')"
+    fi
+    [ -n "$body" ] && printf '%s\n' "$body"
+    [ -n "$acted" ] && [ -z "${MAGERIE_QUIET-}" ] && printf 'magerie: on %s: %s\n' "$HOST" "$acted" >&2
+    rm -f "$HOST_ERR" "$req" "$rep"
+    trap - EXIT
+    return "$code"
+}
+
+# The end of a `voice --listen`, a stop or not: off the panel's list now, not
+# when the app's call runs out. A stop leaves the call running, as a child
+# that takes no Ctrl+C: the leave ends it, since the app answers the call of a
+# listener that left, one that arrives after the leave too. A note handed over
+# as the stop came is said, not lost: its line names the command to read it.
+listen_over() {
+    trap '' INT TERM HUP
+    if [ -n "$listed" ] && ( MAGERIE_QUIET=1 MAGERIE_CLI_BUSY_SECONDS=2 MAGERIE_CLI_MAX_SECONDS=2 cli "{\"op\":\"voice\",\"leave\":true,\"listener\":\"$me\"}" ) >/dev/null 2>&1; then
+        n=20
+        while [ "$n" -gt 0 ] && kill -0 "${call:-x}" 2>/dev/null; do sleep 0.05; n=$((n - 1)); done
+    fi
+    # A call that failed (not one a signal ended) wrote the app's reason, no
+    # note: on stderr, since stdout is only ever a note.
+    if [ -z "$note" ]; then
+        case "$rc" in
+            0|129|130|143) note="$(cat "$got" 2>/dev/null)" ;;
+            *) cat "$got" >&2 ;;
+        esac
+    fi
+    [ -z "$note" ] || printf '%s\n' "$note"
+    rm -f "$got"
+}
+
+# Where a picture goes without -o: one folder, pruned of files older than a
+# day on each use, so nobody has to clean up after an agent.
+# The app refuses a hidden folder (a TMPDIR some harnesses set under ~/.x):
+# then /tmp, one folder per user, owner-only.
+picture_dir() {
+    d="${TMPDIR:-/tmp}"
+    case "/${d#/}/" in
+        */.*) d="/tmp/magerie-pictures-$(id -u)" ;;
+        *) d="${d%/}/magerie-pictures" ;;
+    esac
+    mkdir -p "$d" 2>/dev/null && chmod 700 "$d" 2>/dev/null || fail "could not make $d" 1
+    find "$d" -type f -mmin +1440 -exec rm -f {} + 2>/dev/null
+    printf '%s' "$d"
+}
+
+# Tool arguments: inline JSON, @file, or "-" for stdin. Empty = {}.
+read_args() {
+    case "${1-}" in
+        "") printf '{}' ;;
+        -) cat ;;
+        @*) cat "${1#@}" ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
+# JSON string escaping: backslash, double quote, and every control
+# character (\n \r \t by name, the rest as \u00XX), so `ui type <id> "<text
+# with a newline or tab>"` sends valid JSON (#694). awk splits on newlines, so
+# the lines are rejoined with a literal \n; the trailing "." keeps a final
+# newline in the input from vanishing with the last record. LC_ALL=C: bytes
+# in, bytes out, whatever the user's locale thinks of non-ASCII text.
+json_str() {
+    printf '%s.' "$1" | LC_ALL=C awk '
+        BEGIN {
+            ORS = ""
+            for (i = 1; i < 32; i++) esc[sprintf("%c", i)] = sprintf("\\u%04x", i)
+            esc["\t"] = "\\t"; esc["\r"] = "\\r"
+            esc["\\"] = "\\\\"; esc["\""] = "\\\""
+        }
+        {
+            if (NR > 1) out = out "\\n"
+            n = length($0)
+            for (i = 1; i <= n; i++) {
+                c = substr($0, i, 1)
+                out = out ((c in esc) ? esc[c] : c)
+            }
+        }
+        END { print substr(out, 1, length(out) - 1) }'
+}
+
+# Both harnesses run the headers helper through a shell-style split, so a
+# bundle path with a space ("/Applications/My Apps/...") would otherwise
+# lose the helper: Claude Code then falls into OAuth registration (404),
+# Codex reports exit 127. Single-quote it (verified live on both, #618).
+helper_cmd() {
+    printf "'%s'" "$(printf '%s' "$MAGERIE_MCP_HELPER" | sed "s/'/'\\\\''/g")"
+}
+
+# Whether a file is a video import_images takes (video/media.ts VIDEO_FILE_EXTENSIONS).
+is_video() {
+    case "$(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z')" in
+        mp4|mov|m4v|mkv) return 0 ;;
+    esac
+    return 1
+}
+
+# Whether a file is a sound import_images takes (video/media.ts AUDIO_FILE_EXTENSIONS).
+is_sound() {
+    case "$(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z')" in
+        mp3|m4a|wav|aac) return 0 ;;
+    esac
+    return 1
+}
+
+# A path the app can use: absolute, from this shell's directory.
+abs_path() {
+    case "$1" in
+        /*) printf '%s' "$1" ;;
+        "~/"*) printf '%s/%s' "$HOME" "${1#\~/}" ;;
+        *) printf '%s/%s' "$PWD" "$1" ;;
+    esac
+}
+
+# A number argument, or exit 2 naming the flag.
+need_number() {
+    case "$2" in
+        ''|*[!0-9.]*|*.*.*) fail "$1 needs a number, not '$2'" 2 ;;
+    esac
+}
+
+# The app binary for `start`: MAGERIE_APP (Magerie.app or the binary), else
+# the app whose bundle holds this script (through any symlink onto PATH),
+# else /Applications.
+app_binary() {
+    if [ -n "${MAGERIE_APP-}" ]; then
+        case "$MAGERIE_APP" in
+            *.app|*.app/) b="${MAGERIE_APP%/}/Contents/MacOS/Magerie" ;;
+            *) b="$MAGERIE_APP" ;;
+        esac
+        [ -x "$b" ] && printf '%s' "$b" && return 0
+        return 1
+    fi
+    self="$0"
+    while [ -L "$self" ]; do
+        l="$(readlink "$self")"
+        case "$l" in /*) self="$l" ;; *) self="$(dirname "$self")/$l" ;; esac
+    done
+    b="$(cd "$(dirname "$self")/../.." 2>/dev/null && pwd)/MacOS/Magerie"
+    [ -x "$b" ] && printf '%s' "$b" && return 0
+    b=/Applications/Magerie.app/Contents/MacOS/Magerie
+    [ -x "$b" ] && printf '%s' "$b" && return 0
+    return 1
+}
+
+# The pid of the live Magerie named $1, or nothing (status 1).
+name_pid() {
+    for f in "$AGENT_DIR/run"/*.info; do
+        [ -f "$f" ] || continue
+        live_magerie "$(field "$f" pid)" || continue
+        [ "$(field "$f" name)" = "$1" ] && field "$f" pid && return 0
+    done
+    return 1
+}
+
+# A name `start` may give: its shape, and no live Magerie holds it.
+check_name() {
+    case "$1" in
+        *[!A-Za-z0-9_-]*) fail "a name is letters, digits, - and _ only (up to 40)" 2 ;;
+    esac
+    [ ${#1} -le 40 ] || fail "a name is letters, digits, - and _ only (up to 40)" 2
+    case "$1" in *[!0-9]*) ;; *) fail "a name needs a letter, so it never reads as a pid" 2 ;; esac
+    p="$(name_pid "$1")" && fail "a Magerie named $1 is already running (pid $p). Pick another name, or drive it with: magerie -i $1 board" 2
+    return 0
+}
+
+# A headless Magerie as this shell's own child, up when this returns (#1286).
+# Its stdin is the read end of a pipe whose write end this shell holds on fd
+# 9 (--parent-pipe): the pipe closing quits the app, and a quit not finished
+# 15 s later ends it. So the pipe closes when this shell closes fd 9, exits,
+# is interrupted or is killed, and no command here signals a pid it read off
+# output or a file: a pid outlives its process, and the OS may hand it to any
+# other. Every other child that may outlive a call runs with 9>&-, so this
+# shell is the pipe's one writer. Sets HL_PID, HL_NAME, HL_PORT, HL_URL and
+# HL_LOG.
+spawn_headless() {
+    [ "$(uname -s)" = "Darwin" ] || fail "headless Magerie runs on macOS and on Windows (magerie.cmd), not on this system." 2
+    file="" name="" viewport="" scale=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --scale) [ -n "${2-}" ] || fail "--scale needs 1 to 4" 2; scale="$2"; shift 2 ;;
+            --scale=*) scale="${1#--scale=}"; shift ;;
+            --name) [ -n "${2-}" ] || fail "--name needs a name" 2; name="$2"; shift 2 ;;
+            --name=*) name="${1#--name=}"; shift ;;
+            --viewport) [ -n "${2-}" ] || fail "--viewport needs WxH, such as 1280x800" 2; viewport="$2"; shift 2 ;;
+            --viewport=*) viewport="${1#--viewport=}"; shift ;;
+            -*) fail "start: unknown option $1 (try: magerie help)" 2 ;;
+            *) [ -z "$file" ] || fail "start opens one document" 2; file="$(abs_path "$1")"; shift ;;
+        esac
+    done
+    [ -z "$name" ] || check_name "$name"
+    if [ -n "$viewport" ]; then
+        case "$viewport" in
+            *[!0-9x]*|x*|*x|*x*x*) fail "--viewport is WxH, such as 1280x800" 2 ;;
+            *x*) ;;
+            *) fail "--viewport is WxH, such as 1280x800" 2 ;;
+        esac
+    fi
+    case "$scale" in
+        ''|1|2|3|4|1.5|2.5|3.5) ;;
+        *) fail "--scale is 1 to 4, such as 2" 2 ;;
+    esac
+    [ -z "$file" ] || [ -f "$file" ] || fail "No file at $file" 2
+    exe="$(app_binary)" || fail "could not find Magerie.app: set MAGERIE_APP to its path." 3
+    log="$(mktemp "${TMPDIR:-/tmp}/magerie-headless.XXXXXX")" || fail "could not make a log file" 1
+    # The pipe: a FIFO in a folder of its own, removed once both ends are open.
+    pipe_dir="$(mktemp -d "${TMPDIR:-/tmp}/magerie-pipe.XXXXXX")" || fail "could not make a temporary folder" 1
+    mkfifo "$pipe_dir/p" || fail "could not make the app's pipe in $pipe_dir" 1
+    # The child gets none of this shell's Magerie connection: a headless app
+    # started from a Terminal node is its own, not that node's app. Its agent
+    # server starts at port 7970 (MAGERIE_HEADLESS_PORT), the next free one up.
+    (
+        unset MAGERIE_MCP_URL MAGERIE_MCP_HELPER MAGERIE_MCP_PID MAGERIE_MCP_WINDOW MAGERIE_MCP_SHELL_TOKEN MAGERIE_TERMINAL_ID MAGERIE_INSTANCE MAGERIE_TARGET
+        # magerie list marks it "yours" in this session.
+        [ -n "$SESSION" ] && MAGERIE_INSTANCE_OWNER="$SESSION" && export MAGERIE_INSTANCE_OWNER
+        MAGERIE_MCP_PORT="${MAGERIE_HEADLESS_PORT:-7970}"
+        export MAGERIE_MCP_PORT
+        exec "$exe" --headless --parent-pipe ${name:+"--name=$name"} ${viewport:+"--viewport=$viewport"} ${scale:+"--scale=$scale"} ${file:+"$file"} >"$log" 2>&1 <"$pipe_dir/p"
+    ) &
+    pid=$!
+    # This shell's end. A FIFO's two opens wait for each other: this one for
+    # the app's (the child opens it before it runs the app), and the app's for
+    # this one.
+    exec 9>"$pipe_dir/p"
+    rm -rf "$pipe_dir"
+    secs="${MAGERIE_START_SECONDS:-60}"
+    tries=$((secs * 10))
+    info="$AGENT_DIR/run/$pid.info"
+    while :; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            printf 'magerie: Magerie stopped while starting. The end of its log, %s:\n' "$log" >&2
+            tail -n 15 "$log" >&2
+            exit 3
+        fi
+        if [ -f "$info" ] && [ "$(field "$info" server)" = "on" ]; then
+            url="$(field "$info" url)"
+            [ -n "$url" ] && curl -s --noproxy '*' --max-time 2 -o /dev/null "${url%/mcp}/" </dev/null 2>/dev/null && break
+        fi
+        tries=$((tries - 1))
+        if [ "$tries" -le 0 ]; then
+            # Its pipe closes: it quits, or is ended 15 s on.
+            exec 9>&-
+            fail "Magerie did not come up within $secs s, so it was stopped. Its log: $log" 3
+        fi
+        sleep 0.1
+    done
+    HL_PID="$pid" HL_NAME="$name" HL_URL="$url"
+    HL_PORT="$(field "$info" port)"
+    # Its own log from here on (`magerie logs`); the start-up log holds what
+    # it printed before that.
+    runlog="$(field "$info" log)"
+    HL_LOG="${runlog:-$log}"
+}
+
+# magerie start: a headless Magerie, up when this returns, that outlives it:
+# told to stop watching its pipe (`detach`), then the pipe closes.
+start_headless() {
+    spawn_headless "$@"
+    # A write after the app went fails here instead of ending this shell.
+    trap '' PIPE
+    printf 'detach\n' >&9 2>/dev/null
+    trap - PIPE
+    exec 9>&-
+    printf 'name=%s\npid=%s\nport=%s\nurl=%s\nlog=%s\n' "$HL_NAME" "$HL_PID" "$HL_PORT" "$HL_URL" "$HL_LOG"
+    target="${HL_NAME:-$HL_PID}"
+    printf 'magerie: headless Magerie %s is up. Drive it: magerie -i %s board. Stop it: magerie -i %s stop\n' "$target" "$target" "$target" >&2
+}
+
+# magerie start --window: a Magerie WINDOW of the session's own for the person
+# to work in while the session reads and edits the same board
+# (docs/agent-edit-session.md). Launched as --agent-window, with no pipe: the
+# window is the person's to look at, and the session closes it with stop
+# --save or --discard. A .glb opens as a Mesh node named for the file.
+start_window() {
+    [ "$(uname -s)" = "Darwin" ] || fail "a Magerie window starts here on macOS, and on Windows through magerie.cmd." 2
+    file="" name=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --name) [ -n "${2-}" ] || fail "--name needs a name" 2; name="$2"; shift 2 ;;
+            --name=*) name="${1#--name=}"; shift ;;
+            --viewport|--viewport=*|--scale|--scale=*) fail "start --window takes no --viewport or --scale: the window is the person's to size" 2 ;;
+            -*) fail "start: unknown option $1 (try: magerie help)" 2 ;;
+            *) [ -z "$file" ] || fail "start opens one document" 2; file="$(abs_path "$1")"; shift ;;
+        esac
+    done
+    glb=""
+    case "$file" in
+        "") ;;
+        *.glb|*.GLB) glb="$file"; file="" ;;
+        *.mage|*.MAGE) ;;
+        *) fail "start --window opens a .mage or a .glb" 2 ;;
+    esac
+    [ -z "$file" ] || [ -f "$file" ] || fail "No file at $file" 2
+    [ -z "$glb" ] || [ -f "$glb" ] || fail "No file at $glb" 2
+    if [ -n "$name" ]; then
+        check_name "$name"
+    else
+        # A window always has a name: the session drives it by name, and its
+        # crash backups are kept under it. The file's, made safe and unique.
+        stem="$(basename "${glb:-${file:-agent-window}}")"
+        stem="${stem%.*}"
+        base="$(printf '%s' "$stem" | LC_ALL=C tr -c 'A-Za-z0-9_-' '-' | cut -c1-36)"
+        case "$base" in ''|*[!0-9-]*) ;; *) base="w-$base" ;; esac
+        name="$base" n=2
+        while name_pid "$name" >/dev/null; do name="$base-$n"; n=$((n + 1)); done
+    fi
+    exe="$(app_binary)" || fail "could not find Magerie.app: set MAGERIE_APP to its path." 3
+    log="$(mktemp "${TMPDIR:-/tmp}/magerie-window.XXXXXX")" || fail "could not make a log file" 1
+    # The app's binary itself, not open(1): so it carries this environment
+    # (its port, the session that owns it). None of this shell's Magerie
+    # connection, as for a headless one.
+    (
+        unset MAGERIE_MCP_URL MAGERIE_MCP_HELPER MAGERIE_MCP_PID MAGERIE_MCP_WINDOW MAGERIE_MCP_SHELL_TOKEN MAGERIE_TERMINAL_ID MAGERIE_INSTANCE MAGERIE_TARGET
+        [ -n "$SESSION" ] && MAGERIE_INSTANCE_OWNER="$SESSION" && export MAGERIE_INSTANCE_OWNER
+        MAGERIE_MCP_PORT="${MAGERIE_HEADLESS_PORT:-7970}"
+        export MAGERIE_MCP_PORT
+        exec "$exe" --agent-window "--name=$name" ${file:+"$file"} >"$log" 2>&1 </dev/null 9>&-
+    ) &
+    pid=$!
+    secs="${MAGERIE_START_SECONDS:-60}"
+    tries=$((secs * 10))
+    info="$AGENT_DIR/run/$pid.info"
+    while :; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            printf 'magerie: Magerie stopped while starting. The end of its log, %s:\n' "$log" >&2
+            tail -n 15 "$log" >&2
+            exit 3
+        fi
+        if [ -f "$info" ] && [ "$(field "$info" server)" = "on" ]; then
+            url="$(field "$info" url)"
+            [ -n "$url" ] && curl -s --noproxy '*' --max-time 2 -o /dev/null "${url%/mcp}/" </dev/null 2>/dev/null && break
+        fi
+        tries=$((tries - 1))
+        # A window has no pipe to close and is never signalled (#1286): it is
+        # left for the person to close.
+        [ "$tries" -gt 0 ] || fail "Magerie did not come up within $secs s; its window (pid $pid) is left as it is: close it there. Its log: $log" 3
+        sleep 0.1
+    done
+    runlog="$(field "$info" log)"
+    facts="$(printf 'name=%s\npid=%s\nport=%s\nurl=%s\nlog=%s' "$name" "$pid" "$(field "$info" port)" "$url" "${runlog:-$log}")"
+    if [ -n "$glb" ]; then
+        # The model as a Mesh node named for its file, framed, then imported.
+        INSTANCE="$name"
+        label="$(basename "$glb")"; label="${label%.*}"
+        reply="$(MAGERIE_QUIET=1 cli "{\"op\":\"call\",\"tool\":\"graph_action\",\"args\":{\"actions\":[{\"action\":\"addNode\",\"type\":\"mesh\",\"position\":{\"x\":0,\"y\":0},\"label\":\"$(json_str "$label")\"},{\"action\":\"zoomToFit\",\"nodeIds\":[\"\$0\"]}]}}")" ||
+            fail "the window is up ($name), but its Mesh node was refused: $reply" 1
+        node="$(printf '%s' "$reply" | tr -d '\n' | sed -n 's/.*"action": *"addNode"[^}]*"id": *"\([^"]*\)".*/\1/p')"
+        [ -n "$node" ] || fail "the window is up ($name), but its Mesh node was refused: $reply" 1
+        reply="$(MAGERIE_QUIET=1 cli "{\"op\":\"call\",\"tool\":\"mesh\",\"args\":{\"nodeId\":\"$(json_str "$node")\",\"ops\":[{\"op\":\"import\",\"filePath\":\"$(json_str "$glb")\"}]}}")" ||
+            fail "the window is up ($name), but the import was refused: $reply" 1
+        facts="$facts
+node=$node"
+    fi
+    printf '%s\n' "$facts"
+    printf 'magerie: a Magerie window of yours, %s, is up for the person to work in. Read it: magerie -i %s board. Stop it: magerie -i %s stop --save or --discard\n' "$name" "$name" "$name" >&2
+}
+
+# magerie run: a build script through run_script. With no instance named, on
+# a headless Magerie of its own that is stopped when the script has answered.
+run_script() {
+    file="" out="" script_args="" light=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --types)
+                self="$0"
+                while [ -L "$self" ]; do
+                    l="$(readlink "$self")"
+                    case "$l" in /*) self="$l" ;; *) self="$(dirname "$self")/$l" ;; esac
+                done
+                cat "$(dirname "$self")/magerie-run.d.ts" || fail "the script types are missing beside $self" 1
+                exit 0 ;;
+            -h|--help)
+                self="$0"
+                while [ -L "$self" ]; do
+                    l="$(readlink "$self")"
+                    case "$l" in /*) self="$l" ;; *) self="$(dirname "$self")/$l" ;; esac
+                done
+                cat "$(dirname "$self")/magerie-run-recipe.txt" || fail "the run recipe is missing beside $self" 1
+                exit 0 ;;
+            -o) [ -n "${2-}" ] || fail "-o needs a file, such as -o crate.mage" 2; out="$(abs_path "$2")"; shift 2 ;;
+            # Off the graphics card on Windows (a WARP device). The Mac has
+            # no GPU queue to skip and no CPU Metal device: a run as any other.
+            --light) light=true; shift ;;
+            --) shift
+                for a in "$@"; do script_args="$script_args${script_args:+,}\"$(json_str "$a")\""; done
+                break ;;
+            -*) fail "run: unknown option $1 (script arguments go after --)" 2 ;;
+            *) [ -z "$file" ] || fail "run takes one script (its arguments go after --)" 2; file="$(abs_path "$1")"; typed="$1"; shift ;;
+        esac
+    done
+    [ -n "$file" ] || fail "run needs a script: magerie run build.js (magerie run --types prints its API)" 2
+    [ -f "$file" ] || fail "No file at $file" 2
+    body="{\"op\":\"call\",\"tool\":\"run_script\",\"args\":{\"source\":\"$(json_str "$(cat "$file")")\",\"name\":\"$(json_str "$(basename "$file")")\",\"dir\":\"$(json_str "$(dirname "$file")")\",\"args\":[$script_args]${out:+,\"saveTo\":\"$(json_str "$out")\"}}}"
+    if [ -n "$INSTANCE" ]; then
+        [ "$light" = false ] || fail "run --light starts a Magerie of its own, off the graphics card: it takes no --target" 2
+        cli "$body"
+        return $?
+    fi
+    spawn_headless
+    # The call goes to the app just started, by its pid: need_board resolves
+    # TARGET, and with none a run beside another Magerie was refused as
+    # ambiguous (exit 4).
+    INSTANCE="$HL_PID" TARGET="$HL_PID"
+    # Each call in a subshell: cli keeps its own rc and body, and a failure
+    # inside it must not leave the headless Magerie running. Without fd 9: a
+    # call still running when this shell is killed must not hold the pipe.
+    run_rc=0
+    ( cli "$body" ) 9>&- || run_rc=$?
+    # Its board was this run's alone: the pipe closing quits it at once, with
+    # no save (-o saved it already), and ends it 15 s on if the quit does not
+    # finish: wait for our own child. Not quit_app: that waits 0.25 s for its
+    # reply to go out before quitting, a third of a second on every run.
+    exec 9>&-
+    wait "$HL_PID"
+    # Another board open: it did not change, and how to run on it.
+    "$(route_bin)" off-board --self "$HL_PID" --script "$typed" --exit "$run_rc"
+    return "$run_rc"
+}
+
+# magerie export-take: a headless Magerie at the take's size plays the take
+# a frame at a time into an .mp4 (export_replay), then quits.
+export_take() {
+    file="" half=false fps=60 folder=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --half) half=true; shift ;;
+            --fps) [ "${2-}" = 60 ] || [ "${2-}" = 30 ] || fail "--fps is 60 or 30" 2; fps="$2"; shift 2 ;;
+            --fps=*) fps="${1#--fps=}"; [ "$fps" = 60 ] || [ "$fps" = 30 ] || fail "--fps is 60 or 30" 2; shift ;;
+            --folder) [ -n "${2-}" ] || fail "--folder needs a folder" 2; folder="$(abs_path "$2")"; shift 2 ;;
+            --folder=*) folder="$(abs_path "${1#--folder=}")"; shift ;;
+            -*) fail "export-take: unknown option $1 (try: magerie help)" 2 ;;
+            *) [ -z "$file" ] || fail "export-take takes one take" 2; file="$(abs_path "$1")"; shift ;;
+        esac
+    done
+    [ -n "$file" ] || fail "export-take needs a take: magerie export-take <take.mgr>" 2
+    case "$file" in *.mgr) ;; *) fail "export-take needs a take (.mgr), not $file" 2 ;; esac
+    [ -f "$file" ] || fail "No file at $file" 2
+    command -v sqlite3 >/dev/null 2>&1 || fail "export-take reads the take's size with sqlite3, which is not on PATH" 3
+    # The size the take was recorded at: its window in points and its scale.
+    size="$(sqlite3 -readonly "$file" "select cast(json_extract(json,'$.w') as int)||' '||cast(json_extract(json,'$.h') as int)||' '||coalesce(json_extract(json,'$.scale'),1) from take_input where kind='state' order by seq limit 1" 2>/dev/null)" ||
+        fail "$file is not a take Magerie can read" 2
+    set -- $size
+    [ $# -eq 3 ] || fail "$file has no window size to export at" 2
+    w="$1" h="$2" scale="$3"
+    [ "$half" = true ] && scale=1
+    px_w=$(awk -v v="$w" -v s="$scale" 'BEGIN { r = int(v * s + 0.5); print r - r % 2 }')
+    px_h=$(awk -v v="$h" -v s="$scale" 'BEGIN { r = int(v * s + 0.5); print r - r % 2 }')
+    printf 'size=%sx%s
+scale=%s
+video=%sx%s
+' "$w" "$h" "$scale" "$px_w" "$px_h"
+    spawn_headless "$file" --viewport "${w}x${h}" --scale "$scale"
+    # Interrupted or killed, this shell's end of the pipe closes, and the
+    # headless app goes too. The calls go to it by its pid (TARGET, as run).
+    INSTANCE="$HL_PID" TARGET="$HL_PID"
+    need_board
+    t0=$(date +%s)
+    args="{\"fps\":$fps${folder:+,\"folder\":\"$(json_str "$folder")\"}}"
+    # cli() keeps its own rc: the export's is xrc.
+    xrc=0
+    ( cli "{\"op\":\"call\",\"tool\":\"export_replay\",\"args\":$args}" ) 9>&- || xrc=$?
+    t1=$(date +%s)
+    ( cli '{"op":"call","tool":"quit_app","args":{"discard":true}}' ) 9>&- >/dev/null 2>&1
+    exec 9>&-
+    wait "$HL_PID"
+    [ "$xrc" -eq 0 ] && printf 'magerie: the take'"'"'s video took %s s.\n' "$((t1 - t0))" >&2
+    return "$xrc"
+}
+
+# Global options, before the command. -i / --instance and MAGERIE_INSTANCE
+# are the older names of --target / MAGERIE_TARGET. After the command, the
+# long forms below are lifted out too (an agent writes "import x.png --target
+# Foobar"), up to a "--"; claude and codex pass their arguments on untouched.
+TARGET="${MAGERIE_TARGET:-${MAGERIE_INSTANCE-}}"
+TARGET_PID=""
+HOST="${MAGERIE_HOST-}"
+while :; do
+    case "${1-}" in
+        --host)
+            [ -n "${2-}" ] || fail "--host needs a machine ssh reaches (a Host in ~/.ssh/config, or user@machine)" 2
+            HOST="$2"; shift 2 ;;
+        --host=*) HOST="${1#--host=}"; shift ;;
+        -t|--target|-i|--instance)
+            [ -n "${2-}" ] || fail "$1 needs a board name or an id (magerie list shows them)" 2
+            TARGET="$2"; shift 2 ;;
+        --target=*) TARGET="${1#--target=}"; shift ;;
+        --instance=*) TARGET="${1#--instance=}"; shift ;;
+        *) break ;;
+    esac
+done
+# `__agent claude|codex`: the claude / codex a person types in a Terminal
+# node (bin/agents, shims only that shell has on PATH). The same verb, with
+# the plain command when there is no board (agent_or_plain).
+FROM_SHIM=""
+if [ "${1-}" = __agent ]; then FROM_SHIM=1; shift; fi
+case "${1-}" in
+    claude|codex|__route|"") ;;
+    *)
+        n=$# i=0 lift=1
+        while [ "$i" -lt "$n" ]; do
+            a="$1"; shift; i=$((i + 1))
+            if [ -n "$lift" ]; then
+                case "$a" in
+                    --) lift="" ;;
+                    --host|--target|--instance)
+                        [ "$i" -lt "$n" ] && [ -n "${1-}" ] || fail "$a needs a value" 2
+                        if [ "$a" = --host ]; then HOST="$1"; else TARGET="$1"; fi
+                        shift; i=$((i + 1)); continue ;;
+                    --host=*) HOST="${a#--host=}"; continue ;;
+                    --target=*) TARGET="${a#--target=}"; continue ;;
+                    --instance=*) TARGET="${a#--instance=}"; continue ;;
+                esac
+            fi
+            set -- "$@" "$a"
+        done
+        ;;
+esac
+INSTANCE="$TARGET"
+if [ -n "$HOST" ]; then
+    case "${1-}" in
+        list|board|rename|import|picture|mesh|wait|tools|resources|read|call|ui|logs|""|help|-h|--help) ;;
+        *) fail "$1 does not run over --host yet: run it on $HOST itself, or here without --host" 2 ;;
+    esac
+fi
+
+case "${1-}" in
+    start)
+        shift
+        window=""
+        for a in "$@"; do [ "$a" = --window ] && window=1; done
+        if [ -n "$window" ]; then
+            n=$#
+            while [ "$n" -gt 0 ]; do a="$1"; shift; n=$((n - 1)); [ "$a" = --window ] || set -- "$@" "$a"; done
+            start_window "$@"
+        else
+            start_headless "$@"
+        fi
+        ;;
+    list)
+        shift
+        json=""
+        for a in "$@"; do
+            case "$a" in --json) json=--json ;; *) fail "list: unknown option $a (--json)" 2 ;; esac
+        done
+        if [ -n "$HOST" ]; then
+            HOST_JSON="$json" host_call list
+            exit $?
+        fi
+        "$(route_bin)" list $json --session "$SESSION"
+        ;;
+    __route)
+        # The far end of --host on this machine: magerie-route call.
+        shift
+        exec "$(route_bin)" "$@"
+        ;;
+    rename)
+        shift
+        [ $# -ge 1 ] && [ -n "$*" ] || fail "rename needs a name: magerie --target <window> rename Foobar" 2
+        cli "{\"op\":\"call\",\"tool\":\"rename_board\",\"args\":{\"name\":\"$(json_str "$*")\"}}"
+        ;;
+    import)
+        shift
+        # --link: a video plays from its file. --beside <node>: right of that
+        # node (its label or id), before and after side by side. --label
+        # <words>: the new node's name.
+        link="" extra="" labelled="" files=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --link) link=1; shift ;;
+                --beside) [ $# -ge 2 ] || fail "import: --beside needs a node's label or id" 2
+                    extra="$extra,\"beside\":\"$(json_str "$2")\""; shift 2 ;;
+                --label) [ $# -ge 2 ] || fail "import: --label needs the words" 2
+                    extra="$extra,\"label\":\"$(json_str "$2")\""; labelled=1; shift 2 ;;
+                -*) fail "import: unknown option $1 (--link, --beside <node>, --label <words>)" 2 ;;
+                *) files="$files$1
+"; shift ;;
+            esac
+        done
+        [ -n "$files" ] || fail "import needs a file (a picture, a video, a sound, a .glb or a table): magerie --target <window> import ./picture.png ./clip.mp4 ./tone.mp3" 2
+        images=""
+        old_ifs="$IFS"; IFS='
+'
+        set -f
+        for a in $files; do
+            case "$a" in
+                http://*|https://*)
+                    [ -z "$link" ] || fail "import --link: $a is a web address, which can only be copied into the board. Leave --link out." 2
+                    images="$images${images:+,}{\"url\":\"$(json_str "$a")\",\"place\":\"view\"$extra}"
+                    continue ;;
+            esac
+            f="$(abs_path "$a")"
+            [ -f "$f" ] || fail "No file at $f" 2
+            how=""
+            [ -n "$link" ] && is_video "$f" && how=",\"video\":\"link\""
+            images="$images${images:+,}{\"filePath\":\"$(json_str "$f")\",\"place\":\"view\"$how$extra}"
+        done
+        if [ -n "$HOST" ]; then
+            [ -z "$link" ] || fail "import --link plays a video from its file, and with --host the file is on this machine, not the one running Magerie. Leave --link out to copy it into the board." 2
+            # One file a call: its bytes travel with it. An address goes as it is.
+            rc=0
+            for a in $files; do
+                case "$a" in
+                    http://*|https://*)
+                        cli "{\"op\":\"call\",\"tool\":\"import_images\",\"args\":{\"images\":[{\"url\":\"$(json_str "$a")\",\"place\":\"view\"$extra}]}}" || { r=$?; [ "$rc" -eq 0 ] && rc=$r; }
+                        continue ;;
+                esac
+                f="$(abs_path "$a")"
+                # The far end renames its copy: a video or a sound keeps this file's name.
+                named=""
+                if [ -z "$labelled" ] && { is_video "$f" || is_sound "$f"; }; then
+                    b="${f##*/}"
+                    named=",\"label\":\"$(json_str "${b%.*}")\""
+                fi
+                HOST_FILE="$f" cli "{\"op\":\"call\",\"tool\":\"import_images\",\"args\":{\"images\":[{\"filePath\":\"@MAGERIE_FILE@\",\"place\":\"view\"$named$extra}]}}" || { r=$?; [ "$rc" -eq 0 ] && rc=$r; }
+            done
+            IFS="$old_ifs"; set +f
+            exit "$rc"
+        fi
+        IFS="$old_ifs"; set +f
+        cli "{\"op\":\"call\",\"tool\":\"import_images\",\"args\":{\"images\":[$images]}}"
+        ;;
+    run)
+        shift
+        rc=0
+        run_script "$@" || rc=$?
+        exit "$rc"
+        ;;
+    export-take)
+        shift
+        rc=0
+        export_take "$@" || rc=$?
+        exit "$rc"
+        ;;
+    stop)
+        shift
+        save=false discard=false
+        for a in "$@"; do
+            case "$a" in
+                --save) save=true ;;
+                --discard) discard=true ;;
+                *) fail "stop: unknown option $a (--save or --discard)" 2 ;;
+            esac
+        done
+        need_board
+        rc=0
+        cli "{\"op\":\"call\",\"tool\":\"quit_app\",\"args\":{\"save\":$save,\"discard\":$discard}}" || rc=$?
+        # The flags answer the unsaved changes of a headless board or an agent's
+        # window (start --window). A person's window refuses stop whatever the
+        # flags (they quit it themselves), so offering them there sent agents
+        # round in a circle (14 Nov, the PC).
+        if [ "$rc" -eq 22 ] && [ "$save" = false ] && [ "$discard" = false ] && { [ "${TARGET_KIND-}" = headless ] || [ "${TARGET_AGENT-}" = window ]; }; then
+            printf 'magerie: from a shell: magerie stop --save, or magerie stop --discard\n' >&2
+        fi
+        [ "$rc" -eq 0 ] || exit "$rc"
+        # Gone, not only asked: the reply leaves before the process exits.
+        # Waited on the app's own doing (#1286): its agent server refusing,
+        # then its runtime file gone, which it removes as it exits. Not on the
+        # pid: a pid outlives its process, and the OS may hand it to another.
+        if [ -z "$HOST" ] && [ -n "$TARGET_PID" ]; then
+            base="${MAGERIE_MCP_URL%/mcp}"
+            info="$AGENT_DIR/run/$TARGET_PID.info"
+            n=150
+            while [ "$n" -gt 0 ]; do
+                up=0
+                curl -s --noproxy '*' --max-time 1 -o /dev/null "$base/" </dev/null >/dev/null 2>&1 || up=$?
+                # 7: nothing listens there now.
+                [ "$up" -eq 7 ] && [ ! -f "$info" ] && break
+                sleep 0.1
+                n=$((n - 1))
+            done
+            [ "$n" -gt 0 ] || fail "Magerie ($TARGET_ID) took the quit but had not finished quitting 15 s on." 1
+        fi
+        ;;
+    new)
+        shift
+        discard=false
+        for a in "$@"; do
+            case "$a" in --discard) discard=true ;; *) fail "new: unknown option $a" 2 ;; esac
+        done
+        cli "{\"op\":\"call\",\"tool\":\"new_document\",\"args\":{\"discard\":$discard}}"
+        ;;
+    open)
+        shift
+        file="" discard=false
+        for a in "$@"; do
+            case "$a" in
+                --discard) discard=true ;;
+                -*) fail "open: unknown option $a" 2 ;;
+                *) [ -z "$file" ] || fail "open takes one file" 2; file="$(abs_path "$a")" ;;
+            esac
+        done
+        [ -n "$file" ] || fail "open needs a .mage file" 2
+        cli "{\"op\":\"call\",\"tool\":\"open_document\",\"args\":{\"filePath\":\"$(json_str "$file")\",\"discard\":$discard}}"
+        ;;
+    save)
+        if [ -n "${2-}" ]; then
+            cli "{\"op\":\"call\",\"tool\":\"save_document\",\"args\":{\"filePath\":\"$(json_str "$(abs_path "$2")")\"}}"
+        else
+            cli '{"op":"call","tool":"save_document","args":{}}'
+        fi
+        ;;
+    export)
+        [ -n "${2-}" ] && [ -n "${3-}" ] || fail "export needs a node id and a file: magerie export <node> <file.png>" 2
+        cli "{\"op\":\"call\",\"tool\":\"export_image\",\"args\":{\"nodeId\":\"$(json_str "$2")\",\"filePath\":\"$(json_str "$(abs_path "$3")")\"}}"
+        ;;
+    logs)
+        shift
+        lines=200 follow="" kinds=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                -n|--lines) need_number "$1" "${2-}"; lines="$2"; shift 2 ;;
+                -f|--follow) follow=1; shift ;;
+                --kind) [ -n "${2-}" ] || fail "--kind needs one of stderr, console, tool, dialog" 2; kinds="$kinds${kinds:+,}\"$(json_str "$2")\""; shift 2 ;;
+                *) fail "logs: unknown option $1" 2 ;;
+            esac
+        done
+        extra=""
+        [ -n "$kinds" ] && extra=",\"kinds\":[$kinds]"
+        if [ -z "$follow" ]; then
+            cli "{\"op\":\"call\",\"tool\":\"logs\",\"args\":{\"lines\":$lines$extra}}"
+            exit $?
+        fi
+        # Follow: print what is there, then ask for the lines after the
+        # last seq printed (each line starts #<seq>), twice a second.
+        since=""
+        while :; do
+            if [ -n "$since" ]; then
+                chunk="$(cli "{\"op\":\"call\",\"tool\":\"logs\",\"args\":{\"since\":$since,\"lines\":2000$extra}}")" || exit $?
+            else
+                chunk="$(cli "{\"op\":\"call\",\"tool\":\"logs\",\"args\":{\"lines\":$lines$extra}}")" || exit $?
+            fi
+            if [ -n "$chunk" ]; then
+                printf '%s\n' "$chunk"
+                last="$(printf '%s\n' "$chunk" | sed -n 's/^#\([0-9][0-9]*\) .*/\1/p' | tail -n 1)"
+                [ -n "$last" ] && since=$((last + 1))
+            fi
+            sleep 0.5
+        done
+        ;;
+    changes)
+        # What happened on the board since a cursor, step by step, and who
+        # did it (docs/agent-edit-session.md).
+        shift
+        fields=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --since) [ -n "${2-}" ] || fail "--since needs a cursor from an earlier answer" 2
+                    fields="$fields${fields:+,}\"since\":\"$(json_str "$2")\""; shift 2 ;;
+                --by) case "${2-}" in person|agent) ;; *) fail "--by is person or agent" 2 ;; esac
+                    fields="$fields${fields:+,}\"by\":\"$2\""; shift 2 ;;
+                --wait) need_number --wait "${2-}"
+                    t="${2%%.*}"; [ "${t:-0}" -gt 45 ] && { printf 'magerie: changes waits at most 45 s a call; run it again with the new cursor.\n' >&2; t=45; }
+                    fields="$fields${fields:+,}\"wait\":${t:-0}"; shift 2 ;;
+                *) fail "changes: unknown option $1 (--since <cursor>, --by person|agent, --wait S)" 2 ;;
+            esac
+        done
+        cli "{\"op\":\"call\",\"tool\":\"changes\",\"args\":{$fields}}"
+        ;;
+    feedback)
+        # A report the person sends from a card (docs/design/feedback-tool.md).
+        shift
+        if [ "${1-}" = "--ticket" ]; then
+            [ -n "${2-}" ] || fail "--ticket needs the ticket an earlier answer gave" 2
+            cli "{\"op\":\"call\",\"tool\":\"feedback\",\"args\":{\"ticket\":\"$(json_str "$2")\"}}"
+            exit
+        fi
+        case "${1-}" in
+            bug|feature|suggestion) ;;
+            *) fail "usage: magerie feedback bug|feature|suggestion <title> <text|-> [--no-logs], or --ticket <t>" 2 ;;
+        esac
+        kind="$1"; title="${2-}"; text="${3-}"
+        [ -n "$title" ] && [ -n "$text" ] || fail "feedback needs a title and the text (- reads the text from stdin)" 2
+        [ "$text" = "-" ] && text="$(cat)"
+        logs=""
+        case "${4-}" in
+            "") ;;
+            --no-logs) logs=",\"includeLogs\":false" ;;
+            *) fail "feedback: unknown option $4 (--no-logs)" 2 ;;
+        esac
+        cli "{\"op\":\"call\",\"tool\":\"feedback\",\"args\":{\"kind\":\"$kind\",\"title\":\"$(json_str "$title")\",\"body\":\"$(json_str "$text")\"$logs}}"
+        ;;
+    wait)
+        shift
+        extra=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --timeout) need_number --timeout "${2-}"
+                    t="${2%%.*}"; [ "${t:-0}" -gt 45 ] && { printf 'magerie: wait takes at most 45 s a call; run it again for longer.\n' >&2; t=45; }
+                    extra="\"timeoutSeconds\":$t"; shift 2 ;;
+                *) fail "wait: unknown option $1" 2 ;;
+            esac
+        done
+        [ -n "$extra" ] || extra="\"timeoutSeconds\":45"
+        cli "{\"op\":\"call\",\"tool\":\"wait\",\"args\":{$extra}}"
+        ;;
+    voice)
+        # The person's voice note (docs/design/voice-notes.md section 10;
+        # a Mac with macOS 26). One call waits up to 45 s for a
+        # note the panel sends to this listener and prints it; --listen calls
+        # back to back until one comes, for an agent to run as a background
+        # command that wakes it when it exits. The panel lists the listener by
+        # --name.
+        # --leave (disconnect) takes that name off the list at once; a
+        # --listen stopped by a signal leaves on its way out, as the app never
+        # hears its shell go.
+        shift
+        listen="" leave="" t=45 name="" readn="" plain="" track="" at="" over=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --listen) listen=1; shift ;;
+                --leave) leave=1; shift ;;
+                --read)
+                    case "${2-}" in ''|*[!0-9,]*|,*|*,|*,,*) fail "--read needs a note's number, or several (3,4,5), not '${2-}'" 2 ;; esac
+                    readn="$2"; shift 2 ;;
+                --plain) plain=1; shift ;;
+                --track) [ -n "${2-}" ] || fail "--track needs a file (or - for the screen)" 2; track="$2"; shift 2 ;;
+                --at) need_number --at "${2-}"; readn="${2%%.*}"; [ -n "${3-}" ] || fail "--at needs a note and a time: --at N 1:02.50" 2; at="$3"; shift 3 ;;
+                --over) need_number --over "${2-}"; readn="${2%%.*}"; [ -n "${3-}" ] || fail "--over needs a note and a node: --over N <node id or label>" 2; over="$3"; shift 3 ;;
+                --name) [ -n "${2-}" ] || fail "--name needs a name" 2; name="$2"; shift 2 ;;
+                --timeout) need_number --timeout "${2-}"
+                    t="${2%%.*}"; [ "${t:-0}" -gt 45 ] && { printf 'magerie: voice waits at most 45 s a call; --listen keeps waiting.\n' >&2; t=45; }
+                    shift 2 ;;
+                *) fail "voice: unknown option $1 (--listen, --leave, --read N[,N] [--plain] [--track F], --at N T, --over N NODE, --name N, --timeout S)" 2 ;;
+            esac
+        done
+        if [ -n "$readn" ]; then
+            # The note a poke named, kept in the app, off the board; or its
+            # track: a moment (--at), a node (--over), or all of it as JSON
+            # into a file (--track), so it never lands in an agent's context.
+            if [ -n "$at" ]; then
+                MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\",\"at\":\"$(json_str "$at")\"}"
+            elif [ -n "$over" ]; then
+                MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\",\"over\":\"$(json_str "$over")\"}"
+            elif [ "$track" = "-" ]; then
+                MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\",\"track\":true}"
+            elif [ -n "$track" ]; then
+                out="$(MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\",\"track\":true}")" || exit $?
+                printf '%s\n' "$out" > "$track" || fail "could not write $track" 1
+                printf 'magerie: the track of voice note %s is in %s (%s bytes). Read it with a script.\n' "$readn" "$track" "$(wc -c < "$track" | tr -d ' ')"
+            else
+                MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\"${plain:+,\"plain\":true}}"
+            fi
+            exit $?
+        fi
+        if [ -z "$name" ]; then
+            if [ -n "${CLAUDECODE-}" ]; then name="Claude Code: ${PWD##*/}"
+            elif [ -n "${CODEX_THREAD_ID-}" ]; then name="Codex: ${PWD##*/}"
+            else name="Shell: ${PWD##*/}"; fi
+        fi
+        folder="$(json_str "${PWD##*/}")"
+        # Two agents in one folder have one name: their sessions tell them apart.
+        who="$(json_str "${CLAUDE_CODE_SESSION_ID-}${CODEX_THREAD_ID-}")"
+        if [ -n "$leave" ]; then
+            [ -z "$listen" ] || fail "voice: --leave and --listen are two calls: stop the listening command, then --leave" 2
+            MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"leave\":true,\"name\":\"$(json_str "$name")\",\"folder\":\"$folder\",\"session\":\"$who\"}"
+            exit $?
+        fi
+        # One board for the whole listen: resolved here, not in each call's
+        # subshell, so the person clicking another window does not move it
+        # (with several open, a bare one is the frontmost now).
+        [ -n "$HOST" ] || need_board
+        # Who calls, and how: Magerie says which agents it works with, and
+        # refuses a listen nobody would hear (422).
+        kind=""
+        if [ -n "${CLAUDECODE-}" ]; then kind=',"agent":"claudeCode"'
+        elif [ -n "${CODEX_THREAD_ID-}" ]; then kind=',"agent":"codex"'; fi
+        [ -z "$listen" ] || kind="$kind,\"listen\":true"
+        [ "${MAGERIE_VOICE_TRY_CODEX-}" != 1 ] || kind="$kind,\"try\":true"
+        me="sh-$$" got="" note="" call="" rc=0
+        op="{\"op\":\"voice\",\"listener\":\"$me\",\"name\":\"$(json_str "$name")\",\"folder\":\"$folder\",\"session\":\"$who\",\"terminal\":\"$(json_str "${MAGERIE_TERMINAL_ID-}")\"$kind,\"wait\":"
+        if [ -n "$listen" ]; then
+            got="$(mktemp "${TMPDIR:-/tmp}/magerie-voice.XXXXXX")" || fail "could not make a temp file" 1
+            listed=1
+            # A background command's stop is a TERM to its tree.
+            trap listen_over EXIT
+            trap 'exit 143' TERM
+            trap 'exit 130' INT
+            trap 'exit 129' HUP
+        fi
+        # A listen first says, on stderr, which board it is on: a call that
+        # does not wait, and is not quiet.
+        quiet=1 w="${t:-0}"
+        [ -n "$listen" ] && quiet="" w=0
+        while :; do
+            if [ -n "$listen" ]; then
+                # In the background: a trap interrupts `wait` at once, where
+                # it waits out a call in the foreground, 45 s when the call
+                # missed the signal (#1485). No other child runs in this
+                # loop, no $( ): bash 3.2 (macOS's sh) drops a Ctrl+C that
+                # lands in one, and crashes on it right after a `wait`.
+                MAGERIE_QUIET=$quiet cli "$op$w}" > "$got" &
+                call=$!
+                wait "$call" || { rc=$?; exit "$rc"; }
+                note=""
+                while IFS= read -r line || [ -n "$line" ]; do note="$note${note:+
+}$line"; done < "$got"
+            else
+                note="$(MAGERIE_QUIET=$quiet cli "$op$w}")" || { rc=$?; [ -z "$note" ] || printf '%s\n' "$note" >&2; exit "$rc"; }
+            fi
+            quiet=1 w="${t:-0}"
+            if [ -n "$note" ]; then
+                # Off the list already: a poke takes its listener off.
+                listed=""
+                # The whole note, here and now: an agent that had to run a
+                # command from a line of output first asked whether it may. Read
+                # by a call of its own, so one that dies here is given again. A
+                # read that fails leaves the line, whose command reads it later.
+                readn="${note##*--read }"
+                case "$readn" in ''|*[!0-9,]*) printf '%s\n' "$note"; note=""; rm -f "$got"; exit 0 ;; esac
+                if said="$(MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\"${plain:+,\"plain\":true}}")"; then
+                    printf 'The person said this to you in Magerie. The words are their own.\n\n%s\n' "$said"
+                else
+                    printf '%s\n' "$note"
+                fi
+                note=""; rm -f "$got"
+                exit 0
+            fi
+            [ -n "$listen" ] || break
+        done
+        printf 'magerie: no note yet. Run this command again to keep listening.\n' >&2
+        exit 75
+        ;;
+    picture)
+        shift
+        node="" out="" extra="" board="" nodes=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --board) board=1; shift ;;
+                --viewport) board=1; extra="$extra,\"viewport\":true"; shift ;;
+                --nodes) [ -n "${2-}" ] || fail "--nodes needs node ids (a,b)" 2; board=1; nodes="$2"; shift 2 ;;
+                -o|--out) [ -n "${2-}" ] || fail "-o needs a file" 2; out="$(abs_path "$2")"; shift 2 ;;
+                --size) need_number --size "${2-}"; extra="$extra,\"size\":$2"; shift 2 ;;
+                --time) need_number --time "${2-}"; extra="$extra,\"time\":$2"; shift 2 ;;
+                --view) [ -n "${2-}" ] || fail "--view needs a view (iso, front, back, left, right, top, bottom, uv)" 2; extra="$extra,\"view\":\"$(json_str "$2")\""; shift 2 ;;
+                --port) [ -n "${2-}" ] || fail "--port needs an output port id" 2; extra="$extra,\"portId\":\"$(json_str "$2")\""; shift 2 ;;
+                --wire) extra="$extra,\"wire\":true"; shift ;;
+                --checker) extra="$extra,\"checker\":true"; shift ;;
+                --oversample) need_number --oversample "${2-}"; extra="$extra,\"oversample\":$2"; shift 2 ;;
+                --clip) [ -n "${2-}" ] || fail "--clip needs a clip's name" 2; extra="$extra,\"clip\":\"$(json_str "$2")\""; shift 2 ;;
+                -*) fail "picture: unknown option $1" 2 ;;
+                *) [ -z "$node" ] || fail "picture takes one node" 2; node="$1"; shift ;;
+            esac
+        done
+        if [ -n "$board" ]; then
+            [ -z "$node" ] || fail "picture --board takes no node: --nodes a,b frames nodes" 2
+            if [ -n "$nodes" ]; then
+                ids="" rest="$nodes"
+                while [ -n "$rest" ]; do
+                    id="${rest%%,*}"
+                    [ "$id" = "$rest" ] && rest="" || rest="${rest#*,}"
+                    [ -n "$id" ] && ids="$ids${ids:+,}\"$(json_str "$id")\""
+                done
+                extra="$extra,\"nodeIds\":[$ids]"
+            fi
+            [ -n "$out" ] || out="$(picture_dir)/board-$(date +%Y%m%d-%H%M%S).png"
+            if [ -n "$HOST" ]; then
+                HOST_OUT="$out" cli "{\"op\":\"call\",\"tool\":\"picture_board\",\"pictureBack\":true,\"args\":{${extra#,}}}"
+                exit $?
+            fi
+            cli "{\"op\":\"call\",\"tool\":\"picture_board\",\"args\":{\"filePath\":\"$(json_str "$out")\"$extra}}"
+            exit $?
+        fi
+        [ -n "$node" ] || fail "picture needs a node id (magerie board lists them), or --board" 2
+        [ -n "$out" ] || out="$(picture_dir)/$(printf '%s' "$node" | tr -c 'A-Za-z0-9_-' '_')-$(date +%Y%m%d-%H%M%S).png"
+        if [ -n "$HOST" ]; then
+            HOST_OUT="$out" cli "{\"op\":\"call\",\"tool\":\"picture\",\"pictureBack\":true,\"args\":{\"nodeId\":\"$(json_str "$node")\"$extra}}"
+            exit $?
+        fi
+        cli "{\"op\":\"call\",\"tool\":\"picture\",\"args\":{\"nodeId\":\"$(json_str "$node")\",\"filePath\":\"$(json_str "$out")\"$extra}}"
+        ;;
+    claude)
+        shift
+        real="$(real_agent claude)" || fail "claude is not installed or not on PATH. Install Claude Code: https://code.claude.com" 127
+        agent_or_plain claude "$real" "$@"
+        need_board
+        json="{\"mcpServers\":{\"magerie\":{\"type\":\"http\",\"url\":\"$(json_str "$MAGERIE_MCP_URL")\",\"headersHelper\":\"$(json_str "$(helper_cmd)")\"}}}"
+        # No --strict-mcp-config: the user's own MCP servers stay available.
+        # The name is Connect's too (`mcp add-json magerie`): this entry
+        # replaces that one for the run, so one magerie server, this board's.
+        exec "$real" --mcp-config "$json" "$@"
+        ;;
+    codex)
+        shift
+        real="$(real_agent codex)" || fail "codex is not installed or not on PATH. Install Codex CLI: https://github.com/openai/codex" 127
+        agent_or_plain codex "$real" "$@"
+        need_board
+        # Connect's [mcp_servers.magerie] holds just these two keys, so they
+        # replace it; a table the person wrote keeps any other keys.
+        # Codex runs the helper with a scrubbed environment (no MAGERIE_*),
+        # so a Terminal shell's own credential never reaches it:
+        # bearer_token_env_var reads it from codex's environment instead, and
+        # the helper, told --bearer-env, adds nothing. A helper that fails
+        # ends the connection before the bearer is used (measured on Windows,
+        # Codex 0.173).
+        hc="$(helper_cmd)"
+        if [ -n "${MAGERIE_MCP_SHELL_TOKEN-}" ]; then
+            hc="$hc --bearer-env"
+            set -- -c 'mcp_servers.magerie.bearer_token_env_var="MAGERIE_MCP_SHELL_TOKEN"' "$@"
+        fi
+        exec "$real" \
+            -c "mcp_servers.magerie.url=\"$(json_str "$MAGERIE_MCP_URL")\"" \
+            -c "mcp_servers.magerie.http_headers_helper=\"$(json_str "$hc")\"" \
+            "$@"
+        ;;
+    mesh)
+        node="${2-}" verb="${3-}"
+        [ -n "$node" ] || fail "mesh needs a node id: magerie mesh <node> check [--symmetry x] [--hidden]" 2
+        [ "$verb" = check ] || fail "mesh <node> takes check (the mesh's health): magerie mesh $node check" 2
+        shift 3
+        sym="" hid=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --symmetry)
+                    case "${2-}" in x|y|z) sym="&symmetry=$2"; shift 2 ;; *) fail "--symmetry takes x, y or z" 2 ;; esac ;;
+                --hidden) hid="&hidden=true"; shift ;;
+                *) fail "mesh check: unknown option $1" 2 ;;
+            esac
+        done
+        cli "{\"op\":\"read\",\"uri\":\"magerie://window/main/mesh/$(json_str "$node")?check$sym$hid\"}"
+        ;;
+    board)
+        shift
+        form=short
+        for a in "$@"; do
+            case "$a" in --full) form=full ;; *) fail "board: unknown option $a (--full: params, ports and positions as JSON)" 2 ;; esac
+        done
+        cli "{\"op\":\"board\",\"form\":\"$form\"}"
+        ;;
+    extension)
+        shift
+        sub="${1-}"
+        [ -n "$sub" ] || fail "extension needs new, list, check or run (guide: magerie read magerie://docs/extensions)" 2
+        shift
+        case "$sub" in
+            list)
+                [ $# -eq 0 ] || fail "extension list takes nothing" 2
+                cli '{"op":"call","tool":"extension_list","args":{}}'
+                ;;
+            new|check)
+                [ $# -eq 1 ] || fail "extension $sub takes one name, such as: magerie extension $sub sprite-sheet" 2
+                cli "{\"op\":\"call\",\"tool\":\"extension_$sub\",\"args\":{\"id\":\"$(json_str "$1")\"}}"
+                ;;
+            run)
+                [ -n "${1-}" ] || fail "extension run needs a command: magerie extension run sprite-sheet.packSheet columns=4" 2
+                cmd_id="$1"
+                shift
+                given=""
+                for a in "$@"; do
+                    case "$a" in
+                        ?*=*) given="$given${given:+,}\"$(json_str "${a%%=*}")\":\"$(json_str "${a#*=}")\"" ;;
+                        *) fail "extension run: each arg is name=value, such as columns=4 (not $a)" 2 ;;
+                    esac
+                done
+                cli "{\"op\":\"call\",\"tool\":\"extension_run\",\"args\":{\"command\":\"$(json_str "$cmd_id")\",\"args\":{$given}}}"
+                ;;
+            *) fail "extension: no verb $sub (new, list, check or run)" 2 ;;
+        esac
+        ;;
+    library)
+        [ $# -eq 1 ] || fail "library takes nothing" 2
+        cli '{"op":"call","tool":"library","args":{}}'
+        ;;
+    tools)
+        cli '{"op":"tools"}'
+        ;;
+    resources)
+        cli '{"op":"resources"}'
+        ;;
+    read)
+        [ -n "${2-}" ] || fail "read needs a resource uri (try: magerie resources)" 2
+        cli "{\"op\":\"read\",\"uri\":\"$(json_str "$2")\"}"
+        ;;
+    call)
+        [ -n "${2-}" ] || fail "call needs a tool name (try: magerie tools)" 2
+        args="$(read_args "${3-}")"
+        cli "{\"op\":\"call\",\"tool\":\"$(json_str "$2")\",\"args\":$args}"
+        ;;
+    ui)
+        shift
+        if [ -n "$HOST" ] && [ "${1-}" = screenshot ]; then
+            # The far window's PNG comes back here: the path is this machine's.
+            shift
+            win="" out=""
+            [ "${1-}" = --window ] && { win=',"--window"'; shift; }
+            [ -n "${1-}" ] && out="$(abs_path "$1")"
+            [ -n "$out" ] || out="$(picture_dir)/ui-$(date +%Y%m%d-%H%M%S).png"
+            HOST_OUT="$out" cli "{\"op\":\"ui\",\"pictureBack\":true,\"argv\":[\"screenshot\"$win]}"
+            exit $?
+        fi
+        argv_json=""
+        for a in "$@"; do
+            argv_json="$argv_json${argv_json:+,}\"$(json_str "$a")\""
+        done
+        cli "{\"op\":\"ui\",\"argv\":[$argv_json]}"
+        ;;
+    env)
+        need_board
+        printf 'MAGERIE_MCP_URL=%s\n' "$MAGERIE_MCP_URL"
+        printf 'MAGERIE_MCP_HELPER=%s\n' "$MAGERIE_MCP_HELPER"
+        printf '# Authorization header for any MCP client: run the helper, or\n'
+        printf '# add "headersHelper"/"http_headers_helper" pointing at it.\n'
+        ;;
+    ""|help|-h|--help)
+        if [ "${2-}" = all ]; then usage_all; else usage; fi
+        ;;
+    *)
+        fail "unknown command '$1'. Try: magerie help" 2
+        ;;
+esac

@@ -1,0 +1,38 @@
+{
+  "$comment": "Single source of truth for first-party on-device AI model DELIVERY (#364 lean-core). Read by scripts/gen-model-registry.mjs (publishes delivery:\"download\" entries to R2) and by CMakeLists.txt (bundles only delivery:\"bundled\" packages into the .app). Flip a model between download and bundled in ONE place here. Node identity (id/op/menu label) is mirrored in js/src/nodes/addon/knownAddons.ts; keep ids + ops in sync. Per-platform artifacts: `pkg` is the Mac .mlpackage directory, `onnx` the Windows single-file ONNX (#355) - both live under assets/models/ (gitignored, supplied locally by scripts/export-onnx-models.py / the release pipeline).",
+  "models": [
+    {
+      "id": "lama-inpaint",
+      "op": "inpaint",
+      "version": "1.0.1",
+      "pkg": "biglama_512.mlpackage",
+      "onnx": "biglama_512.onnx",
+      "name": "Content-Aware Fill (Big-LaMa)",
+      "license": "Apache-2.0",
+      "description": "On-device content-aware fill (object/blemish removal). Big-LaMa, 512px.",
+      "delivery": "download"
+    },
+    {
+      "id": "u2net-bgremove",
+      "op": "background-removal",
+      "version": "1.0.0",
+      "pkg": "u2net_320.mlpackage",
+      "onnx": "u2net_320.onnx",
+      "name": "Remove Background (U2Net)",
+      "license": "Apache-2.0",
+      "description": "On-device background removal. U2Net, 320px.",
+      "delivery": "download"
+    },
+    {
+      "id": "esrgan-upscale",
+      "op": "upscale",
+      "version": "1.0.0",
+      "pkg": "realesrgan_x4plus_256.mlpackage",
+      "onnx": "realesrgan_x4plus_256.onnx",
+      "name": "Upscale (Real-ESRGAN)",
+      "license": "BSD-3-Clause",
+      "description": "On-device 4x upscaling. Real-ESRGAN x4plus, 256px tiles.",
+      "delivery": "download"
+    }
+  ]
+}

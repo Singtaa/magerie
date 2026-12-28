@@ -1,0 +1,16 @@
+Rust crates compiled into Velopack's velopack_libc (the DLL the direct-download
+Windows build links and ships beside Magerie.exe), for the target x86_64-pc-windows-msvc.
+Generated with cargo-about from Velopack's tree at the version pinned in
+vendor/README.md. Each license is given in full after the crates that use it.
+{{#each licenses}}
+
+--------------------------------------------------------------------------------
+{{{name}}}
+
+Used by:
+{{#each used_by}}
+    {{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

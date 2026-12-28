@@ -1,0 +1,7 @@
+# The Rust the spreadsheet engine builds with (#1088): rustup installs it on a
+# machine's first build here. Bump it with the crates (Cargo.lock) and the
+# notices (third-party/licenses/ironcalc/).
+[toolchain]
+channel = "1.88.0"
+profile = "minimal"
+targets = ["aarch64-apple-darwin", "x86_64-pc-windows-msvc"]

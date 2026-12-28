@@ -1,0 +1,2 @@
+Item	Price		
+Coffee	$4.50	25%	Decaf

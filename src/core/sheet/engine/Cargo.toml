@@ -1,0 +1,37 @@
+# The spreadsheet engine (#1088): IronCalc behind a C ABI, built as a static
+# library that CMake links into Magerie. README.md beside this file.
+[package]
+name = "magerie_sheet"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+# 0.9.1 needs rustc 1.89 (statrs 0.19.1); the pinned toolchain is 1.88.0.
+ironcalc_base = "=0.9.0"
+# XLSX import and export: IronCalc's own reader and writer, same version.
+ironcalc = { version = "=0.9.0", default-features = false }
+# Delimited text import; the version IronCalc already locks, so no new crate.
+csv = "1.4"
+# The sheet clipboard keeps IronCalc's copy as JSON (its fields are
+# crate-private; serde reads them back), the format IronCalc's own web build
+# uses for it. serde_json is the one crate this adds (its dependencies are
+# IronCalc's already).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Rich text in .xlsx files (xlsx_runs.rs): IronCalc reads and writes shared
+# strings as plain text, so the runs are read from, and written into, the
+# file around its import and export. The versions and features IronCalc
+# already locks, so no new crate.
+quick-xml = "0.42"
+zip = { version = "0.6.6", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+debug = false

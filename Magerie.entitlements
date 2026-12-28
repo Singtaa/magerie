@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- No code-generation exceptions: QuickJS is a pure interpreter (no
+         JIT, no unsigned executable pages), so the hardened runtime's
+         anti-injection guarantees stay fully enabled. If a future engine
+         change introduces JIT, add com.apple.security.cs.allow-jit back
+         deliberately, and never allow-unsigned-executable-memory. -->
+    <!-- Required by Sparkle to fetch the appcast and download updates -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+    <!-- Voice Notes reads the mic (docs/design/voice-notes.md) -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+</dict>
+</plist>

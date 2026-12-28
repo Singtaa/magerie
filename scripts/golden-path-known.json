@@ -1,0 +1,4 @@
+{
+    "_doc": "Golden-path checks that fail on main today, each a real open bug with an owner. A listed check that fails prints KNOWN and does not fail the run; any other failure does. A listed check that PASSES fails the run until it is removed here: the fix removes its entry. Match is on the check's name; * matches any run of characters. Shrink-only: never add an entry to make a new failure pass; fix it, or get the owner's word.",
+    "known": []
+}

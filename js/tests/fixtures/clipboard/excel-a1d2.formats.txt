@@ -1,0 +1,30 @@
+49161	DataObject
+14	CF_ENHMETAFILE
+3	CF_METAFILEPICT
+2	CF_BITMAP
+49997	Biff12
+50034	Biff8
+49981	Biff5
+4	CF_SYLK
+5	CF_DIF
+50147	XML Spreadsheet
+49437	HTML Format
+13	CF_UNICODETEXT
+1	CF_TEXT
+49243	Csv
+49298	Rich Text Format
+49163	Embed Source
+49156	Native
+49155	OwnerLink
+49166	Object Descriptor
+49165	Link Source
+49167	Link Source Descriptor
+49996	Link
+129	CF_129
+49836	ExcludeClipboardContentFromMonitorProcessing
+49154	ObjectLink
+49171	Ole Private Data
+16	CF_LOCALE
+7	CF_OEMTEXT
+8	CF_DIB
+17	CF_DIBV5

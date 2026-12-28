@@ -1,0 +1,15 @@
+{
+  // tsconfig.tests.json for a run with MAGERIE_BODY_PARTS=1 (body-parts.js):
+  // the body parts' folders checked too. scripts/check-tests-tsc.mjs picks it.
+  "extends": "./tsconfig.tests.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./dist/.tsbuildinfo-body-parts",
+    "paths": {
+      "magerie-react": ["./magerie-react.ts"],
+      "magerie-body-parts": ["./nodes/3d/body/index.ts"],
+      "magerie-body-fixtures": ["./fixtures/body-parts/index.ts"],
+      "magerie-body-tests": ["../tests/body-parts/index.ts"]
+    }
+  },
+  "exclude": ["node_modules", "dist"]
+}

@@ -1,0 +1,33 @@
+{
+  "about": "A person picks the better of two models, pair after pair, without stopping. A string is speech, a number is a pause in ms inside the thought; 'gap' is the quiet after it; 'in' is what sounds in that quiet: breath, typing, cough.",
+  "thoughts": [
+    { "say": ["Okay, so the first pair."], "gap": 1200 },
+    { "say": ["I think the left one looks better", 500, "because the roof is", 900, "um,", 700, "much bulkier."], "gap": 2300, "in": "breath" },
+    { "say": ["Let's pick that one."], "gap": 2100 },
+    { "say": ["Next pair."], "gap": 3200, "in": "typing" },
+    { "say": ["So for this one, I want to", 1700, "see it from the back."], "gap": 2600 },
+    { "say": ["Yeah, the right one has cleaner edges."], "gap": 1900, "in": "breath" },
+    { "say": ["Pick the right one", 450, "and move on to the barrel."], "gap": 2700 },
+    { "say": ["The wood on the left", 1100, "is too noisy", 400, "and the metal bands are", 2300, "way too thin."], "gap": 2400, "in": "breath" },
+    { "say": ["Right one again."], "gap": 2000 },
+    { "say": ["Now the well."], "gap": 6500, "in": "typing" },
+    { "say": ["Can you turn both of them around so I can look at", 1300, "the bucket?"], "gap": 3000 },
+    { "say": ["Hmm."], "gap": 2400 },
+    { "say": ["I like the stones on the right,", 800, "but the rope on the left is nicer."], "gap": 2200, "in": "breath" },
+    { "say": ["Let me think", 2600, "the right one wins."], "gap": 2500 },
+    { "say": ["For the next pair", 600, "make them both bigger on the board."], "gap": 2300, "in": "cough" },
+    { "say": ["That tower is great", 700, "it reads from far away", 500, "and the shape is really simple."], "gap": 2100 },
+    { "say": ["Keep the tower on the left."], "gap": 1000 },
+    { "say": ["And write down that the right one was cheaper."], "gap": 2900, "in": "typing" },
+    { "say": ["How many pairs are left?"], "gap": 3500 },
+    { "say": ["All right", 1000, "the gate."], "gap": 2000 },
+    { "say": ["If you look at the hinges", 1400, "the left model just", 600, "forgot them."], "gap": 2400, "in": "breath" },
+    { "say": ["So the right gate, with the big hinges."], "gap": 2200 },
+    { "say": ["Uh,", 900, "what about the", 1900, "the small fence next to it?"], "gap": 2600 },
+    { "say": ["Both are fine."], "gap": 1800 },
+    { "say": ["Take the one with fewer triangles."], "gap": 2400, "in": "typing" },
+    { "say": ["Last one is the forge", 700, "and here I really care about the chimney."], "gap": 2500 },
+    { "say": ["The left chimney is crooked in a good way."], "gap": 2000, "in": "breath" },
+    { "say": ["So left for the forge", 500, "and that's all of them."], "gap": 7000, "in": "typing" }
+  ]
+}

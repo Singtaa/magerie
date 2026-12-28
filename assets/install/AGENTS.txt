@@ -1,0 +1,47 @@
+Magerie: for AI agents on this computer
+
+This folder is the Magerie app. From a shell, use the magerie command: the
+installer puts it on your user PATH (a terminal opened since has it, Git Bash
+too). If "magerie help" is not found, use the magerie command in this
+folder, Resources\bin\magerie.cmd: run it from here, or put this folder's
+full path in front.
+
+Build pictures with nodes (Noise, Gradient Map, Light From Height, Levels,
+Terrain, Mesh ...), not per-pixel JavaScript: nodes run on the GPU and the
+person can turn their knobs later. Name a node by its id or its label.
+
+A picture, a texture or a board from a build script, no window needed:
+
+  Resources\bin\magerie.cmd run build.js -o out.mage
+
+It starts a headless Magerie of its own, runs the script and quits; Magerie
+need not be running. "Resources\bin\magerie.cmd run --types" prints the
+script's whole API.
+
+Measuring pictures (files or nodes) is one call each in such a script, not
+Python: stats({ file: "a.png" }, { box: { x: 0, y: 0, width: 64, height: 64 },
+mask: "s > 0.1" }) gives the mean colour, saturation and value of a region;
+picture.compare(a, b) what changed. "Resources\bin\magerie.cmd run --help"
+prints the recipe.
+
+The user's board: an agent can read and edit it through Magerie's agent
+server (this computer only). Magerie must be running with its Agent Server
+on: Settings > Integrations > Agent Server. The command finds the running
+app and sends the access token for you:
+
+  Resources\bin\magerie.cmd help
+
+Then "Resources\bin\magerie.cmd board" shows the board, and
+"Resources\bin\magerie.cmd tools" lists what you can do.
+
+Pass tool arguments as a file or on stdin, not inline: inline JSON in a
+Windows shell arrives mangled. Write the JSON to args.json, then run
+"Resources\bin\magerie.cmd call <tool> @args.json", or pipe it in and use
+"-" in place of the file.
+
+MCP clients: POST /mcp on the port Magerie serves, which is listed in
+.magerie\run\<pid>.info in your user folder. For the Authorization header,
+run the helper:
+
+  %USERPROFILE%\.magerie\mcp-auth-helper.cmd      (cmd)
+  $env:USERPROFILE\.magerie\mcp-auth-helper.cmd   (PowerShell)

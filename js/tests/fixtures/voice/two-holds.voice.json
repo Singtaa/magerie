@@ -1,0 +1,14 @@
+{ "holds": [
+  [
+    { "at": 520, "kind": "volatile", "start": 300, "text": " pick" },
+    { "at": 900, "kind": "volatile", "start": 300, "text": " pick this one" },
+    { "at": 1300, "kind": "final", "seq": 0, "text": " pick this one", "words": [
+      { "w": "pick", "t0": 300, "t1": 500 }, { "w": "this", "t0": 510, "t1": 510 }, { "w": "one", "t0": 510, "t1": 860 }] }
+  ],
+  [
+    { "at": 700, "kind": "final", "seq": 0, "text": " and make it.", "words": [
+      { "w": "and", "t0": 200, "t1": 320 }, { "w": "make", "t0": 330, "t1": 480 }, { "w": "it.", "t0": 490, "t1": 600 }] },
+    { "at": 1200, "kind": "final", "seq": 1, "text": " red", "words": [
+      { "w": "red", "t0": 900, "t1": 1100 }] }
+  ]
+] }

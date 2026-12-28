@@ -1,0 +1,1 @@
+export { paintMottleNode } from "./definition"

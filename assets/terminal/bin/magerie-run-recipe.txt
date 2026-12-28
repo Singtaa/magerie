@@ -1,0 +1,31 @@
+magerie run <script.js> [-o f.mage] [--light] [-- args]
+  Runs a JS script on a new headless Magerie (no app or window needed; nothing
+  leaves this computer), prints its return value as JSON, and stops. No --target
+  and no magerie start needed. Every call and option: magerie run --types.
+
+Checking pictures: put the script beside the pictures; { file } paths are relative
+to its folder. Each check is one call; no loops over pixels.
+
+  // check.js
+  const f = { file: "shot.png" }
+  // A crop to a file, exact: rows 100-199, whole width.
+  const p = pixels(f)   // { width, height, rgba: Uint8Array, straight RGBA8 }
+  exportImage({ width: p.width, height: 100, rgba: p.rgba.subarray(100 * p.width * 4, 200 * p.width * 4) }, "crop.png")
+  return {
+      // mean (hex), rgb 0-1, sat (HSV) and value mean/p10/p50/p90, hue, n (pixels)
+      corner: stats(f, { box: { x: 0, y: 0, width: 64, height: 64 } }),
+      reddish: stats(f, { mask: "r > 1.25*g and s >= 0.3" }),
+      both: stats(f, { box: { x: 64, y: 0, width: 64, height: 64 }, mask: "v > 0.2" }),
+      // changed (share over threshold), meanDiff (mean step of R, G, B, 0-1),
+      // channels { r, g, b, a }, maxDiff, valueShift (luma), box
+      diff: picture.compare({ file: "a.png" }, { file: "b.png" }, { threshold: 2 / 255 }),
+  }
+
+A board node is a picture too, by its id or label: stats("Photo", { size: 1024,
+box: { x: 0, y: 0, width: 64, height: 64 } }), picture.compare("A", "B"). A node
+reads at 256 a side unless size is given, and box is in the read picture's pixels.
+On the person's board: magerie --target <board name> run check.js.
+
+A mask rule: clauses joined by "and", each two sums compared; channels r g b a l
+h s v, each 0 to 1 except hue in degrees. A mask can also be a picture file
+(white is in). More: picture.edges, picture.sheet (magerie run --types).

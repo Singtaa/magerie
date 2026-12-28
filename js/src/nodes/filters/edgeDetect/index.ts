@@ -1,0 +1,1 @@
+export { edgeDetectNode } from "./definition"

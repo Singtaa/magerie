@@ -1,0 +1,20 @@
+{
+    "limit": 1500,
+    "caps": {
+        "src/core/app/App.cpp": 1620,
+        "src/core/canvas/Canvas.cpp": 4260,
+        "src/core/canvas/CanvasRecorder.cpp": 2322,
+        "src/core/elements/TextInputElement.cpp": 2378,
+        "src/core/pipeline/Pipeline.cpp": 2690,
+        "src/core/scripting/bindings/CanvasBindings.cpp": 2059,
+        "src/core/scripting/bindings/GPUBindings.cpp": 2456,
+        "src/platform/apple/macos/MetalView.mm": 1716,
+        "src/platform/apple/shared/AppleVideoEngine.mm": 3803,
+        "src/platform/apple/shared/CoreTextEngine.mm": 2299,
+        "src/platform/apple/shared/MetalRenderer.mm": 15373,
+        "src/platform/windows/D2DRenderer.cpp": 15533
+    },
+    "notes": {
+        "src/core/pipeline/Pipeline.cpp": "Raised once from 2745 to 2751 for the six-line call site of the video refusal (port review B4b; its logic is in PipelineRegion). The dragged-node hold then moved the dispatch read types out to PipelineDispatchContext.h, and the cap went down to 2741; scene-cast's merge (the per-type lists in PipelineNodeTypes.cpp) to 2733; error outputs and waiting notes (#1402) moved the output notes (PipelineOutputNotes.cpp) and the registry (PipelineRegistry.cpp) out, to 2690; the Working Size moved output sizing out (PipelineOutputSizes.cpp). The next change that needs lines here moves something out first, rather than raising this number again."
+    }
+}

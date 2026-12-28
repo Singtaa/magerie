@@ -1,0 +1,185 @@
+# Build directories
+build/
+build-steam/
+cmake-build-*/
+out/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Compiled files
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+
+# Metal compiled shaders (generated during build)
+*.air
+*.metallib
+
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+
+# CMake generated
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+compile_commands.json
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# JS build output
+js/dist/
+# scripts/ensure-js-deps.mjs: held only while its npm ci runs
+js/.deps-install.lock/
+
+# Throwaway scratch files anywhere.
+# Un-anchored, so it also covers js/tests/_scratch-*.test.tsx, js/src/**, etc.
+_scratch-*
+
+# Personal scratch / reference notes at repo root (leading underscore).
+# Convention: anything you don't want versioned, prefix with _ at the root
+# (any extension: .md, .txt, .html, ...). Already-tracked files are unaffected.
+/_*
+
+# Your own notes for a coding agent, beside the shared ones.
+/CLAUDE.local.md
+
+# A checkout's own tool servers
+/.mcp.json
+
+# Built .mage fixture artifacts (reproduce via ./make-fixture.sh <name>).
+# Builders + round-trip tests are committed; outputs are derived. Anchored
+# to the repo root so it doesn't shadow js/src/fixtures/ (the builders).
+/fixtures/
+
+# Dev-only recorded stroke data
+_default_stroke.json
+
+# Temporary/reference projects
+tmp/
+
+# assets/ is mostly user-local scratch (test images, downloaded packs, raw
+# scans). Ignore it all, then re-include the dirs the repo actually owns:
+#   brush-shapes/  brush tips - shipped subset + authoring sources
+#   brush-grains/  the shipped grains only (see below)
+#   mal/           library.mage, the bundled Asset Library
+#   brush-pictures.json  where each brush picture comes from, and its licence
+#   windows/       Win32 build resources
+#   terminal/      the Terminal node's Resources/bin commands
+#   install/       files next to the executable (AGENTS.txt)
+assets/*
+!assets/brush-shapes/
+!assets/brush-grains/
+!assets/mal/
+!assets/windows/
+!assets/terminal/
+!assets/install/
+!assets/skeleton-templates/
+!assets/check-body/
+!assets/brush-pictures.json
+# brush-grains/ is the exception: raw scans + downloaded packs stage here for
+# MAL authoring and must not be committed.
+# Only shipped grains are tracked - keep in sync with the CMake grain copy
+# and bundledBrushAssets.ts.
+assets/brush-grains/*
+!assets/brush-grains/paper.png
+!assets/brush-grains/graphite.jpg
+!assets/brush-grains/charcoal.jpg
+!assets/brush-grains/charcoal_coarse.jpg
+!assets/brush-grains/paint_cloud.png
+# SQLite WAL/SHM sidecars next to .mage files
+*.mage-shm
+*.mage-wal
+
+# Test output
+magerie_test_output.txt
+
+# Benchmark baseline
+.bench-baseline.json
+
+# Kernel-parity record-mode sentinel (#226). Touching this file enables
+# record mode in the parity harness; committing it by accident would
+# turn every CI run into a baseline-overwrite. See
+# js/tests/fixtures/kernel-parity/README.md.
+js/tests/fixtures/kernel-parity/.record
+js/tests/fixtures/video-descriptor-parity/.record
+
+# Vendor frameworks (downloaded, not committed — see vendor/README.md)
+vendor/Sparkle.framework/
+vendor/Sparkle Test App.app/
+vendor/Symbols/
+vendor/bin/
+vendor/CHANGELOG
+vendor/INSTALL
+vendor/LICENSE
+vendor/SampleAppcast.xml
+vendor/vpkc/
+vendor/onnxruntime-dml/
+vendor/conpty/
+vendor/webview2/
+vendor/sherpa-onnx/
+
+# Windows artifacts
+nul
+
+# Claude Code per-user local settings (machine-specific permissions)
+.claude/settings.local.json
+
+# Registry signing keys (#364) - private keys live in ~/.config/magerie/, never
+# in the repo. Backstop in case one is ever generated in the working tree.
+*registry-signing-key*.pem
+registry-signing-key.pem
+
+# Test-generated preview PNGs. Several GPU tests export a preview with a BARE
+# relative filename (node-execution-gpu, health-globe, splatter-circular), which
+# lands in the process CWD. Under ./test.sh that is build/, but the debugging
+# playbook has you run the binary straight from the repo root - and then they
+# pollute the checkout. Root-level only: real assets live in assets/,
+# and nothing at the root is tracked. (Found during the #492
+# Windows checks.)
+/*.png
+
+# Claude Code agent worktrees (never commit)
+.claude/worktrees/
+
+# ThorVG spike clone (#637 design pass, scripts/thorvg-spike)
+scripts/thorvg/
+
+# lottie-ref harness deps: installed on demand per its README, never vendored
+scripts/lottie-ref/package.json
+scripts/lottie-ref/package-lock.json
+
+# The spreadsheet engine builds into build/cargo; a cargo run inside its folder would write here (#1088).
+src/core/sheet/engine/target/
+
+# Python bytecode
+__pycache__/

@@ -1,0 +1,289 @@
+{
+    "components": [
+        {
+            "id": "quickjs",
+            "name": "QuickJS-ng",
+            "version": "0.11.0",
+            "license": "MIT",
+            "url": "https://github.com/quickjs-ng/quickjs",
+            "tree": "src/core/scripting/quickjs",
+            "licenseFiles": ["src/core/scripting/quickjs/LICENSE"]
+        },
+        {
+            "id": "tomlplusplus",
+            "name": "toml++",
+            "version": "3.4.0",
+            "license": "MIT",
+            "url": "https://github.com/marzer/tomlplusplus",
+            "tree": "src/core/codexconfig/tomlplusplus",
+            "licenseFiles": ["src/core/codexconfig/tomlplusplus/LICENSE"]
+        },
+        {
+            "id": "yoga",
+            "name": "Yoga",
+            "version": "3.1.0",
+            "license": "MIT",
+            "url": "https://github.com/facebook/yoga",
+            "tree": "src/core/layout/yoga",
+            "licenseFiles": ["src/core/layout/yoga/LICENSE"]
+        },
+        {
+            "id": "libtess2",
+            "name": "libtess2",
+            "version": "8dbd648",
+            "license": "SGI Free Software License B 2.0",
+            "url": "https://github.com/memononen/libtess2",
+            "tree": "src/core/path/libtess2",
+            "licenseFiles": ["src/core/path/libtess2/LICENSE.txt"]
+        },
+        {
+            "id": "libvterm",
+            "name": "libvterm",
+            "version": "0.3.3",
+            "license": "MIT",
+            "url": "https://www.leonerd.org.uk/code/libvterm/",
+            "tree": "src/core/terminal/libvterm",
+            "licenseFiles": ["src/core/terminal/libvterm/LICENSE"]
+        },
+        {
+            "id": "libdeflate",
+            "name": "libdeflate",
+            "version": "1.22",
+            "license": "MIT",
+            "url": "https://github.com/ebiggers/libdeflate",
+            "tree": "src/core/renderer/libdeflate",
+            "licenseFiles": ["src/core/renderer/libdeflate/COPYING"]
+        },
+        {
+            "id": "sqlite",
+            "name": "SQLite",
+            "version": "3.53.0",
+            "license": "Public domain",
+            "url": "https://sqlite.org/copyright.html",
+            "files": ["src/core/storage/sqlite3.c", "src/core/storage/sqlite3.h", "src/core/storage/sqlite3ext.h"],
+            "publicDomain": "The authors of SQLite have dedicated the code to the public domain."
+        },
+        {
+            "id": "tweetnacl",
+            "name": "TweetNaCl",
+            "version": "20140427",
+            "license": "Public domain",
+            "url": "https://tweetnacl.cr.yp.to",
+            "files": ["src/core/crypto/tweetnacl.c", "src/core/crypto/tweetnacl.h"],
+            "publicDomain": "TweetNaCl is public domain."
+        },
+        {
+            "id": "libwebp",
+            "name": "libwebp",
+            "version": "1.4.0",
+            "license": "BSD-3-Clause",
+            "url": "https://chromium.googlesource.com/webm/libwebp",
+            "licenseFiles": ["third-party/licenses/libwebp/COPYING", "third-party/licenses/libwebp/PATENTS"],
+            "pin": { "file": "CMakeLists.txt", "text": "GIT_TAG v1.4.0" }
+        },
+        {
+            "id": "lucide",
+            "name": "Lucide icons",
+            "license": "ISC",
+            "url": "https://lucide.dev",
+            "files": ["js/src/components/Icon/bundles/ui-icons.ts", "js/src/components/Icon/bundles/app-icons.ts"],
+            "licenseFiles": ["third-party/licenses/lucide/LICENSE"]
+        },
+        {
+            "id": "font-awesome",
+            "name": "Font Awesome Free icons",
+            "license": "CC BY 4.0",
+            "url": "https://fontawesome.com",
+            "files": ["js/src/components/Icon/bundles/ui-icons.ts"],
+            "licenseFiles": ["third-party/licenses/font-awesome/LICENSE.txt"]
+        },
+        {
+            "id": "material-symbols",
+            "name": "Material Symbols",
+            "license": "Apache-2.0",
+            "url": "https://github.com/google/material-design-icons",
+            "files": ["js/src/components/Icon/bundles/ui-icons.ts"],
+            "licenseFiles": ["third-party/licenses/material-symbols/LICENSE"]
+        },
+        {
+            "id": "inigo-quilez-sdf",
+            "name": "Inigo Quilez's 2D distance functions",
+            "license": "MIT",
+            "url": "https://iquilezles.org/articles/distfunctions2d/",
+            "files": ["js/src/nodes/generators/sdfShape/sdf.ts"],
+            "licenseFiles": ["third-party/licenses/inigo-quilez-sdf/LICENSE.txt"]
+        },
+        {
+            "id": "sparkle",
+            "name": "Sparkle",
+            "version": "2.9.2",
+            "license": "MIT",
+            "url": "https://sparkle-project.org",
+            "ships": "sparkle",
+            "licenseFiles": ["third-party/licenses/sparkle/LICENSE"],
+            "pin": { "file": "vendor/README.md", "text": "Sparkle-2.9.2.tar.xz" }
+        },
+        {
+            "id": "velopack",
+            "name": "Velopack",
+            "version": "1.2.0",
+            "license": "MIT, and its Rust crates' licenses",
+            "url": "https://velopack.io",
+            "ships": "velopack",
+            "licenseFiles": ["third-party/licenses/velopack/LICENSE", "third-party/licenses/velopack/rust-crates.txt"],
+            "pin": { "file": "vendor/README.md", "text": "$version = \"1.2.0\"" }
+        },
+        {
+            "id": "ironcalc",
+            "name": "IronCalc (the spreadsheet engine) and its Rust crates",
+            "version": "0.9.0",
+            "license": "MIT OR Apache-2.0, and its Rust crates' licenses",
+            "url": "https://github.com/ironcalc/IronCalc",
+            "licenseFiles": ["third-party/licenses/ironcalc/LICENSE-MIT", "third-party/licenses/ironcalc/LICENSE-Apache-2.0", "third-party/licenses/ironcalc/rust-crates.txt"],
+            "pin": { "file": "src/core/sheet/engine/Cargo.lock", "text": "name = \"ironcalc_base\"\nversion = \"0.9.0\"" }
+        },
+        {
+            "id": "onnxruntime",
+            "name": "ONNX Runtime with DirectML",
+            "version": "1.23.0",
+            "license": "MIT",
+            "url": "https://onnxruntime.ai",
+            "ships": "onnxruntime",
+            "licenseFiles": ["third-party/licenses/onnxruntime/LICENSE", "third-party/licenses/onnxruntime/ThirdPartyNotices.txt"],
+            "pin": { "file": "scripts/fetch-onnxruntime.ps1", "text": "$OrtVersion = \"1.23.0\"" }
+        },
+        {
+            "id": "directml",
+            "name": "DirectML",
+            "version": "1.15.4",
+            "license": "Microsoft Software License Terms",
+            "url": "https://github.com/microsoft/DirectML",
+            "ships": "onnxruntime",
+            "licenseFiles": ["third-party/licenses/directml/LICENSE.txt", "third-party/licenses/directml/LICENSE-CODE.txt", "third-party/licenses/directml/ThirdPartyNotices.txt"],
+            "pin": { "file": "scripts/fetch-onnxruntime.ps1", "text": "$DmlVersion = \"1.15.4\"" }
+        },
+        {
+            "id": "conpty",
+            "name": "ConPTY (Windows Terminal)",
+            "version": "1.24.260710001",
+            "license": "MIT",
+            "url": "https://github.com/microsoft/terminal",
+            "ships": "conpty",
+            "licenseFiles": ["third-party/licenses/conpty/LICENSE"],
+            "pin": { "file": "scripts/fetch-conpty.ps1", "text": "[string]$Version = \"1.24.260710001\"" }
+        },
+        {
+            "id": "webview2",
+            "name": "Microsoft Edge WebView2 SDK (static loader)",
+            "version": "1.0.4314.35",
+            "license": "BSD-3-Clause",
+            "url": "https://www.nuget.org/packages/Microsoft.Web.WebView2",
+            "ships": "webview2",
+            "licenseFiles": ["third-party/licenses/webview2/LICENSE.txt"],
+            "pin": { "file": "scripts/fetch-webview2.ps1", "text": "$Version = \"1.0.4314.35\"" }
+        },
+        {
+            "id": "sherpa-onnx",
+            "name": "sherpa-onnx",
+            "version": "2.0.1",
+            "license": "Apache-2.0",
+            "url": "https://github.com/k2-fsa/sherpa-onnx",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/sherpa-onnx/LICENSE"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"sherpa-onnx\"; version = \"2.0.1\"" }
+        },
+        {
+            "id": "kaldi-native-fbank",
+            "name": "kaldi-native-fbank",
+            "version": "1.22.4",
+            "license": "Apache-2.0",
+            "url": "https://github.com/csukuangfj/kaldi-native-fbank",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/kaldi-native-fbank/LICENSE"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"kaldi-native-fbank\"; version = \"1.22.4\"" }
+        },
+        {
+            "id": "kissfft",
+            "name": "KISS FFT",
+            "version": "febd4caeed32",
+            "license": "BSD-3-Clause",
+            "url": "https://github.com/mborgerding/kissfft",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/kissfft/COPYING", "third-party/licenses/kissfft/BSD-3-Clause.txt"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"kissfft\"; version = \"febd4caeed32\"" }
+        },
+        {
+            "id": "kaldi-decoder",
+            "name": "kaldi-decoder",
+            "version": "0.3.0",
+            "license": "Apache-2.0",
+            "url": "https://github.com/k2-fsa/kaldi-decoder",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/kaldi-decoder/LICENSE"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"kaldi-decoder\"; version = \"0.3.0\"" }
+        },
+        {
+            "id": "kaldifst",
+            "name": "kaldifst",
+            "version": "1.8.0",
+            "license": "Apache-2.0, with code from libc++ (MIT)",
+            "url": "https://github.com/k2-fsa/kaldifst",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/kaldifst/LICENSE", "third-party/licenses/kaldifst/libcxx.txt"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"kaldifst\"; version = \"1.8.0\"" }
+        },
+        {
+            "id": "openfst",
+            "name": "OpenFst",
+            "version": "1.8.5-2026-07-09",
+            "license": "Apache-2.0",
+            "url": "https://github.com/csukuangfj/openfst",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/openfst/COPYING", "third-party/licenses/openfst/AUTHORS"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"openfst\"; version = \"1.8.5-2026-07-09\"" }
+        },
+        {
+            "id": "simple-sentencepiece",
+            "name": "simple-sentencepiece",
+            "version": "0.7",
+            "license": "Apache-2.0, with darts-clone (BSD-2-Clause) and ThreadPool (Zlib)",
+            "url": "https://github.com/pkufool/simple-sentencepiece",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/simple-sentencepiece/LICENSE", "third-party/licenses/simple-sentencepiece/darts-clone.txt", "third-party/licenses/simple-sentencepiece/ThreadPool.txt"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"simple-sentencepiece\"; version = \"0.7\"" }
+        },
+        {
+            "id": "utf8proc",
+            "name": "utf8proc",
+            "version": "2.12.0",
+            "license": "MIT, and the Unicode data license",
+            "url": "https://github.com/JuliaStrings/utf8proc",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/utf8proc/LICENSE.md"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"utf8proc\"; version = \"2.12.0\"" }
+        },
+        {
+            "id": "nlohmann-json",
+            "name": "JSON for Modern C++",
+            "version": "3.12.0",
+            "license": "MIT",
+            "url": "https://github.com/nlohmann/json",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/nlohmann-json/LICENSE.MIT"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"nlohmann-json\"; version = \"3.12.0\"" }
+        },
+        {
+            "id": "eigen",
+            "name": "Eigen",
+            "version": "5.0.1",
+            "license": "MPL-2.0, some files BSD-3-Clause, Apache-2.0 or Minpack",
+            "url": "https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz",
+            "ships": "sherpa-onnx",
+            "licenseFiles": ["third-party/licenses/eigen/SOURCE.txt", "third-party/licenses/eigen/COPYING.README", "third-party/licenses/eigen/COPYING.MPL2", "third-party/licenses/eigen/COPYING.BSD", "third-party/licenses/eigen/COPYING.APACHE", "third-party/licenses/eigen/COPYING.MINPACK"],
+            "pin": { "file": "scripts/build-sherpa-onnx.ps1", "text": "name = \"eigen\"; version = \"5.0.1\"" }
+        }
+    ],
+    "npm": {
+        "onejs-sl": { "licenseFiles": ["third-party/licenses/onejs-sl/LICENSE"] }
+    }
+}
