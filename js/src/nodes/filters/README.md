@@ -34,7 +34,7 @@ Image processing nodes that transform a single input image.
 | [Warp](./warp/) | `warp` | Displace pixels via a displacement map |
 | [Directional Warp](./directionalWarp/) | `directionalWarp` | Displace pixels along a global angle, magnitude per-pixel from a grayscale intensity map (SD parity) |
 | [Slope Blur](./slopeBlur/) | `slopeBlur` | Directional blur driven by a slope/height map (natural-weathering, SD parity) |
-| [Histogram Scan](./histogramScan/) | `histogramScan` | Isolate a brightness band as a mask (position + contrast; SD parity) |
+| [Histogram Scan](./histogramScan/) | `histogramScan` | Brightness threshold with a soft transition |
 | [Histogram Range](./histogramRange/) | `histogramRange` | Linearly remap a narrow input window to the full 0..1 output (position + range; SD parity) |
 | [Flood Fill](./floodFill/) | `floodFill` | Connected-component labelling: unique random colour per component. Foundation of the per-instance variation chain (SD parity) |
 | [Flood Fill to Random Grayscale](./floodFillToRandomGrayscale/) | `floodFillToRandomGrayscale` | Per-component random brightness (SD parity) |
@@ -88,6 +88,11 @@ Image processing nodes that transform a single input image.
 | [Ambient Occlusion](./ambientOcclusion/) | `ambientOcclusion` | Horizon-based AO from a heightmap |
 | [Stamp](./stamp/) | `stamp` | One landform on a height (peak, crater, mesa, flat): a shape, a footprint, an absolute span, a combine and one falloff whose rim wanders |
 | [Path](./path/) | `path` | A line over a picture (a road, a river) as a field: distance, distance past the edge, the line's graded height, its width |
+| [Biome Map](./biomeMap/) | `biomeMap` | Color a map by height and wetness |
+| [Run-off](./runOff/) | `runOff` | Make rain streaks and deposits from height |
+| [Fill Hollows](./fillHollows/) | `fillHollows` | Fill depressions to their spill points |
+| [Flow](./flow/) | `flow` | Show drainage over a height map |
+| [Route](./route/) | `route` | Find a low-cost path between two points |
 
 ### Image Arrays
 
@@ -106,4 +111,4 @@ For lit material preview (formerly `pbrPreview`), see the [Material Preview node
 
 ## Common Pattern
 
-Most filter nodes take a single image input (`in-image`) and produce a single image output (`out-image`). They run GPU-first; many keep a CPU fallback for tests (`context.gpu` undefined), and the rest are GPU-only and return an `error` output without a GPU path (each README says which). If no input is connected, they return an error. The channel-ops nodes have multiple inputs/outputs: see their individual READMEs.
+Most filters take `in-image` and produce `out-image`. Use `waitingFor` to return an empty output while a required input is missing. Some filters have a CPU fallback for tests. Without a GPU, individual GPU-only filters can return an error or an empty result, as Frame Grid does.

@@ -1,7 +1,6 @@
 # lottie
 
-Lottie (`.json`) and dotLottie (`.lottie`) import into a Frame node (K-P2,
-#633; `docs/frame-keyframes-design.md` § 6). Pure TypeScript, no DOM.
+Lottie (`.json`) and dotLottie (`.lottie`) import into a Frame node (#633). Pure TypeScript, no DOM.
 
 - `parseLottieSource(text | bytes)` resolves the animation JSON: a `.lottie`
   is a Deflate ZIP (`zip.ts`, a minimal reader with an RFC 1951 inflate)
@@ -53,7 +52,7 @@ Lottie (`.json`) and dotLottie (`.lottie`) import into a Frame node (K-P2,
   with the stroke cut back under them as the board draws it; a head on a
   trimmed, morphed or width-keyed path cannot follow in Lottie and is
   counted as skipped.
-  An ellipse's arc keys (docs/frame-arc-design.md) export as one held `sh`
+  An ellipse's arc keys export as one held `sh`
   per frame, since a tween can change the vertex count (a pie to a ring).
 - Frame groups as real parents (#993, #995): a group with a rest
   transform or a track that moves is a precomp (`groups`, with each

@@ -14,7 +14,7 @@ Same parameter idiom (`position` + a width-like control), opposite output:
 
 | Filter | Output |
 |--------|--------|
-| **Histogram Scan** | Mask: smoothstep around `position` with width controlled by `contrast`. Pixels near `position` go to 1; far ones go to 0. |
+| **Histogram Scan** | Mask rising from 0 to 1, with 0.5 at `position`. `contrast` sets the transition width. |
 | **Histogram Range** | Linear remap: window `[position - range/2, position + range/2]` stretched to fill 0..1. |
 
 Pick Scan when you want a mask; pick Range when you want a normalised image.

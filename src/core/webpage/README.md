@@ -1,7 +1,6 @@
 # core/webpage - a web page rendered once to an image (#1089)
 
-The Webpage node's engine. Design and the measurements behind it:
-`docs/proposals/webpage-node.md`.
+The Webpage node's engine.
 
 ## Shape
 

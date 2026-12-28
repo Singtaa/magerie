@@ -958,6 +958,55 @@ function offSwitchContrast(pillId: string): string {
     return m.ratio >= 3 ? "at least 3:1" : `${m.ratio.toFixed(2)}:1 (edge ${JSON.stringify(m.edge)}, ground ${JSON.stringify(m.ground)})`
 }
 
+describe("SettingsPage - each section opens at its top", () => {
+    const firstRow = "settings-grid-snap"
+
+    /** Node Graph, scrolled until its first row has left the pane. */
+    function openScrolledNodeGraph(notches = 20) {
+        mountTestHarness(<SettingsTestHarness addonsController={makeFakeController()} />)
+        click("settings-nav-node-graph")
+        const top = getRect(firstRow).y
+        for (let i = 0; i < notches; i++) scroll("settings-content", 0, -60)
+        flushAll()
+        const pane = getRect("settings-content")
+        const row = getRect(firstRow)
+        expect(row.y + row.height).toBeLessThan(pane.y)
+        return top
+    }
+
+    test("Addons shows its rows after a page that was scrolled down", async () => {
+        openScrolledNodeGraph()
+        click("settings-nav-models")
+        await settleAsync()
+        expectElement("addon-test-model").toBeVisible()
+        expectElement("addon-test-model").toBeInsideOf("settings-content")
+        expect(getRect("addons-panel").y).toBeGreaterThanOrEqual(getRect("settings-content").y)
+        expect(auditLayout("settings-page").filter(i => i.severity === "error")).toHaveLength(0)
+    })
+
+    test("a page left scrolled down is back at its top, and scrolls again", () => {
+        const top = openScrolledNodeGraph()
+        click("settings-nav-general")
+        expectElement("settings-font-size").toBeInsideOf("settings-content")
+        click("settings-nav-node-graph")
+        expect(getRect(firstRow).y).toBe(top)
+        scroll("settings-content", 0, -60)
+        flushAll()
+        expect(getRect(firstRow).y).toBeLessThan(top)
+    })
+
+    test("a change on the page, or a click on its own name, keeps the place", () => {
+        openScrolledNodeGraph(4)
+        expectElement("settings-animate-transitions").toBeInsideOf("settings-content")
+        const at = getRect("settings-animate-transitions").y
+        click("settings-animate-transitions")
+        expect(getText("debug-animate-transitions")).toBe("false")
+        expect(getRect("settings-animate-transitions").y).toBe(at)
+        click("settings-nav-node-graph")
+        expect(getRect("settings-animate-transitions").y).toBe(at)
+    })
+})
+
 describe("SettingsPage - an off switch shows against the page", () => {
     test("a settings toggle (Snap to grid, off)", () => {
         mountTestHarness(<SettingsTestHarness initialSettings={{ gridSnapEnabled: false }} />)

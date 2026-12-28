@@ -18,7 +18,7 @@ import {
     createTrackRecorder, findMarks, markedText, parseVoiceTime, playheadAt, saveVoiceNote,
 } from "../src/voice"
 import type { TrackRecorder, VoiceHost, VoiceTrack, VoiceWord } from "../src/voice"
-import { _deliverVoiceNoteForTests, _dropVoiceNotesForTests } from "../src/voice/testing"
+import { _deliverVoiceNoteForTests, _dropVoiceNotesForTests, _laserKindForTests as laserKind } from "../src/voice/testing"
 import { createMCPContext, createMCPServer, handleCliRequest } from "../src/mcp"
 import type { MCPAppRefs } from "../src/mcp"
 import { describe, describeIf, test, expect, beforeEach, afterEach, mountTestHarness, advanceFrames, getRect, elementExists } from "./framework"
@@ -150,6 +150,39 @@ function recordScene(): { recorder: TrackRecorder; host: VoiceHost; said: VoiceW
     const said = [...words("So I still want these 2 unitframes to be", 1200), ...words("and make that line straight", 4300)]
     return { recorder, host: board.host, said, text: "So I still want these 2 unitframes to be and make that line straight" }
 }
+
+/** A hand loop round (cx, cy), radius r, from angle a0 through `turn` radians, a point each 0.1 rad. */
+function loop(cx: number, cy: number, r: number, a0: number, turn: number) {
+    const out: { x: number; y: number }[] = []
+    for (let a = 0; a <= turn; a += 0.1) out.push({ x: cx + r * Math.cos(a0 + a), y: cy + r * Math.sin(a0 + a) })
+    return out
+}
+const line = (x0: number, y0: number, x1: number, y1: number) => Array.from({ length: 30 }, (_, i) => ({ x: x0 + ((x1 - x0) * i) / 29, y: y0 + ((y1 - y0) * i) / 29 }))
+
+describe("voice notes: a laser stroke's shape", () => {
+    test("a loop is a circle whether its ends meet or it runs on past its start", () => {
+        const oval = (turn: number) => loop(300, 200, 150, 0, turn).map((p, i) => ({ x: p.x, y: 200 + 20 * Math.sin(i * 0.1) }))
+        // A wide loop round a line of text, run on past its start.
+        expect(laserKind(oval(Math.PI * 2.5))).toBe("circle")
+        expect(laserKind(loop(200, 200, 60, 0, Math.PI * 2))).toBe("circle")
+        // Drawn on past where it began by a third of a turn: the ends are far apart.
+        expect(laserKind(loop(200, 200, 60, 0, Math.PI * 2.7))).toBe("circle")
+        // Stopped short of its start, its ends half its size apart: common in real notes.
+        expect(laserKind(loop(200, 200, 60, 0, Math.PI * 1.65))).toBe("circle")
+        expect(laserKind(loop(200, 200, 60, 0, Math.PI * 1.85).reverse())).toBe("circle")
+    })
+
+    test("open paths stay lines: a U, a tick, an S, an underline and a scribble back along it", () => {
+        const s = [...loop(200, 150, 40, -Math.PI / 2, Math.PI).map((p) => ({ x: 400 - p.x, y: p.y })), ...loop(200, 230, 40, -Math.PI / 2, Math.PI)]
+        expect(laserKind(s)).toBe("trace")
+        expect(laserKind(loop(200, 200, 60, 0, Math.PI))).toBe("trace")
+        expect(laserKind([...line(100, 100, 130, 140), ...line(130, 140, 200, 40)])).toBe("trace")
+        expect(laserKind(line(100, 200, 300, 205))).toBe("underline")
+        // Right, back and right again: it passes over its start but encloses next to nothing.
+        expect(laserKind([...line(100, 200, 300, 205), ...line(300, 205, 100, 212), ...line(100, 212, 300, 218)])).toBe("underline")
+        expect(laserKind(line(100, 100, 104, 103))).toBe("point")
+    })
+})
 
 describe("voice notes: the track", () => {
     let recorder: TrackRecorder | null = null

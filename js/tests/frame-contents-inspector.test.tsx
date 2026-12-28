@@ -161,6 +161,17 @@ describe("a Frame's inspector beside it", () => {
         expectElement("frame-inspector-info").toMeetWCAG("AA", "frame-inspector-panel-vf1")
     })
 
+    test("Stamp's heading stands clear of the pressure label under it", () => {
+        mount()
+        pickM1()
+        const heading = getRect("frame-inspector-stamp-label"), curve = getRect("stamp-pressure-curve")
+        // Liveness: both are laid out.
+        expect(heading.height).toBeGreaterThan(0)
+        expect(curve.height).toBeGreaterThan(0)
+        expect(Math.round(curve.y - (heading.y + heading.height))).toBeGreaterThanOrEqual(8)
+        expect(auditLayout("frame-inspector-stamp").filter(i => i.severity === "error")).toEqual([])
+    })
+
     test("a wheel scrolls it until its last line is at its top, and the board stays", () => {
         mount()
         pickM1()

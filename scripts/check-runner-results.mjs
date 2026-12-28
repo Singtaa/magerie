@@ -92,6 +92,45 @@ for (const [eol, label] of [["\n", "LF"], ["\r\n", "CRLF"]]) {
     run("run-verdict.mjs", ["test", "--out", out, "--input", empty, "--mode", "filtered", "--reason", "aborted", "code=2"])
     v = read()
     expect("an aborted filtered run with no test stays ranNothing", v?.ranNothing === true && v.green === false, JSON.stringify(v && { green: v.green, ranNothing: v.ranNothing }))
+    // test.ps1 -Affected: more names than a Windows command line holds.
+    const many = Array.from({ length: 1500 }, (_, i) => `js/tests/some-feature-${i}.test.tsx`).join(",")
+    const list = `${empty}.filter.txt`
+    fs.writeFileSync(list, many)
+    run("run-verdict.mjs", ["test", "--out", out, "--input", empty, "--mode", "filtered", "--filter-file", list, "--reason", "aborted", "code=2"])
+    v = read()
+    expect("a long filter comes whole from its file", v?.filter === many, `${v?.filter?.length} of ${many.length} characters`)
+}
+// Exercise the local runner in an empty checkout. Stand in for npm and the
+// selector so we can see their order without downloading packages or building.
+{
+    const win = process.platform === "win32"
+    const runner = win ? "test.ps1" : "test.sh"
+    const command = win ? ".\\test.ps1" : "./test.sh"
+    const args = win ? ["-NoProfile", "-File", runner, "-Affected"] : [runner, "--affected"]
+    const dir = path.join(tmp, "scripts")
+    fs.mkdirSync(dir)
+    fs.copyFileSync(path.join(ROOT, runner), path.join(tmp, runner))
+    if (win) fs.copyFileSync(script("quiet-error-mode.ps1"), path.join(dir, "quiet-error-mode.ps1"))
+    fs.writeFileSync(path.join(dir, "ensure-js-deps.mjs"), 'import fs from "node:fs"; fs.writeFileSync("installed", "")')
+    fs.writeFileSync(path.join(dir, "affected-tests.mjs"), `
+        import fs from "node:fs"
+        if (!fs.existsSync("installed")) fs.writeFileSync("too-early", "")
+        console.log("AFFECTED_MODE=" + process.env.SELECTION)
+    `)
+    fs.writeFileSync(path.join(dir, "run-gates.mjs"), "")
+    fs.writeFileSync(path.join(dir, "run-verdict.mjs"), "")
+    for (const [mode, code, message] of [["none", 0, "No native code was built or tested"], ["all", 3, "needs the full test suite"]]) {
+        for (const file of ["installed", "too-early"]) fs.rmSync(path.join(tmp, file), { force: true })
+        const r = spawnSync(win ? "pwsh" : "bash", args, {
+            cwd: tmp, encoding: "utf8", windowsHide: true, timeout: 30000,
+            env: { ...process.env, MAGERIE_TEST_PORT_OFFSET: "0", SELECTION: mode },
+        })
+        const output = r.stdout + r.stderr
+        if (fs.existsSync(path.join(tmp, "too-early"))) problems.push(`${runner} selected tests before installing dependencies`)
+        if (r.status !== code || !output.includes(message) || !output.includes(command)) {
+            problems.push(`${runner} affected ${mode} expected exit ${code}, "${message}" and ${command}, got ${r.status}: ${r.error ?? output}`)
+        } else console.log(`  ok  ${runner} affected ${mode} explains what to run`)
+    }
 }
 // test.ps1's shards in waves (run-verdict.mjs wavesProblem).
 {

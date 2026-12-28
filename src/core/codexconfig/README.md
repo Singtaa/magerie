@@ -35,15 +35,15 @@ The file is the person's, so the edit is careful:
   person made meanwhile is never lost: the edit is redone on the new text
   (five tries, then `Failed`). A symlink's target is written and the file's
   mode kept.
-- **Nothing is deleted that is not Magerie's** (round 3): when the check
+- **Nothing is deleted that is not Magerie's**: when the check
   finds someone's write displaced, Magerie puts it back. If a second write
   lands on Magerie's file before that, or putting it back fails, the write
   that cannot go back is kept beside the file
   (`config.toml.magerie-kept-<pid>-<n>`) and the card names it: nothing is
   lost, and the person merges the two by hand. There is no second restore.
   A file deleted meanwhile stays deleted: the deletion is the newest
-  change, and the write before it is kept beside and named (round 4).
-- **The window left** (Codex re-review high 2): a writer that opened
+  change, and the write before it is kept beside and named.
+- **The window left**: a writer that opened
   `config.toml` before the replace and writes into that open file after it,
   at any time until it closes it. Its bytes go to the displaced copy, which
   Magerie deletes once it reads as what Magerie read (on the Mac the open

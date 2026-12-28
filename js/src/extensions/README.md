@@ -1,9 +1,7 @@
 # extensions/
 
 An **extension** is a folder of the person's own commands: steps their own AI
-wrote once, which they then run from a key, an Action Bar slot, or by name. Phase 1 of
-"Develop your own tool" (docs/develop-your-own-tool.md,
-Parts 7 and 8).
+wrote once, which they then run from a key, an Action Bar slot, or by name.
 
 ```
 <appDataDir>/extensions/sprite-sheet/     ~/.magerie/extensions (~/.magerie-dev for a dev launch)

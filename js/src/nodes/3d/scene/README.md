@@ -1,14 +1,8 @@
 # nodes/3d/scene/
 
-The Scene node's definition (docs/design/3d-scene-node.md): many 3D objects
-in one place, a tile of terrain and trees, say. The scene lives in the
-native engine (`magerie.scene`), one per node, kept by
-`scene/sceneDirectory.ts`, and is saved as `scene` assets
-(`app/scenePersistence.ts`). Params hold only the preview camera. The body is
-`node-graph/scene/SceneNode.tsx`; the editor `scene-editor/`.
+The Scene node collects objects in a native scene. `scene/sceneDirectory.ts` keeps the scene for each node. `app/scenePersistence.ts` saves it as `scene` assets.
 
-Phase 1 (look only) has no ports: the `scene` port type and wired sources
-come with phase 2.
+The Object inputs grow up to `SCENE_MAX_OBJECTS` and accept mesh, skeleton and effect connections. Execution updates the wired objects and returns no output ports. See `node-graph/scene/SceneNode.tsx` and `scene-editor/`.
 
 ## Files
 

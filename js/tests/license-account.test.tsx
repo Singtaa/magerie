@@ -48,6 +48,7 @@ const networkDown: FetchEntitlementsFn = (_t, cb) =>
 
 describe("AccountSection - signed out", () => {
     test("renders the sign-in form, passes layout audit and WCAG", () => {
+        stubNative(magerie, "buildFlavor", "direct")
         mountWithProviders(
             <AccountSection authState={signedOut} onSignedIn={noop} onSignOut={noop}
                 requestMagicLinkImpl={(_e, cb) => cb({ ok: true, data: { pendingToken: "p1" } })}
@@ -176,6 +177,7 @@ describe("AccountSection - signed in", () => {
     })
 
     test("bleeding edge builds: a switch for a licensed account, and no one else", () => {
+        stubNative(magerie, "buildFlavor", "direct")
         const turned: boolean[] = []
         const section = (license: FetchEntitlementsFn, on: boolean) => (
             <AccountSection authState={signedIn} onSignedIn={noop} onSignOut={noop}
@@ -209,6 +211,7 @@ describe("AccountSection - signed in", () => {
     })
 
     test("a bleeding edge build with the switch off offers the regular version", () => {
+        stubNative(magerie, "buildFlavor", "direct")
         const opened: string[] = []
         const section = (on: boolean) => (
             <AccountSection authState={signedIn} onSignedIn={noop} onSignOut={noop}
@@ -237,6 +240,7 @@ describe("AccountSection - signed in", () => {
     })
 
     test("unlicensed account shows a buy button that opens the store", () => {
+        stubNative(magerie, "buildFlavor", "direct")
         const opened: string[] = []
         mountWithProviders(
             <AccountSection authState={signedIn} onSignedIn={noop} onSignOut={noop}

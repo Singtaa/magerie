@@ -45,14 +45,10 @@ content under a fixed marquee. (V-drag is the way to move ants AND pixels
 together; it now moves the whole shape rigidly with no re-clipping on
 commit.)
 
-**Phase 4: Brush / eraser / smudge respect the selection.** Done.
-Per-fragment masking inside the GPU brush shader (Metal): sub-pixel-
-perfect Photoshop semantics. On the first dab against an Image node,
-`buildBrushClipMask(selection, node, canvasDims)` rasterises the lasso
-into the node's canvas-pixel space and `magerie.gpu.createMaskTexture` uploads it as an
-R8 alpha texture. `usePainting` (via `usePaintingLassoMask`) caches the mask by `(nodeId,
-selectionVersion, transformHash)` and passes the texture id to
-`engine.setSelectionMask` before `beginStrokeLayer`, so every batched
+**Brush, eraser and smudge.** `usePaintingLassoMask` borrows a native mask
+for unrotated non-instance nodes with a live session. It caches an uploaded
+`buildBrushClipMask` texture for fallback cases. `usePainting` calls
+`session.setSelectionMask` on the `NativeStrokeSession`, so each
 brush/smudge stamp during the stroke samples the mask at fragment
 coordinates and multiplies into output alpha. Smudge is doubly clipped:
 write side multiplies blend amount by destMask, source side lerps the
@@ -90,8 +86,8 @@ drag inside an active selection lifts the selected pixels off their
 source nodes into floating overlays, follows the cursor (clipped per-
 Image silhouette), and commits to whichever Image nodes the pieces
 overlap on release. Per-node z-order attribution baked in (top node
-owns overlap). Cmd+Z reverts a V-drag as one logical step ahead of
-paint and graph undo. Esc cancels mid-drag. See `floatingBuffer.ts`
+owns overlap). The unified `ActionLog` records a `v-drag` step.
+Esc cancels mid-drag. See `floatingBuffer.ts`
 and `useFloatingPixelDrag` for the pipeline.
 
 **Phase 6: Transform sub-mode.** Done. Cmd+T (or the Transform button
@@ -115,8 +111,8 @@ button commits: bakes the transformation via
 dispatches `gpu.blitTextureAffine` (per-axis `scaleX/scaleY` plus
 rotation) into whichever Image nodes the transformed piece overlaps.
 Selection polygon vertices get transformed on commit so the post-commit
-ants wrap the new pixel position. Single undo entry sharing the V-drag
-stack: Cmd+Z reverts both the layer-texture swaps AND the selection.
+ants wrap the new pixel position. One `v-drag` entry in `ActionLog` lets
+Cmd+Z restore both the layer textures and the selection.
 Cross-tool gesture: Cmd+T from any tool with a live selection auto-
 switches to Lasso then enters Transform.
 

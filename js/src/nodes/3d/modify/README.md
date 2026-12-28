@@ -1,6 +1,6 @@
 # nodes/3d/modify/
 
-The Modifiers (docs/design/painted-textures.md): eight 3D nodes that take a Mesh
+The Modifiers: eight 3D nodes that take a Mesh
 and give a Mesh, folded into the Omni menu's **Modifiers** row.
 
 | Node (type) | Dials | Op records |

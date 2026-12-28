@@ -1,6 +1,6 @@
 # frame-hierarchy
 
-Frame groups as real parents (#993, docs/frame-hierarchy-design.md): where each Frame element is drawn through every parent group, and the way back from a pointer to the space an element's stored values live in. Smart alignment's snapping and the group transform box read it.
+Frame groups as real parents (#993): where each Frame element is drawn through every parent group, and the way back from a pointer to the space an element's stored values live in. Smart alignment's snapping and the group transform box read it.
 
 The composition itself is pipeline-core's chain (`frameHierarchy.ts` there), shared with the raster, which may not import a features module. This module adds what needs a whole scene: bounds and inverses.
 

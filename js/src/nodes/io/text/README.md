@@ -5,7 +5,7 @@ A resizable plain-text pad with a text input and a text output port. It is not l
 ## Gotchas
 
 - `in-text`: when connected, the upstream text replaces the pad's content wholesale
-- `out-text`: feeds anything that takes text (Markdown node, script inputs, `//@input` text ports)
+- `out-text` feeds text inputs such as Markdown. The JavaScript node accepts `text` only in an output directive.
 - `exported: true`: acts as a subgraph I/O port (`getExportablePortInfo`)
 
 ## Node shell

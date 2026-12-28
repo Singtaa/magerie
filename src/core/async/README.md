@@ -12,7 +12,7 @@ Submit(workFn, completionFn, cancel)
                                      result pushed to _completed
 ProcessCompletions() ←───────────── completionFn(result) runs on main thread
   → returns true if any ran
-  → App sets dirty flag
+  → callback marks any visible changes
 ```
 
 ### Components
@@ -62,7 +62,7 @@ _taskQueue->ProcessCompletions(kTaskCompletionBudgetUs);
 
 A completion marks no frame by itself (#940), as a fired timer marks none (#932). What it changes on screen marks the frame: an element setter, a React commit from its JS callback, a write into a texture (`TextureRegistry`'s content-changed hook), or dirty Yoga. A completion that assigns element state directly, outside a setter, marks it itself (`ImageElement::SetSourceAsync` calls `MarkRenderDirty`). A completion that changes nothing on screen (an autosave tick, a document-owner beat) draws nothing. Pinned by `js/tests/completion-render-dirty.test.tsx`.
 
-`App` owns two queues: the general `_taskQueue` (auto-sized) and `_evalLane`, a single-worker queue reserved for pipeline evaluation (AGR P3.1) so a long decode never starves an executor.
+`App` owns three queues. `_taskQueue` handles general work, `_evalLane` runs pipeline evaluation and `_historyLane` handles history. Processing completions alone does not request a redraw.
 
 ### Cancellation
 

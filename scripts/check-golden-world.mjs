@@ -72,9 +72,20 @@ for (const file of [GOLDEN, BENCH_APP]) {
 const { worldRoot } = await import(pathToFileURL(MODULE).href)
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(worldRoot(), "check-golden-world-")))
 try {
-    // 2. A top-level failure after the world is made (macOS: harnessApp
-    //    throws on a bundle with no Info.plist). Nothing launches.
     if (process.platform === "darwin") {
+        // An explicit board must exist before the wrapper starts a build.
+        const checkBoard = file => spawnSync(process.execPath, [GOLDEN, "--check-args", "--subgraph-fixture", file], { encoding: "utf8" })
+        const board = path.join(scratch, "a board.mage")
+        const missing = checkBoard(board)
+        if (missing.status !== 2 || !missing.stderr.includes("--subgraph-fixture") || !missing.stderr.includes(board)) {
+            problems.push(`golden-path.mjs: expected an argument error naming the missing board, got ${missing.status}: ${missing.stderr}`)
+        }
+        fs.copyFileSync(path.join(ROOT, "js/tests/fixtures/paint-save/pre-m7-board.mage"), board)
+        const present = checkBoard(board)
+        if (present.status !== 0) problems.push(`golden-path.mjs: refused an existing board: ${present.stderr}`)
+
+        // 2. A top-level failure after the world is made. The bundle has
+        // no Info.plist, so harnessApp throws before anything launches.
         const root = path.join(scratch, "throw")
         fs.mkdirSync(root)
         const app = path.join(scratch, "NoPlist.app")

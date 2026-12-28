@@ -34,14 +34,15 @@ export interface FrameStyleSectionsProps {
 }
 
 /** `label` absent: the panel labels itself. The header is the member
- *  fields' own (VectorFrameMemberFields' Transform). */
-function Section({ label, testID, children }: { label?: string; testID: string; children: React.ReactNode }) {
+ *  fields' own (VectorFrameMemberFields' Transform). `apart`: the panel
+ *  starts with a line of text, which needs more air under the header. */
+function Section({ label, testID, apart, children }: { label?: string; testID: string; apart?: boolean; children: React.ReactNode }) {
     const colors = useColors()
     const sp = useSpacing()
     return (
-        <View testID={testID} style={{ gap: sp.xs }}>
+        <View testID={testID} style={{ gap: apart ? sp.sm : sp.xs }}>
             {label && (
-                <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: "medium", paddingHorizontal: 2 }}>
+                <Text testID={`${testID}-label`} style={{ color: colors.textSecondary, fontSize: 11, fontWeight: "medium", paddingHorizontal: 2 }}>
                     {label}
                 </Text>
             )}
@@ -75,7 +76,7 @@ export function FrameStyleSections(p: FrameStyleSectionsProps) {
                     </Section>
                 )}
                 {!multi && (
-                    <Section label="Stamp" testID="frame-inspector-stamp">
+                    <Section label="Stamp" testID="frame-inspector-stamp" apart>
                         <VectorStampPanel {...p.stamp} />
                     </Section>
                 )}

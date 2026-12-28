@@ -1,6 +1,6 @@
 # mesh/controls: rig controls
 
-The shapes an animator grabs to pose a skeleton (docs/design/3d-rig-controls.md). Four kinds:
+The shapes an animator grabs to pose a skeleton. Four kinds:
 
 - fk: drives one joint; its value is that joint's kept pose (`mesh/anim/Pose.h`), so zero is rest.
 - ik: a limb's hand or foot square over a chain of three joints (arm, forearm, hand; thigh, shin, foot), with its pole, its mode at rest (`ik`: legs start in IK, arms in FK), a foot's `toe` for the roll, and `poleDir`, the side a straight limb bends to.

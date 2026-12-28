@@ -114,6 +114,8 @@ if [ "$SKIP_BUILD" = true ] && [ -f "$APP_PATH" ]; then
     # --no-build reuses whatever is already in build/, which may be the other
     # channel - so ask the bundle rather than assuming it matches.
     check_channel
+    # Nor may it be older than src/ (scripts/source-stamp.mjs).
+    node "$SCRIPT_DIR/scripts/source-stamp.mjs" --check "$APP_PATH" --how --no-build || exit 1
     echo "Skipping C++ build (--no-build), existing app is $BUILD_LABEL"
 else
     echo "Building C++ app ($BUILD_LABEL)..."

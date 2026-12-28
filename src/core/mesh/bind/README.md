@@ -146,9 +146,7 @@ solution") falls back to geodesic and is named in `fellBack` with the reason.
   Resolution costs about as its cube: 256 about 1 s, 384 about 4.5 s on the
   test creature. The pick costs 10 ms at 5k triangles, 30 ms at 20k.
 
-Why it exists: finding 5 of the 3D rigging review (its design doc,
-3d-rigging-review.md, is not on main yet), the bind step the Skeleton node
-calls.
+The Skeleton node calls this step to bind the mesh.
 
 Dependencies: `mesh/MeshPrimitives.h` (`DetSinCos`) only. Pinned by
 `js/tests/skin-bind.test.tsx` (shapes in `js/tests/skin-shapes.ts`).

@@ -1,6 +1,6 @@
 # Particles
 
-A procedural spray of analytic shapes: discs, rings, or streaks, each with its own size, softness, opacity and rotation. Built for brush tips (Paint, Airbrush, Spray) and any dot / spatter / bokeh texture, and, with **Motion**, for rain, snow, sparks, dust and bubbles (design: docs/archive/design/particles-motion-design.md).
+A procedural spray of analytic shapes: discs, rings, or streaks, each with its own size, softness, opacity and rotation. Built for brush tips (Paint, Airbrush, Spray) and any dot / spatter / bokeh texture, and, with **Motion**, for rain, snow, sparks, dust and bubbles.
 
 - **Type:** `particles`
 - **Category:** GENERATORS

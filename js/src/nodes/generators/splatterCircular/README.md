@@ -32,7 +32,7 @@ JS generates the N transforms (cheap trig + RNG - no per-pixel JS) and feeds the
 
 Groups `Placement` / `Jitter` / `Stamps` / `Output` ship collapsed; `count`, `radius`, `startAngle` (aligned `in-*` ports) and `phaseOffset` (animatable, so it mints a param port) must stay top-level; `stampScale` sits there too.
 
-**Shipped:** circle + iso-line placement; **multi-stamp** (up to 4 inputs, per-instance cycle/random selection - one applyScatter per stamp, composited); **Aspect Jitter** (per-instance area-preserving squash) + **Tint Jitter** (per-instance hue) via the 12-float applyScatter instance struct; **center offset** (circle mode); non-convex iso-line contours via marching-squares. Max blend unions coverage (no dark seam). Full parity on both platforms: the Metal and D2D applyScatter kernels both honor the 12-float instance struct (per-axis scale + tint) and `blendMode` over / max / add.
+**Shipped:** circle + iso-line placement; **multi-stamp** (up to 4 inputs, per-instance cycle/random selection - one applyScatter per stamp, composited); **Aspect Jitter** (per-instance area-preserving squash) + **Tint Jitter** (per-instance hue) via the 16-float applyScatter instance struct; **center offset** (circle mode); non-convex iso-line contours via marching-squares. Max blend unions coverage (no dark seam). Full parity on both platforms: the Metal and D2D applyScatter kernels both honor the 16-float instance struct (per-axis scale + tint) and `blendMode` over / max / add.
 
 ## Files
 

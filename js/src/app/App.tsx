@@ -55,6 +55,7 @@ import { useNodeContentOutputs } from "./nodeContentOutputs"
 import { readPipelineAsset } from "./pipelineAssetReader"
 import { useSubgraphNavigation } from "./useSubgraphNavigation"
 import { useSessionTracking } from "./useSessionTracking"
+import { RECOVER_DOCUMENT_TITLE, useRecoveryPrompt } from "./useRecoveryPrompt"
 import { seedEnteredInputs, enteredBoard } from "./seedEnteredInputs"
 import { MCPServerBridge } from "./useMCPServer"
 import { ExtensionsBridge } from "./ExtensionsBridge"
@@ -152,9 +153,6 @@ registerEffectEditorKeys(appRegistry)
 // Resolves "mal:<id>" instanceOf refs, keeping the pipeline module free of
 // the MAL/UserLibrary registries.
 const INSTANCE_SYNC_OPTIONS = { resolveCrossDocSource: resolveInstanceSource } as const
-
-// The crash-recovery dialog, by the title an agent is told it waits on (#710).
-const RECOVER_DOCUMENT_TITLE = "Recover Document?"
 
 // Brush presets come only from MAL and the document's brush nodes: with
 // neither, the picker is empty and the paint tools are disabled.
@@ -1076,18 +1074,28 @@ function App() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }), [session, setPipelineGraph, setNodeInstanceState, purgeRemovedInstanceStates, openSubgraphPath])
 
+    // Restored seconds later, the document is this window's from now on (#1525).
+    const crashedPath = session.crashInfo?.recoverableDocuments[0]?.filePath ?? null
+    const { claimForRestore, abandonClaim } = documentOwner
+    useEffect(() => {
+        if (crashedPath) void claimForRestore(crashedPath)
+    }, [crashedPath, claimForRestore])
+    /** The crashed board is gone: this window opens as at a launch. */
+    const openWithoutCrash = useCallback(async () => {
+        await session.dismissRecovery()
+        if (crashedPath) await abandonClaim(crashedPath)
+        if (initialOpenAttemptedRef.current) return
+        initialOpenAttemptedRef.current = true
+        runInitialOpenRef.current()
+    }, [session, crashedPath, abandonClaim])
+
     const handleCrashRecover = useCallback(async () => {
         if (!session.crashInfo || session.crashInfo.recoverableDocuments.length === 0) return
 
         const sessionDoc = session.crashInfo.recoverableDocuments[0]
         const backupData = await session.recoverDocument(sessionDoc)
 
-        if (!backupData) {
-            await session.dismissRecovery()
-            initialOpenAttemptedRef.current = true
-            runInitialOpenRef.current()
-            return
-        }
+        if (!backupData) return openWithoutCrash()
 
         // The sidecar archive carries the pixels; the JSON backup is manifest-only.
         const adopted = adoptBakedBoard({ backup: { docId: sessionDoc.id, data: backupData }, filePath: sessionDoc.filePath, isDirty: true }, bakedBoardActions)
@@ -1102,7 +1110,7 @@ function App() {
         session.updateDocument(sessionId, { isDirty: true, filePath: sessionDoc.filePath })
         await session.finishRestore({ keepCrashed: segmentsLeft > 0 })
         initialOpenAttemptedRef.current = true  // suppress the deferred open
-    }, [session, sessionId, bakedBoardActions])
+    }, [session, sessionId, bakedBoardActions, openWithoutCrash])
 
     // After a dev reload (#1028): the board the old script baked, as it was;
     // the old session goes once this one has backed it up (#1035). False
@@ -1122,26 +1130,11 @@ function App() {
         return adopted !== null
     }
 
-    const handleCrashDismiss = useCallback(async () => {
-        await session.dismissRecovery()
-        if (!initialOpenAttemptedRef.current) {
-            initialOpenAttemptedRef.current = true
-            runInitialOpenRef.current()
-        }
-    }, [session])
-
-    const recoveryDocCount = session.crashInfo?.recoverableDocuments.length ?? 0
-    const showCrashRecovery = !!session.crashInfo?.crashed && recoveryDocCount > 0
+    const recoveryPrompt = useRecoveryPrompt({ session, recover: handleCrashRecover, dismiss: openWithoutCrash })
     // Restore replaces the board: an agent edit made behind the dialog would
     // be lost or mixed into the recovered one, so the agent server holds
     // board edits until it is answered (#710); on a headless board, by its agent (#1254).
-    const answerRecovery: BlockingPrompt["answer"] = choice => choice === "restore" ? handleCrashRecover() : handleCrashDismiss()
-    blockingPromptRef.current = showCrashRecovery ? { title: RECOVER_DOCUMENT_TITLE, answer: answerRecovery } : null
-    const recoveryDocLabel = useMemo(() => {
-        if (!showCrashRecovery) return ""
-        const docs = session.crashInfo!.recoverableDocuments
-        return docs.length === 1 ? docs[0].name : `${docs.length} documents`
-    }, [showCrashRecovery, session.crashInfo])
+    blockingPromptRef.current = recoveryPrompt.show ? { title: RECOVER_DOCUMENT_TITLE, answer: recoveryPrompt.answer } : null
 
     const { showTrustPrompt, trustDocument, declineTrust } = useDocumentTrust({
         documentSwitchKey, filePathRef,
@@ -1552,6 +1545,7 @@ function App() {
                                     confirmLabel="Discard"
                                     cancelLabel="Cancel"
                                     destructive
+                                    enterConfirms={false}
                                     onConfirm={handleDiscardAndProceed}
                                     onCancel={handleCancelPending}
                                 />
@@ -1620,15 +1614,8 @@ function App() {
                         {/* Crash recovery, above the notices on purpose: the first
                             question at launch, and no toast may cover it. */}
                         <AppLayer name="recovery">
-                            {showCrashRecovery && (
-                                <ConfirmDialog
-                                    title={RECOVER_DOCUMENT_TITLE}
-                                    message={`Magerie didn’t shut down cleanly. You can restore ${recoveryDocLabel}.`}
-                                    confirmLabel="Restore"
-                                    cancelLabel="Dismiss"
-                                    onConfirm={handleCrashRecover}
-                                    onCancel={handleCrashDismiss}
-                                />
+                            {recoveryPrompt.show && (
+                                <ConfirmDialog {...recoveryPrompt.dialog} />
                             )}
                         </AppLayer>
 

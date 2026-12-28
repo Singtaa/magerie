@@ -36,6 +36,7 @@ class TextureRegistry;
 class TerminalEngine;
 class IWebpageRenderer;
 class ISpeechEngine;
+class IVoiceWindow;
 
 struct PlatformServices {
     IFileSystem* fileSystem = nullptr;
@@ -47,6 +48,9 @@ struct PlatformServices {
     // Voice Notes' speech engine (voice/SpeechEngine.h): the Mac's, or the
     // null engine, which says why it cannot run.
     ISpeechEngine* speech = nullptr;
+    // Voice Notes over another app's window (voice/VoiceWindow.h): the Mac's,
+    // or the null one.
+    IVoiceWindow* voiceWindow = nullptr;
     std::unique_ptr<IVideoEngine> (*createVideoEngine)(IRenderer* renderer, TextureRegistry* textures) = nullptr;
     std::unique_ptr<TerminalEngine> (*createTerminalEngine)() = nullptr;
     // This executable can run a background export's child: a headless host

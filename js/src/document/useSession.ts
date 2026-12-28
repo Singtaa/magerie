@@ -14,6 +14,11 @@ export const MAX_CONSECUTIVE_BACKUP_DEFERS = 4
 /** How often a backup held back by a stroke checks for the stroke's end. */
 const STROKE_END_POLL_MS = 16
 
+// How long a crashed session's taken lock is tried again. Freed at once on a
+// quiet PC, after up to 17 s on one at full load (#1525).
+const STILL_LOCKED_WAIT_MS = 60_000
+const stillLockedPollMs = (waited: number) => waited < 2_000 ? 50 : 250
+
 /** Cap on consecutive `"deferred"` bakes. If the user re-dirties content
  *  faster than the budgeted warm-up converges, the cap forces one unbudgeted
  *  bake, so a marathon session still gets pixel-level crash protection. */
@@ -160,6 +165,7 @@ export function useSession(options: UseSessionOptions): UseSessionResult {
 
     const [isReady, setIsReady] = useState(false)
     const [crashInfo, setCrashInfo] = useState<CrashCheckResult | null>(null)
+    const [crashStillLocked, setCrashStillLocked] = useState(false)
 
     const documentsRef = useRef<Map<string, TrackedDocument>>(new Map())
 
@@ -231,9 +237,21 @@ export function useSession(options: UseSessionOptions): UseSessionResult {
             }
         })
 
+        let closed = false
         const init = async () => {
             await manager.initialize()
-            const crash = await manager.checkForCrash()
+            let crash = await manager.checkForCrash()
+            // Windows holds a killed app's lock until it has taken the whole
+            // process down (#1525). The app asks about the restore meanwhile;
+            // past the limit the next start offers it.
+            setCrashStillLocked(crash.stillLocked > 0)
+            for (let waited = 0; crash.stillLocked > 0 && waited < STILL_LOCKED_WAIT_MS; ) {
+                const pause = stillLockedPollMs(waited)
+                await new Promise<void>(resolve => { setTimeout(resolve, pause) })
+                waited += pause
+                if (closed) return
+                crash = await manager.checkForCrash()
+            }
             setCrashInfo(crash)
             // Each crashed window's work gets a window of its own, whose check
             // claims the next (#955).
@@ -252,11 +270,13 @@ export function useSession(options: UseSessionOptions): UseSessionResult {
             }
 
             setIsReady(true)
+            setCrashStillLocked(false)   // last: a kept answer runs on it
         }
 
         init()
 
         return () => {
+            closed = true
             offBackupEvents()
             setAssetStagingDir(null)
             for (const timer of strokeWaits.values()) clearTimeout(timer)
@@ -377,6 +397,7 @@ export function useSession(options: UseSessionOptions): UseSessionResult {
     return {
         isReady,
         crashInfo,
+        crashStillLocked,
         getTrackedDocuments,
         trackDocument,
         updateDocument,

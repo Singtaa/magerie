@@ -4,8 +4,7 @@
 (`assets/terminal/bin/magerie`, `magerie-launcher.ps1`): of every Magerie
 window and headless instance running, which one this command reaches. The
 rule lives once, in `src/core/runtime/AgentRouter` (the app uses the same
-code); this file is its command line (`main.cpp`). Design:
-docs/design/driving-magerie.md.
+code). Its command line entry point is `main.cpp`.
 
 ```
 magerie-route list [--json] [--session KEY]

@@ -8,6 +8,7 @@ import React from "react"
 import { describe, test, beforeEach, expect, expectElement, elementExists, getText, flushAll, clearInput, mountTestHarness, mountWithProviders, pressKey, type, settle, primaryModifier, stubNative } from "./framework"
 import { NodeGraphWithProviders } from "./node-graph-utils"
 import { mountProductionApp } from "./test-helpers"
+import { API_BASE } from "../src/api-target"
 import { createGraphNode } from "../src/node-graph"
 import type { Graph } from "../src/node-graph/types"
 import "../src/nodes"
@@ -65,11 +66,11 @@ function startupRequests(): string[] {
         cb({ ok: false, error: "offline in tests" })
     }) as typeof magerie.http.request)
     try {
-        mountProductionApp({ settings: { userKeybindings: [], authToken: "stored-token", authEmail: "ada@example.com", authUsername: "ada" } })
+        mountProductionApp({ settings: { userKeybindings: [], authToken: "stored-token", authEmail: "ada@example.com", authUsername: "ada", authApi: API_BASE } })
         flushAll()
     } finally {
         mountTestHarness(<></>)
-        saveSettingsKeys({ authToken: undefined, authEmail: undefined, authUsername: undefined })
+        saveSettingsKeys({ authToken: undefined, authEmail: undefined, authUsername: undefined, authApi: undefined })
     }
     return urls.filter(u => u.includes("/auth/me"))
 }

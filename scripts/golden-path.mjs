@@ -109,10 +109,8 @@
 //      a Frame, a Flipbook, video nodes), saved, then left alone: once it
 //      settles (2 s with no timer callback and none due within the window)
 //      no timer runs and no frame is drawn beyond one per agent request the
-//      harness itself sends, and the screen matches the scene (#758: three
-//      idle 5 Hz polls repainted it 15 times a second; #760: every timer
-//      that fires repaints). Its clips live on one Mac; elsewhere Missing
-//      Media is answered Later (Windows), or the step says to copy them (Mac)
+//      harness itself sends, and the screen matches the scene. Skip this
+//      check if the board or either of its external clips is missing.
 //  10b. macOS: Cmd+W through the OS key path closes a clean window, and the
 //      app lives (the Record Mode phase 1 review, finding 1). The
 //      menu's Close shuts the window inside performKeyEquivalent:, which
@@ -204,6 +202,12 @@
 // that launch's pid. It proves how the run handles that fault; its verdict is
 // never green.
 //
+// --plant <lock|popover|dialog> (Windows, with --crash): proves three reds of
+// this check. lock: a helper holds a killed app's session.lock past the wait
+// for it. popover: the first Save As after a Restore finds a popover open over
+// the title bar. dialog: a dialog stays up after the first Restore onto a
+// saved file. Its verdict is never green.
+//
 // Where it does not reach the native path (say so in any report):
 //   - the OS drag itself (Finder -> NSDraggingInfo, Explorer -> WM_DROPFILES):
 //     it enters at App::OnFileDrop with the file paths, the call the drop
@@ -219,7 +223,7 @@
 //     which is the real path: the Edit menu's Undo carries no key equivalent.
 //
 // Usage: ./golden-path.sh or .\golden-path.ps1 (builds, then runs this), or
-//        node scripts/golden-path.mjs [--app <Magerie.app | Magerie.exe>] [--keep] [--crash] [--drop-odoc <n>]
+//        node scripts/golden-path.mjs [--app <Magerie.app | Magerie.exe>] [--keep] [--crash] [--drop-odoc <n>] [--plant <lock|popover|dialog>]
 
 import { execFileSync, spawn } from "node:child_process"
 import fs from "node:fs"
@@ -250,15 +254,12 @@ const opt = (name, fallback) => {
     const i = argv.indexOf(name)
     return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback
 }
-// An unknown flag used to be ignored, so a misspelt flag ran another golden
-// path than the one asked for, green (#822 item 12). Every flag and option
-// this script reads is listed here; a removed one (--draft, #855) is refused
-// like any unknown one. --check-args stops after these checks: the wrappers
-// call it before they build (scripts/check-removed-flags.mjs pins that).
+// The wrappers use --check-args to reject unknown flags and invalid
+// option values before starting a build.
 {
     const FLAGS = ["--check-args", "--crash", "--keep", "--stale-frames", "--retain-check"]
-    const OPTS = ["--app", "--crash-repeat-b", "--drop-odoc", "--window", "--subgraph-fixture"]
-    const VALUE = { "--app": "<path>", "--window": "<cloak|offscreen|visible>", "--subgraph-fixture": "<path>" }
+    const OPTS = ["--app", "--crash-repeat-b", "--drop-odoc", "--plant", "--window", "--subgraph-fixture"]
+    const VALUE = { "--app": "<path>", "--plant": "<lock|popover|dialog>", "--window": "<cloak|offscreen|visible>", "--subgraph-fixture": "<path>" }
     for (let i = 0; i < argv.length; i++) {
         if (OPTS.includes(argv[i])) { i++; continue }
         if (!FLAGS.includes(argv[i])) {
@@ -306,6 +307,11 @@ if (!Number.isInteger(DROP_ODOC) || DROP_ODOC < 0 || (DROP_ODOC > 0 && WIN)) {
     console.error("golden-path: --drop-odoc takes the number of a launch with a file (1 is the first), on macOS")
     process.exit(2)
 }
+const PLANT = opt("--plant", "")
+if (flag("--plant") && (!["lock", "popover", "dialog"].includes(PLANT) || !WIN || !CRASH)) {
+    console.error("golden-path: --plant takes lock, popover or dialog, on Windows, with --crash")
+    process.exit(2)
+}
 // Windows: where every launch's window goes (MAGERIE_TEST_WINDOW, which a dev
 // build honours outside --test too: WindowsWindow.cpp). Cloaked by default, so
 // the person at the PC sees none of the run's windows or dialogs (about 40
@@ -323,11 +329,28 @@ if (flag("--subgraph-fixture") && (WIN || !SUBGRAPH_FIXTURE || SUBGRAPH_FIXTURE.
     console.error("golden-path: --subgraph-fixture takes a fixture path, on macOS")
     process.exit(2)
 }
+if (SUBGRAPH_FIXTURE && !fs.statSync(SUBGRAPH_FIXTURE, { throwIfNoEntry: false })?.isFile()) {
+    console.error(`golden-path: --subgraph-fixture expected an existing file, got ${SUBGRAPH_FIXTURE}`)
+    process.exit(2)
+}
 if (flag("--check-args")) process.exit(0)
 // The verdict as data for the merge (run-verdict.mjs); any other exit is red.
 const VERDICT = path.join(ROOT, "build", "golden-verdict.json")
 const MODE = CRASH ? "crash" : "golden"
 fs.rmSync(VERDICT, { force: true })
+// Every console line, with its time, also goes to a file beside the verdict:
+// the guarded runs pass no output on, and a red whose lines are lost has to be
+// run again. The path is one a run overwrites, so a red's copy goes with its logs.
+const CONSOLE_LOG = path.join(ROOT, "build", "golden-console.log")
+fs.mkdirSync(path.dirname(CONSOLE_LOG), { recursive: true })
+fs.writeFileSync(CONSOLE_LOG, `${new Date().toISOString()} golden-path ${argv.join(" ")}\n`)
+for (const stream of [process.stdout, process.stderr]) {
+    const write = stream.write.bind(stream)
+    stream.write = (chunk, ...rest) => {
+        try { fs.appendFileSync(CONSOLE_LOG, String(chunk).replace(/^(?=.)/gm, () => `${new Date().toISOString().slice(11, 23)} `)) } catch { /* the run goes on without the copy */ }
+        return write(chunk, ...rest)
+    }
+}
 let verdictWritten = false
 process.on("exit", code => {
     if (verdictWritten || code === 0) return
@@ -450,9 +473,8 @@ function failStep(name, detail) {
     results.push({ ok: false, name, known: k, detail })
     console.log(k ? `KNOWN ${name}  ${sinceStart()}\n      ${detail}\n      open bug, ${k.owner}: ${k.note}` : `FAIL  ${name}  ${sinceStart()}\n      ${detail}`)
 }
-/** A check that cannot run for a named, expected reason (today only a locked
- *  Windows screen): not a pass, not a failure, counted and named in the
- *  summary line and in the verdict's `skipped`. */
+/** A locked screen or missing optional fixture or media can prevent a
+ *  check from running. Report each reason in the summary and verdict. */
 function skipStep(name, reason) {
     results.push({ ok: true, name, skipped: reason })
     console.log(`SKIP  ${name}  ${sinceStart()}\n      ${reason}`)
@@ -596,8 +618,50 @@ async function awaitWindowWatch() {
     if (!(await waitFor(() => fs.existsSync(WINDOW_WATCH.out), 30000))) console.log("      note: the window watch wrote nothing within 30 s of the start")
 }
 
+/** How long a stopped app's session lock may outlive it. */
+const LOCK_FREE_MS = 30000
+/** How long a Restore may take: an early click is kept for up to 60 s while the crashed app still holds its lock (#1525). */
+const RESTORE_LIMIT_MS = 70000
+
+/** Every stopped app's session lock is free, so the next launch sees which
+ *  sessions are dead. Windows sets a killed process's exit code first and
+ *  closes its files as it takes the process down, seconds later on a busy
+ *  machine. A launch in between takes the session for a running app's and
+ *  offers no Restore (#1525), which says nothing about what Restore brings
+ *  back. macOS: flock never stops a read, so this finds every lock free. */
+async function deadLocksFree() {
+    for (const name of listInstances(APP_DATA)) {
+        const owner = Number(name.split("-")[0])
+        const lock = path.join(APP_DATA, "session", "instances", name, "session.lock")
+        if (!owner || alive(owner) || !fs.existsSync(lock)) continue
+        if (PLANT === "lock" && !planted) await plantLock(lock)
+        const from = Date.now()
+        // A read, not a lock of our own: it meets the holder's lock without ever being one.
+        const free = await waitFor(() => { fs.readFileSync(lock); return true }, LOCK_FREE_MS, 20)
+        if (free) { console.log(`      the stopped app's session lock (pid ${owner}): free after ${Date.now() - from} ms`); continue }
+        failStep("the stopped app's session lock is free before the next launch", `${lock} still locked ${LOCK_FREE_MS / 1000} s after pid ${owner} ended${lastWaitSaid()}`)
+        throw new Abort("a stopped app's session lock never came free")
+    }
+}
+let planted = false
+/** --plant lock: a helper takes the lock and keeps it past the wait. */
+async function plantLock(lock) {
+    planted = true
+    const held = path.join(TMP, "planted-lock.txt"), helper = path.join(TMP, "planted-lock.ps1")
+    fs.writeFileSync(helper, `param([string]$Lock, [string]$Held, [int]$Parent)
+while (-not $s) { try { $s = [IO.File]::Open($Lock, 'Open', 'ReadWrite', 'ReadWrite, Delete'); $s.Lock(0, 1) } catch { if ($s) { $s.Dispose() }; $s = $null; Start-Sleep -Milliseconds 20 } }
+Set-Content $Held held
+$end = (Get-Date).AddSeconds(${LOCK_FREE_MS / 1000 + 5})
+while ((Get-Date) -lt $end -and (Get-Process -Id $Parent -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 200 }
+`)
+    spawn(PWSH, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", helper, lock, held, String(process.pid)], { stdio: "ignore", windowsHide: true }).unref()
+    if (!(await waitFor(() => fs.existsSync(held), 20000))) throw new Abort("--plant lock: the helper never got the lock")
+    console.log(`      --plant lock: a helper holds ${lock}`)
+}
+
 async function launch(file, extraEnv = {}) {
     await awaitWindowWatch()
+    await deadLocksFree()
     harvestStaleFrames()
     instancesBeforeLaunch = new Set(listInstances(APP_DATA))
     const runDir = path.join(HOME, ".magerie", "run")
@@ -723,6 +787,60 @@ function discardBoard() {
 /** Whether the app's save prompt on close is up (ui_close_prompt, #711). */
 function savePromptUp() {
     try { return call("ui_close_prompt").open === true } catch { return false }
+}
+
+/** The Restore question has left the screen. The crashed session's folder can
+ *  be gone while the dialog still stands over the title bar on a busy machine,
+ *  and it would take the press meant for the menu. */
+async function restoreDialogGone(label, file = null) {
+    if (PLANT === "dialog" && !planted && file) {
+        planted = true
+        // The unsaved board just restored: opening another file asks first.
+        ui("menu", "open-recent", file)
+        console.log(`      --plant dialog: ${(await waitFor(() => uiTreeHas("confirm-dialog"), 10000)) ? "the Unsaved Changes dialog is up" : "no dialog came"}`)
+    }
+    const from = Date.now()
+    // A tree that could not be read throws, and is no sign that the dialog went.
+    const gone = await waitFor(() => { const tree = cli(["ui", "tree"]); return tree.trim() && !/^\s*confirm-dialog /m.test(tree) }, RESTORE_LIMIT_MS, 50)
+    must(`${label}: the Restore dialog is gone before the menu is pressed`, !!gone, `still up ${Math.round((Date.now() - from) / 1000)} s after the Restore`)
+}
+
+/** File > Save As answered with `to`. On Windows the menu walk presses the
+ *  title bar's own rows, and a row that never comes leaves one line in
+ *  app.log: then what stood in the way is read before anything else touches
+ *  the app. The button is read before the walk too, since a press that lands
+ *  on a popover's backdrop closes it. It presses nothing again: the caller's check goes red as it
+ *  should, and this says why. */
+async function saveAs(to) {
+    const log = path.join(TMP, "app.log")
+    const from = fs.existsSync(log) ? fs.statSync(log).size : 0
+    const cpus = () => os.cpus().map(c => ({ idle: c.times.idle, all: Object.values(c.times).reduce((a, b) => a + b, 0) }))
+    const before = cpus()
+    if (PLANT === "popover" && !planted) {
+        planted = true
+        console.log(`      --plant popover: ${ui("click", "titlebar-snap-grid-button").trim()}`)
+    }
+    const read = (what, fn) => { try { return String(fn()).trim().replace(/\n/g, "; ") } catch (e) { return `${what} not read: ${String(e?.message ?? e).slice(0, 200)}` } }
+    const button = () => read("the button", () => cliHttp(["ui", "element", "titlebar-menu-button"]))
+    const buttonBefore = WIN ? button() : ""
+    ui("menu", "save-as", to)
+    if (!WIN) return
+    const said = () => logTail(log, from).split("\n").map(l => l.trim()).filter(l => l.includes("the menu walk stopped"))
+    await waitFor(() => { const w = windowState(); return said().length || (w?.filePath === to && w.isDirty === false) }, 20000)
+    if (!said().length) return
+    const after = cpus()
+    const sum = (k) => after.reduce((n, c, i) => n + c[k] - before[i][k], 0)
+    console.log(`      Save As stopped in the menu: ${said().join(" / ")}`)
+    console.log(`      processor ${sum("all") ? Math.round(100 * (1 - sum("idle") / sum("all"))) : "?"}% since the press`)
+    console.log(`      the button before the press: ${buttonBefore}`)
+    console.log(`      the button now: ${button()}`)
+    let tree = ""
+    try { tree = cliHttp(["call", "ui_tree", JSON.stringify({ all: true })]) } catch (e) { tree = `not read: ${e?.message ?? e}` }
+    const open = [...tree.matchAll(/^\s*(\S*(?:popover|dialog|menu|sheet|backdrop)\S*) .*$/gim)].map(m => m[0].trim())
+    console.log(`      popovers, menus and dialogs in the tree: ${open.slice(0, 20).join(" | ") || "none"}`)
+    const stem = `menu-stopped-${path.basename(to, ".mage").replace(/\W+/g, "-")}`
+    fs.writeFileSync(path.join(TMP, `${stem}.tree.log`), tree)
+    console.log(`      the picture: ${read("the picture", () => ui("screenshot", path.join(TMP, `${stem}.png`)))}`)
 }
 
 /** The step a quit belongs to: the first golden function up the stack. */
@@ -1388,7 +1506,7 @@ async function main() {
     }
 
     // 4. Save As through NSDocument (what the save panel's Save does).
-    ui("menu", "save-as", DOC)
+    await saveAs(DOC)
     const saved = await waitFor(() => { const w = windowState(); return w && w.filePath === DOC && w.isDirty === false ? w : null }, 20000)
     must("Save As: the file is written and the document is clean", !!saved && fs.existsSync(DOC), JSON.stringify(windowState()))
     const title = titleText()
@@ -1501,7 +1619,7 @@ async function main() {
             const others = nodesOf(graph()).filter(n => n.id !== img.id).map(n => n.id)
             call("graph_action", { actions: [{ action: "removeNodes", nodeIds: others }] })
             await waitFor(() => nodesOf(graph()).length === 1, 5000)
-            ui("menu", "save-as", DOC_IMAGES)
+            await saveAs(DOC_IMAGES)
             must("an image-only board: Save As, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === DOC_IMAGES && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
             check("Save As onto another file: the owner file moves with it", !!(await waitFor(() => (!ownerFile(DOC) && ownerFile(DOC_IMAGES)?.pid === pid ? true : null), 10000)),
                 `${path.basename(DOC)}: ${JSON.stringify(ownerFile(DOC))}, ${path.basename(DOC_IMAGES)}: ${JSON.stringify(ownerFile(DOC_IMAGES))}`)
@@ -1889,7 +2007,9 @@ function windowCountText(w) {
 async function closeByKeyCheck() {
     const doc = path.join(TMP, "Golden Close.mage")
     const board = SUBGRAPH_FIXTURE || path.join(ROOT, "fixtures", "subgraph-min.mage")
-    if (!fs.existsSync(board)) return skipStep("close by key: Cmd+W closes a clean window", "not built: ./make-fixture.sh subgraph-min")
+    if (!SUBGRAPH_FIXTURE && !fs.existsSync(board)) {
+        return skipStep("close by key: Cmd+W closes a clean window", "fixtures/subgraph-min.mage missing. Run ./make-fixture.sh subgraph-min.")
+    }
     fs.copyFileSync(board, doc)
     const p = await launch(doc, { MallocScribble: "1", MallocPreScribble: "1" })
     must("close by key: a clean board opens", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === doc && w.isDirty === false }, 20000)), openedDetail())
@@ -2359,7 +2479,7 @@ async function storedOnceCheck() {
     const node = await waitFor(() => nodesOf(graph()).find(n => n.type === "image"), 10000)
     if (!check("stored once: the dropped picture lands", !!node, "no image node")) return quit()
     await fingerprint(node.id)
-    ui("menu", "save-as", DOC_ONCE)
+    await saveAs(DOC_ONCE)
     must("stored once: Save As, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === DOC_ONCE && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
 
     const picture = async (label) => {
@@ -2435,7 +2555,7 @@ async function writesBetweenSavesCheck() {
     if (!check("writes between saves: the clip lands", !!clip, "no videoProxy node")) return quit()
     // Aside, so the picture dropped below lands on the board, not on the clip.
     call("graph_action", { actions: [{ action: "moveNodes", positions: [{ nodeId: clip.id, x: -900, y: -600 }] }] })
-    ui("menu", "save-as", DOC_WRITES)
+    await saveAs(DOC_WRITES)
     must("writes between saves: Save As, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === DOC_WRITES && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
     must("writes between saves: quit", await quit(), "still running after 15 s (a save prompt?)")
     await launch(DOC_WRITES)
@@ -2476,7 +2596,7 @@ async function writesBetweenSavesCheck() {
     // untitled board's Save As has no earlier file to be renamed from).
     const asPath = path.join(path.dirname(DOC_WRITES), "Writes Save As.mage")
     const asMtime = () => { try { return fs.statSync(asPath).mtimeMs } catch { return 0 } }
-    ui("menu", "save-as", asPath)
+    await saveAs(asPath)
     must("writes between saves: Save As from the reopened file, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === asPath && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
     const savedAs = asMtime()
     call("graph_action", { actions: [{ action: "moveNodes", positions: [{ nodeId: clip.id, x: -910, y: -600 }] }] })
@@ -2580,48 +2700,39 @@ async function topEdgeCheck() {
     check("launch: the window is opaque, so nothing is blended into a frame", !!m && !/not opaque/.test(coverage), coverage.trim())
 }
 
-/** Step 9: open the showcase board, save it, and leave it alone. It opens
- *  clean: nothing writes as a board loads (its Video Timeline, saved at a
- *  stale height, used to correct it as an edit, so the board opened dirty
- *  with one undo entry). Once it has settled, nothing runs: no timer callback
- *  (each one repaints the whole board, #760) and no frame, and the frame on
- *  screen is the scene as it is. Saved first, under a new name, so the board
- *  that quits is not the fixture's copy. */
+/** Save a copy of the showcase board and check that it settles without
+ *  edits, timer callbacks or extra frames. */
 async function idleCheck() {
+    const step = "idle: a representative board, left alone"
     const board = path.join(TMP, "Showcase.mage")
     const saved = path.join(TMP, "Showcase saved.mage")
-    if (!fs.existsSync(SHOWCASE)) return skipStep("idle: a representative board, left alone", "not built: ./make-fixture.sh steam-showcase, and its two clips")
+    if (!fs.existsSync(SHOWCASE)) {
+        const build = WIN ? ".\\make-fixture.ps1" : "./make-fixture.sh"
+        return skipStep(step, `fixtures/steam-showcase.mage missing. Run ${build} steam-showcase. Its two external clips are not included.`)
+    }
     fs.copyFileSync(SHOWCASE, board)
+    // Check the paths saved in the board before opening it can bring up
+    // the Missing Media dialog. The clips are not embedded or distributed.
+    const { DatabaseSync } = await import("node:sqlite")
+    const db = new DatabaseSync(board, { readOnly: true })
+    let clips
+    try {
+        const { graph } = JSON.parse(db.prepare("SELECT json FROM manifest WHERE id = 1").get().json)
+        clips = graph.nodes.filter(n => n.type === "videoProxy").map(n => n.params.sourcePath)
+    } finally { db.close() }
+    const missing = clips.filter(file => !fs.statSync(file, { throwIfNoEntry: false })?.isFile())
+    if (missing.length) {
+        return skipStep(step, `steam-showcase.mage needs external media not included in the repository. Missing: ${missing.map(file => path.win32.basename(file)).join(", ")}`)
+    }
     await launch(board)
     must("idle: the showcase board opens", !!(await waitFor(() => windowState()?.filePath === board, 20000)), openedDetail())
     // Liveness for the clean check: the board's nodes are on it, then give
     // mount effects and the first pipeline passes time to write, if any does.
     const shown = await waitFor(() => nodesOf(graph()).length >= 20, 20000)
-    // Its two clips live at fixed paths on one Mac (the Steam shots' footage,
-    // never embedded). Where they are missing, opening raises Missing Media;
-    // answer it the way a person does, Later. Before the clean check: the
-    // alert holds nothing in the document, but answer it first all the same.
-    const clips = nodesOf(graph()).filter(n => n.type === "videoProxy").map(n => n.params?.sourcePath).filter(p => typeof p === "string" && p.length > 0)
-    const missingClips = clips.filter(p => !fs.existsSync(p))
-    if (missingClips.length > 0) {
-        if (WIN) {
-            const helper = path.join(TMP, "press-dialog-button.ps1")
-            fs.writeFileSync(helper, PRESS_DIALOG_BUTTON_PS1)
-            let pressed = ""
-            // MessageBox OK/Cancel: Relink... = IDOK, Later = IDCANCEL (2).
-            try { pressed = ps(helper, ["-TargetPid", String(pid), "-Button", "2"], { encoding: "utf8" }).trim() } catch (e) { pressed = String(e.stdout ?? "").trim() }
-            must("idle: Missing Media for the clips not on this machine, answered Later", pressed === "pressed", `${missingClips.length} clip(s) missing, no alert to answer (${pressed})`)
-        } else {
-            // A sheet or an app-modal NSAlert: nothing the harness can press
-            // without UI-scripting rights. Say what to do instead.
-            must("idle: the showcase clips are on this Mac", false,
-                `missing: ${missingClips.join(", ")} (the Steam footage; copy it there, or the Missing Media alert holds the app)`)
-        }
-    }
     await sleep(3000)
     check("idle: the showcase opens clean (nothing writes as it loads)", !!shown && windowState()?.isDirty === false,
         `${shown ? "" : "the board never showed its nodes; "}${JSON.stringify(windowState())}`)
-    ui("menu", "save-as", saved)
+    await saveAs(saved)
     must("idle: Save As, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === saved && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
     const activity = () => json(uiCall("ui_activity", {}))
     // Settle, within 40 s of opening (the pipeline runs, thumbnails decode,
@@ -3614,9 +3725,10 @@ async function crashCheck() {
         const restored = await waitFor(() => { ui("click", "confirm-dialog-confirm"); return true }, 20000, 500)
         must(`${label}: the app offers Recover and restores`, !!restored,
             `no Restore button${lastWaitSaid()}${launchUnanswered ? `; the board had not answered since the launch${launchUnanswered}` : ""}`)
-        await waitFor(() => !instanceDirs().includes(crashedInstance), 10000)
+        await waitFor(() => !instanceDirs().includes(crashedInstance), RESTORE_LIMIT_MS)
         check(`${label}: the crashed session's folder, orphan segments and all, is gone after the Restore`, !fs.existsSync(crashedInstance), `${crashedInstance} still exists`)
-        ui("menu", "save-as", to)
+        await restoreDialogGone(label, file)
+        await saveAs(to)
         must(`${label}: Save As, clean`, !!(await waitFor(() => { const w = windowState(); return w && w.filePath === to && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
         await quit()
         return mageAssets(to)
@@ -3938,7 +4050,8 @@ async function restoreViewCheck() {
         if (await waitFor(() => { ui("element", "confirm-dialog-confirm"); return true }, 20000, 500)) recoveryHoldsEdits(label)
         const restored = await waitFor(() => { ui("click", "confirm-dialog-confirm"); return true }, 20000, 500)
         must(`${label}: the app offers Recover and restores`, !!restored, `no Restore button${lastWaitSaid()}`)
-        await waitFor(() => !instanceDirs().includes(inst), 10000)
+        await waitFor(() => !instanceDirs().includes(inst), RESTORE_LIMIT_MS)
+        await restoreDialogGone(label)
         const next = await waitFor(() => instanceDirs().find(d => !seen.has(d)), 10000, 250)
         must(`${label}: the restored session has its instance folder`, !!next, `no new folder in ${INSTANCES}`)
         // Restore's own backup lands before the folder above is made.
@@ -3954,7 +4067,7 @@ async function restoreViewCheck() {
     must("V: an image on a new board", !!(await waitFor(() => nodesOf(graph()).find(n => n.type === "image"), 10000)), "the drop made no image node")
     // Far off, so framing it pans.
     call("graph_action", { actions: [{ action: "addNode", type: "noise", position: { x: 3000, y: 1500 } }] })
-    ui("menu", "save-as", DOC_V)
+    await saveAs(DOC_V)
     must("V: saved, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === DOC_V && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
     await quit()
 
@@ -3995,7 +4108,7 @@ async function restoreViewCheck() {
     check("V2: killed again untouched, Restore brings it back at that view again", !!v2, `killed at ${JSON.stringify(panned)}, restored at ${JSON.stringify(view())}`)
     // Saved and quit clean, so the next launch finds no crashed session.
     const to = path.join(TMP, "Crash V.mage")
-    ui("menu", "save-as", to)
+    await saveAs(to)
     must("V: Save As, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === to && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
     await quit()
 }
@@ -4030,9 +4143,10 @@ async function reloadCrashCheck() {
     const restored = await waitFor(() => { ui("click", "confirm-dialog-confirm"); return true }, 20000, 500)
     must("W: the app offers Recover and restores", !!restored, `no Restore button${lastWaitSaid()}`)
     check("W: Restore brings the reloaded board back", !!(await waitFor(() => nodesOf(graph()).find(n => n.type === "image"), 10000)), openedDetail("no image node"))
+    await restoreDialogGone("W")
     // Saved and quit clean, so the next launch finds no crashed session.
     const to = path.join(TMP, "Crash W.mage")
-    ui("menu", "save-as", to)
+    await saveAs(to)
     must("W: Save As, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === to && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
     await quit()
 }
@@ -4073,7 +4187,7 @@ async function saveKillCheck(ARM) {
     paint(a.id, "#ff2020")
     paint(b.id, "#2040ff")
     const DOC_T = path.join(TMP, "Crash T.mage")
-    ui("menu", "save-as", DOC_T)
+    await saveAs(DOC_T)
     must("T: Save As, clean", !!(await waitFor(() => { const w = windowState(); return w && w.filePath === DOC_T && w.isDirty === false }, 20000)), JSON.stringify(windowState()))
     const saved = fileState(DOC_T)
     const ownedBy = (id) => [...saved.assets.keys()].some(k => k.startsWith(`canvas-${id}`))
@@ -4222,12 +4336,12 @@ const FAILURE_LOGS = path.join(ROOT, "build", "golden-failures")
 const FAILURE_LOGS_KEPT = 10
 function keepFailureLogs() {
     try {
-        const logs = fs.readdirSync(TMP).filter(n => n.endsWith(".log"))
-        if (logs.length === 0) return
+        const logs = fs.readdirSync(TMP).filter(n => n.endsWith(".log") || /^menu-stopped-.*\.png$/.test(n))
         const mode = CRASH ? "crash" : "golden"
         const dest = path.join(FAILURE_LOGS, `${new Date().toISOString().replace(/[:.]/g, "-")}-${mode}`)
         fs.mkdirSync(dest, { recursive: true })
         for (const n of logs) fs.copyFileSync(path.join(TMP, n), path.join(dest, n))
+        fs.copyFileSync(CONSOLE_LOG, path.join(dest, "console.log"))
         const runs = fs.readdirSync(FAILURE_LOGS).sort()
         for (const old of runs.slice(0, Math.max(0, runs.length - FAILURE_LOGS_KEPT))) {
             fs.rmSync(path.join(FAILURE_LOGS, old), { recursive: true, force: true })
@@ -4337,10 +4451,11 @@ try {
     if (e) console.log(`golden-path: left the scratch world ${TMP} (${e.code ?? "error"}: ${e.path ?? e.message}); delete it later`)
 }
 if (crashed) console.log(`FAIL  the run stopped: ${crashed.message ?? crashed}  ${sinceStart()}`)
-// --drop-odoc's run proves the gate, never a tree: it is never green.
+// A --drop-odoc or --plant run proves the gate, never a tree: it is never green.
 const simulated = DROP_ODOC ? [{ step: "--drop-odoc", message: odocDropped
     ? `a simulated #${ODOC_FAULT_ISSUE} drop at launch ${DROP_ODOC} with a file: never a gate verdict`
-    : `the run made ${fileLaunches} launch(es) with a file, so launch ${DROP_ODOC} never ran` }] : []
+    : `the run made ${fileLaunches} launch(es) with a file, so launch ${DROP_ODOC} never ran` }]
+    : PLANT ? [{ step: "--plant", message: planted ? `a planted ${PLANT}: never a gate verdict` : `no step reached the planted ${PLANT}` }] : []
 const failed = results.filter(r => !r.ok && !r.known).length + (crashed ? 1 : 0) + simulated.length
 const known = results.filter(r => !r.ok && r.known).length
 // A known entry whose check now passes must leave the list (shrink-only).

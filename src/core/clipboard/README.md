@@ -4,7 +4,7 @@ Cross-platform native clipboard access.
 
 ## Files
 
-- `Clipboard.h`: public surface. Static class, no instance state.
+- `Clipboard.h` defines `IClipboard`. `GetClipboard()` returns the installed platform service.
 - `CfHtml.{h,cpp}`: Windows "HTML Format" (CF_HTML), parsed and built: the header's UTF-8 byte offsets around the markup. The fragment, and the whole HTML section, which a table reader needs because Excel opens its fragment inside the `<table>` (#1088).
 - `RawImage.{h,cpp}`: which of another app's raw image formats a paste takes (a GIF, then a PNG, then a WebP, by the bytes' signatures), so an animated image keeps its frames instead of the one-frame bitmap beside it (#520). The Windows reader's pick; the Mac's raw flavours come in that order already.
 - `ImageSourceURL.{h,cpp}`: a browser-copied image's source URL (`<img src>` against the page URL, CF_HTML, RFC 3986). Shared by both readers.

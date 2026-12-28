@@ -7,7 +7,7 @@ What the window's cursor and the brush ring should be in each state of the board
 The window shows, in this order of precedence:
 
 1. **The cursor override**: one native slot (`App::SetCursorOverride`). On Windows `WM_SETCURSOR` resolves it first (`ResolveCursorForCurrentState`, WindowsWindow.cpp), and so does the Mac's cursor-change callback. `"none"` hides the OS cursor.
-2. **The custom cursor**: the brush ring's bitmap (`magerie.setCustomCursor`). It shows only when no override is set. `BrushCursor` is its only writer.
+2. **Custom cursor**. `BrushCursor` installs a bitmap with `magerie.setCustomCursor`. Both platforms can use it when the resolved style is empty or `default`. On macOS the bitmap callback also applies it directly.
 3. **The hover style**: the `cursor` style of the element under the pointer (`App::ResolveCursorFromHover`).
 
 The override has several askers, and each holds a **claim** (`js/src/utils/cursorClaims.ts`). Each asker sets or releases only its own claim. The highest tier's latest ask wins. Every claim change goes to native at once, and native re-applies the window's cursor right then. Only that file calls `magerie.setCursorOverride`; a lint rule (`no-restricted-properties` in `js/.eslintrc.cjs`) fails any other caller.
@@ -16,10 +16,10 @@ To add an asker: claim with `useCursorClaim(tier)` from `js/src/utils` (`createC
 
 | Asker | Tier | Asks for | Releases |
 |---|---|---|---|
-| `BrushCursor` | tool | `"none"` for a pen on Windows (the frame draws the ring); `"crosshair"` for a brush over 128 px or under 4 px | Over chrome, Alt with the mouse, a ring-sized brush with the mouse, leaving the brush, unmount |
+| `BrushCursor` | tool | `"none"` for a Windows pen, with the ring drawn in the frame | Releases the claim for mouse brushes, including sizes that use a precise cursor bitmap |
 | Lasso transform (`useLassoTransformLifecycle`) | mode | `"default"` (the arrow, not the lasso's crosshair) | At the transform's end, unmount |
 | Middle-button or Space pan (`useNodeGraphPointerHandlers`) | gesture | `"grabbing"` | At the release, when Space comes up mid-drag, when the window takes the capture (LostCapture), unmount |
-| Space held (`useNodeGraphKeyHandlers`) | gesture | `"grab"` | At Space up (Windows sends that key-up itself when the window loses focus, #767 W7), unmount |
+| Space held (`useNodeGraphKeyHandlers`) | gesture | `"grab"` | Space up, including the key release synthesized on focus loss on both platforms, or unmount |
 | Trackpad scroll (`NodeGraph`, Mac only) | gesture | `"grabbing"` | 150 ms after the last scroll event, unmount |
 
 Before claims, each asker wrote the slot as if it were its own (seen with an XP-Pen on Windows). The brush kept its pen `"none"` after V, so there was no cursor at all. A pan's end wrote `""` over it, so the arrow showed beside the in-frame ring. And the mouse, after the pen, had no cursor until a middle-button pan cleared the slot.
@@ -43,7 +43,7 @@ Before claims, each asker wrote the slot as if it were its own (seen with an XP-
 | G3 | Any (Mac) | Trackpad scroll | `grabbing` for 150 ms, then the tool's | Same | The tool's | G3 |
 | G4 | Any | Lasso transform | `default`, then the tool's | Arrow, then the tool's cursor | The tool's | G4 |
 | C1 | Any | The window takes the capture mid-pan (Alt+Tab, a dialog) | The pan's claim goes | The tool's cursor | The tool's | C1 |
-| C2 | Any | Space held as the window loses the keyboard (Cmd+Tab, Alt+Tab) | The Space's claim goes (the window lets go of every held key, #919) | The tool's cursor | The tool's | C2 |
+| C2 | Any | Space held as the window loses the keyboard (Cmd+Tab, Alt+Tab) | The Space's claim goes (the window lets go of every held key) | The tool's cursor | The tool's | C2 |
 | C3 | Any | The board unmounts (document switch, window close) | Every claim it held goes | Hover style | No | C3 |
 
 ### A pen on Windows
@@ -60,8 +60,8 @@ Windows stops drawing the OS cursor while a pen is in use (`CURSOR_SUPPRESSED`),
 | P6 | V, after the pen | The mouse moves | none | Arrow | No | P6 |
 | P7 | Brush, after the pen | The mouse's first move over the board | none | Bitmap | No | P7 |
 | P8 | Any paint tool | Alt held | `none` | Nothing from the OS | The eyedropper, in the frame | `win32-brush-pen-stroke` (Alt) |
-| P9 | Brush | A Windows Ink pen over chrome (a control, a port, a title pill) | none | Arrow, at the pen | No | "over a node's title pill" (#966) |
+| P9 | Brush | A Windows Ink pen over chrome (a control, a port, a title pill) | none | Arrow, at the pen | No | "over a node's title pill" |
 
-Windows moves the OS cursor for an Ink pen only when it turns the pen into mouse input, and Magerie takes the pen itself. So each pen sample puts the cursor on the pen (`WindowsPointer.cpp`, #966). Without that, the cursor stayed where the mouse had left it: over chrome the arrow showed there, away from the pen, and each lift's capture-release mouse move, which Windows sends at the cursor, flashed the mouse's ring bitmap there (seen with a Wacom). A Wintab driver moves the cursor itself.
+Windows moves the OS cursor for an Ink pen only when it turns the pen into mouse input, and Magerie takes the pen itself. So each pen sample puts the cursor on the pen (`WindowsPointer.cpp`). Without that, the cursor stayed where the mouse had left it: over chrome the arrow showed there, away from the pen, and each lift's capture-release mouse move, which Windows sends at the cursor, flashed the mouse's ring bitmap there (seen with a Wacom). A Wintab driver moves the cursor itself.
 
 When the pen leaves range, nothing is released. The next device's first move over the board decides, as in P6 and P7.

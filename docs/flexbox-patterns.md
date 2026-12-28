@@ -69,7 +69,7 @@ Usage:
 - `<MyComponent />` - intrinsic size based on content
 - `<MyComponent fill />` - expands to fill parent's main axis
 
-`fill` is a component prop, not a style prop; it only exists where a component declares it (no shipped component does today; the wrapper works everywhere).
+`fill` works only on components that declare it, such as `PropertyCard`. For a plain `View`, use the wrapper.
 
 ## Gotcha: Height Collapse with Nested Flex Containers
 

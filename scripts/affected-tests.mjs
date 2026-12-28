@@ -330,7 +330,7 @@ export function select(changed, graph, includes = null, hunks = null, readText =
             used++
             for (const [g] of users) seed(g, `${nativeFiles[0]}${nativeFiles.length > 1 ? ` (+${nativeFiles.length - 1})` : ""}: binding ${name}`)
         }
-        if (bindingFiles.length === 0) reasons.push(`${nativeFiles.length} native file(s) reach no binding through non-hub headers (e.g. ${nativeFiles[0]}): the gate covers them`)
+        if (bindingFiles.length === 0) reasons.push(`No test could be selected through the JS bindings for ${nativeFiles.length} native file(s), including ${nativeFiles[0]}`)
         else reasons.push(`${nativeFiles.length} native file(s) reach ${bindingFiles.length} binding file(s), ${used} of ${names.size} names specific enough to select by`)
     }
 
@@ -376,6 +376,8 @@ function largeDiff(fail) {
     try {
         const g = (...a) => gitIn(repo, "-c", "user.name=self-check", "-c", "user.email=self-check@localhost", "-c", "commit.gpgsign=false", ...a)
         g("init", "-q")
+        // `made-by-test`: the machine's cleaner may delete this repo if a killed run leaves it.
+        fs.writeFileSync(path.join(repo, ".git", "made-by-test"), "")
         fs.mkdirSync(path.join(repo, "src"))
         const file = path.join(repo, "src", "Large.cpp")
         const rows = (word) => Array.from({ length: 60000 }, (_, i) => `int ${word}Value${i} = ${i};`).join("\n") + "\n"

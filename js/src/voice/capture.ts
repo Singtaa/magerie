@@ -15,6 +15,9 @@ const STILL = 16
 const CLOSED = 0.45
 /** A laser line no taller than this share of its width is an underline. */
 const FLAT = 0.25
+/** A path that turns this far one way, in half turns, is a loop though its ends stay apart (a hand loop stopped short or
+ *  run on past its start). A U turns 1, a tick under 1, a scribble or an S about 0 (its turns cancel). */
+const TURNS = 1.35
 /** Points kept of a laser's path. */
 const PATH_POINTS = 48
 /** A cursor sample every this many ms, and one still on its node this long merges. */
@@ -143,13 +146,33 @@ function nearest(graph: Graph, p: Point): { node: VoiceNodeRef; side: string } |
 }
 
 /** A laser press by its path (window points): a point (it hardly moved), a
- *  circle (its ends meet) or a trace. */
+ *  circle (its ends meet, or it comes back over its start), or a trace. */
 export function laserKind(win: Point[]): "point" | "circle" | "underline" | "trace" {
     const box = boundsOf(win)
     if (Math.max(box.width, box.height) < STILL) return "point"
     const first = win[0], last = win[win.length - 1]
-    if (Math.hypot(last.x - first.x, last.y - first.y) <= CLOSED * Math.max(box.width, box.height)) return "circle"
+    const size = Math.max(box.width, box.height)
+    if (Math.hypot(last.x - first.x, last.y - first.y) <= CLOSED * size) return "circle"
+    if (Math.abs(turning(win, Math.max(2, 0.05 * Math.min(box.width, box.height)))) >= TURNS) return "circle"
     return box.height <= FLAT * box.width ? "underline" : "trace"
+}
+
+/** How far a path turns, signed, in half turns: on points at least `step` apart, so the hand's jitter does not count. */
+function turning(win: Point[], step: number): number {
+    let sum = 0, last = win[0], dir: number | undefined
+    for (const p of win) {
+        if (Math.hypot(p.x - last.x, p.y - last.y) < step) continue
+        const d = Math.atan2(p.y - last.y, p.x - last.x)
+        if (dir !== undefined) {
+            let turn = d - dir
+            while (turn > Math.PI) turn -= 2 * Math.PI
+            while (turn < -Math.PI) turn += 2 * Math.PI
+            sum += turn
+        }
+        dir = d
+        last = p
+    }
+    return sum / Math.PI
 }
 
 /** An act the laser made. */

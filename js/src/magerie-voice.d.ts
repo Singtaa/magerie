@@ -63,6 +63,52 @@ declare module "./magerie" {
     _windowCloseProbeForTests(dir: string): void;
     /** Ms since the session started (the results' clock); -1 with none. */
     nowMs(): number;
+    /** Voice Notes over another app's window (src/core/voice/VoiceWindow.h,
+     *  docs/design/voice-notes-any-app.md): the window the person picks in
+     *  the system's picker, the talk key, the pill, the window's video. Events are JSON, one a call, on the main thread. */
+    window: {
+      /** "" when it can run here, else why not. */
+      availability(): string;
+      /** The talk key on and the events to `onEvent` until off(): picked,
+       *  window, unpicked, talk, pointer, pill, still, videoStarted, video,
+       *  taken, error (VoiceWindow.h lists each one's fields). False under --test,
+       *  where it cannot run, or while another Magerie window is recorded. */
+      on(onEvent: (json: string) => void): boolean;
+      off(): void;
+      /** The system's window picker. */
+      pick(): void;
+      /** The picked window let go, with no "unpicked" event (Forget). */
+      unpick(): void;
+      /** The picked window's video to `path` (.mp4) at about `fps`; a
+       *  "video" event once written. False with no window picked. */
+      startVideo(path: string, fps: number): boolean;
+      stopVideo(): void;
+      /** A still of the window now to `path` (PNG); a "still" event with `id`. */
+      still(path: string, id: number): boolean;
+      /** What the pill shows: JSON {text, asking, talking, hidden} (asking:
+       *  Allow and No, for an app's first time on the App Link; talking: Send and Cancel). */
+      pill(json: string): void;
+      /** The frame of `video` at `seconds` to `png`: "" when written, else why not. */
+      frameAt(video: string, seconds: number, png: string): string;
+      /** A dev build's door for an agent: an act fed as if the person made it
+       *  ({kind:"talk",down}, {kind:"pickWindow",id}, {kind:"pill",action}). False outside a dev build. */
+      feed(json: string): boolean;
+    };
+    /** The App Link's sockets (src/core/link/LinkServer.h,
+     *  docs/design/app-link.md); the protocol is js/src/voice/link.ts. */
+    link: {
+      /** Listens on the first free port of first..last (0: one the OS
+       *  picks) and writes `<dir>/<pid>.json` ("" dir: none). JSON {port,
+       *  token}, or {error}. Each open, message and close goes to `onEvent`
+       *  on the main thread: (kind, conn, text, mode "line" | "ws", origin). */
+      start(dir: string, first: number, last: number,
+        onEvent: (kind: "open" | "message" | "close", conn: number, text: string, mode: string, origin: string) => void): string;
+      /** One message to a connection; false when it is gone or too slow. */
+      send(conn: number, text: string): boolean;
+      close(conn: number): void;
+      /** Stops listening, every connection closed, the file deleted. */
+      stop(): void;
+    };
   };
   }
 }

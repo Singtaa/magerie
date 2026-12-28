@@ -1,6 +1,6 @@
 # Normal Combine
 
-Blends a base normal map with a detail normal map using the whiteout blend (Barré-Brisebois & Hill, "Blending in Detail", 2012). The result preserves the base surface's macro orientation while applying the detail's micro perturbation; the output is correctly normalised in tangent space.
+Combines base and detail normal maps with Reoriented Normal Mapping (RNM).
 
 The PBR-recipe workhorse: brick wall base normal + crack detail normal, cobblestone base + lichen detail, tile base + crack detail. Every multi-detail PBR recipe needs this.
 
@@ -22,7 +22,7 @@ r = normalize(t * dot(t, u) - u * t.z)
 out = r * 0.5 + 0.5
 ```
 
-This formulation matches the SD "Whiteout" blend mode. It's correct (output is unit-length in tangent space) and cheap (one normalize, no trig).
+The shader normalizes the result before packing it into RGB.
 
 ## When to use
 
@@ -32,7 +32,7 @@ This formulation matches the SD "Whiteout" blend mode. It's correct (output is u
 
 ## Reference
 
-[Barré-Brisebois & Hill, "Blending in Detail" (2012)](https://blog.selfshadow.com/publications/blending-in-detail/). Matches Substance Designer's "Normal Combine" / "Normal Blend" node when set to whiteout mode.
+[Barré-Brisebois & Hill, "Blending in Detail" (2012)](https://blog.selfshadow.com/publications/blending-in-detail/).
 
 GPU only (`compileAndRunShader`); a CPU-handle input returns an error.
 

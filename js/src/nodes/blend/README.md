@@ -14,7 +14,7 @@ Nodes for combining and compositing images together.
 
 ## Files
 
-- `index.ts`: registers the four nodes; re-exports `BLEND_MODE_MAP`, `blendChannel`, `BlendMode`
+- `index.ts`: registers the three nodes; re-exports `BLEND_MODE_MAP`, `blendChannel`, `BlendMode`
 - `blendUtils.ts`: `BLEND_MODE_MAP` (mode name to native enum) + CPU `blendChannel` used by Blend and MultiBlend
 
 ## Common Pattern

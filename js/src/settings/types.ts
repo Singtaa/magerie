@@ -139,6 +139,10 @@ export interface AppSettings {
      *  button away and the agents' "connect to Magerie" skill with it. */
     voiceNotes?: boolean
 
+    /** Voice Notes over another app's window (voice/window.ts), where it can
+     *  run. Absent means off: then no key is taken and nothing listens. */
+    voiceAnyApp?: boolean
+
     /** True once this person has been told that Voice Notes records the board
      *  (voice/FirstWords.tsx). */
     voiceNotesTold?: boolean

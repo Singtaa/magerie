@@ -1,6 +1,6 @@
 # .mage graph shape + per-node migration
 
-What is left of the old `graph.mage` text format: the `MageGraph` shape and the per-node migration the load path runs. The on-disk container is a SQLite blobstore (see `../README.md` and `src/core/storage/`) whose manifest blob stores the document, graph included, as JSON (`../io.ts`). The line-oriented `graph.mage` text writer and parser, the layout and manifest serializers and the `MagerieDocument` <-> (manifest, graph, layout) split were never on the save or load path and were removed on 2026-10-13 (HEALTH_REPORT.md item 17); round-trip tests save and reopen through the real path instead (`js/tests/test-helpers/documentRoundTrip.ts`).
+What is left of the old `graph.mage` text format: the `MageGraph` shape and the per-node migration the load path runs. The on-disk container is a SQLite blobstore (see `../README.md` and `src/core/storage/`) whose manifest blob stores the document, graph included, as JSON (`../io.ts`). See `js/tests/test-helpers/documentRoundTrip.ts` for round-trip tests.
 
 ## Module API
 

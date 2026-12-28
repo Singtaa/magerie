@@ -53,6 +53,7 @@
 #include "platform/windows/WindowsWebpageRenderer.h"
 #include "voice/SpeechEngine.h"
 #include "platform/windows/WindowsSpeechEngine.h"
+#include "voice/VoiceWindow.h"
 #include "platform/windows/WindowsWebVideoPlayer.h"
 #include "platform/windows/WindowsVideoEngine.h"
 #include "platform/windows/ConPty.h"
@@ -463,6 +464,7 @@ static void InstallWindowsPlatformServices() {
 #else
     services.speech = MakeNullSpeechEngine("Voice Notes is not in this build.").release();  // no vendored sherpa-onnx
 #endif
+    services.voiceWindow = MakeNullVoiceWindow("Talking over another app's window is on the Mac only for now.").release();
     services.createVideoEngine = &MakeWindowsVideoEngine;
     services.createTerminalEngine = &MakeConPtyTerminalEngine;
     // A headless host runs (WindowsHeadlessHost.h), but there is no video

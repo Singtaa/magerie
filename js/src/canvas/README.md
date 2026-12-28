@@ -70,9 +70,9 @@ The native binding's TS surface is `js/src/magerie-canvas.d.ts`.
 runs natively end-to-end: image-node and brush-node strokes dispatch
 through `NativeStrokeSession`, live display binds to
 `session.compositeTextureId`, and the native canvas owns pixels,
-layers, and undo/redo history (100 entries / 512 MB byte cap per
-canvas, `Canvas.cpp`). The JS `BrushEngine` this module was built to
-replace is deleted.
+layers and undo history. All canvases share a `HistoryStore` with no step
+cap. The budgets are 256 MiB on the GPU, 256 MiB in memory and up to 4 GiB
+on disk, limited to a quarter of free space plus existing spill space combined.
 
 Layer duplicate is native too: `magerie.canvas.clonePixels(srcCanvas, srcLayer, dstCanvas, dstLayer)`.
 

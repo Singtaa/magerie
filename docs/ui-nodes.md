@@ -2,7 +2,7 @@
 
 The Node surface (UI rendered inside a node body: parameter rows, group headers, labels) composes from the shells in [`js/src/components/nodes/`](../js/src/components/nodes/README.md). New node parameter UI should compose from those shells. The existing parameter controls in [`js/src/node-graph/controls/`](../js/src/node-graph/controls/) are migrating onto the shells incrementally; the migration table below shows the current state.
 
-**Out of scope:** popover **bars** (the blend-mode dropdown + opacity slider + add/delete cluster at the top of `LayersPopover`; the transport buttons + scrubber row in `HistoryPopover`) are toolbar/cluster patterns, not row patterns: no `NodeListRow*` shell fits. The row content inside those popovers (`LayerRow`, history-action rows) is in scope and already composes from shells. If a popover-bar pattern accumulates enough callsites to warrant abstraction, file an issue rather than wedging it into the row shells.
+Use the row components for the layer list. The controls in `HistoryPopover` form a transport bar and scrubber.
 
 ## Decision tree: which shell?
 
@@ -49,7 +49,7 @@ The Node surface (UI rendered inside a node body: parameter rows, group headers,
 | List row chrome | `nodeBackground` + 1px `nodeBorder` + top inner glow | theme |
 | List row selected border | `nodeSelected` | theme |
 | List row drop-target border + outer glow | `accent` + `0 0 8px accent` boxShadow | theme |
-| List row toggle active fill | `accent` | theme |
+| List row toggle active fill | `accentFill` | theme |
 | List row inline-rename double-click window | 400 ms | constant in `NodeListRowLabel` |
 
 Unlike Settings, Node UI sits inside a compact panel context, so typography stays on the **base** scale (not `useFullScreenTypography`). The shells call `useTypography()` and `useColors()` internally; consumers don't need to.
@@ -78,7 +78,7 @@ The shells were introduced incrementally so the existing controls in `js/src/nod
 | `ImageControl` | `ImageControl.tsx` | N/A | Fills its container; no row pattern |
 | Canvas-style editors: `HistogramStrip`, `HueBandStrip`, `ToneCurveEditor`, `CurvePointsEditor`, `CropRectEditor`, `BrushCurveEditor`, `AudioAuditionStrip`, `TransformGizmoOverlay`, `NodePreview` | same folder | N/A | Direct-manipulation surfaces (Path drawing, drag handles, overlays); no row pattern. `HistogramStrip` mirrors `NodeSliderRow`'s drag/dragValue contract without importing the shell |
 | `GradientStopsEditor` | `GradientStopsEditor.tsx` | Migrated (selected-stop) | Selected-stop swatch + hex + picker uses `NodeColorEditor` via the imperative `openPicker` handle (so the double-click marker shortcut still works). Bar / segment / drag chrome stays bespoke (specific to gradient stop layout) |
-| `LayerRow` | `js/src/node-graph/LayerRow.tsx` | Migrated | Composes from `NodeListRow` + `NodeListRowToggle` + `NodeListRowLabel`. Bonuses inherited from the shells: hover tint on toggles is now visible (`colors.surface` was identical to the row bg before), and inline rename gets ESC + click-outside backdrop + fresh editSession remount. The 36×36 thumbnail render and the icon-swap visibility toggle stay bespoke inside the `leading` slot. Closes Phase 2 of #227 |
+| `LayerRow` | `js/src/node-graph/LayerRow.tsx` | Shared | Uses `NodeListRow`, `NodeListRowToggle` (including visibility) and `NodeListRowLabel`. |
 
 ## Wrapping prose
 
@@ -100,7 +100,7 @@ The current Node shells (`NodeParamRow`, `NodeControlLabel`, `NodeSection`, `Nod
 - `NodeParamRow` emits the `testID` you pass. The label and children render inside but don't get their own testIDs unless you provide them.
 - `NodeSection` emits the `testID` you pass for the title text element. If you omit `testID`, it derives one as `node-section-<title-slug>`.
 - `NodeListRow` emits the `testID` you pass on the outer `Pressable` (the row hit target).
-- `NodeListRowToggle` emits the `testID` you pass on its `Pressable` (the toggle hit target). `glyphColor` recolours the glyph (LayerRow's warning "f" for a filter missing from its level, #1062).
+- `NodeListRowToggle` emits the `testID` you pass on its `Pressable` (the toggle hit target). `glyphColor` recolours the glyph (LayerRow's warning "f" for a filter missing from its level).
 - `NodeListRowLabel` emits the `testID` you pass on the read-only `<Text>`. When the label is in inline-rename mode, the `<TextInput>` emits `editTestID` (defaults to `${testID}-input`).
 - The click-outside backdrop that `NodeListRowLabel` mounts via the app overlay emits `node-list-label-edit-backdrop`: useful for tests that want to assert click-outside commits the rename. It is an `EditBackdrop`, cut around the field, so the testID sits on the piece above the field; `${testID}-origin` is its zero-size probe.
 

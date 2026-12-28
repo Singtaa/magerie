@@ -1,7 +1,7 @@
 # Publish
 
 Publishes one of the document's **exported** assets to `magerie.com/share`
-(#566). Scope and phases: `docs/archive/design/sharing-space-design.md`.
+(#566).
 
 Client-side domain logic lives in [`js/src/share`](../../../share); this
 directory is just the node definition (`definition.ts`, `paramsVersion: 1`,

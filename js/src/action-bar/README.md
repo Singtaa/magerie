@@ -1,7 +1,7 @@
 # action-bar/
 
 Per-graph **Action Bar**: a persistent 10-slot hotkey bar pinned to the
-bottom-center of the board. Each slot holds one of four heterogeneous payloads,
+bottom center of the board. Each slot holds one of six kinds of content,
 recalled with a bare number key (`1,2,...,9,0`):
 
 | Kind | Payload | Assigned by | Recall does |
@@ -13,11 +13,7 @@ recalled with a bare number key (`1,2,...,9,0`):
 | `command` | a `ReplayableCommand`: name, resolved params, no target ids | `Cmd+Alt+#`: the last board command still applied (`commandMemoryFor(log).last("board")`); none run, nothing bound | replay on the current selection as one undo step |
 | `tool` | a tool id, its brush identity and colour | `Cmd+Alt+#` when the newest applied step (a slot edit aside) is a stroke (`lastStepWasStroke`) and a paint tool is in hand; the App captures it (`ToolSlotHost`, `app/usePaintRecall.ts`) | pick the tool, then load its brush into that tool and set the colour |
 
-`command` and `tool` are Action Bar 2's (docs/design/action-bar-2.md).
-The data model (schema 2.10.0), the capture, the board's replay, the cell
-the board's Cmd+Alt+# and the tool bind after a stroke are in. The editors'
-bars (phase 4) are not yet: a board press on a non-board command, or on a
-tool with no `toolSlots` host, hands it to the optional `onRecallReplay`.
+`useAppViewBars` in `app/` manages editor bars. The board can pass a command or tool to `onRecallReplay` when it has no matching host.
 
 Recall **switches the active tool to match** the slot. `Cmd+#` capture is
 **active-tool-driven** (audit stage 2): a brush-using tool (Brush / Smudge /
@@ -91,7 +87,7 @@ it rises or falls. Without a `pointerFeed` (examples) it is always up. Pinned
 in `js/tests/action-bar-look.test.tsx`; tests raise it with `raiseActionBar()`
 (`js/tests/node-graph-utils.ts`).
 
-**Chips describe the live board** (audit stage 1, docs/ux/action-bar-audit.md).
+**Chips describe the live board**.
 A node-group chip draws the group's **silhouette** (its members' boxes, fitted
 into the chip) with a **live count** badge; a lasso chip draws its selection's
 outline. NodeGraph computes each group's `NodeGroupSlotView` from the live
@@ -136,7 +132,7 @@ slot never blocks document load.
 ## Files
 
 - `types.ts`: the types. The slot shapes (`ActionBarData`, `ActionBarSlot`, the
-  four slot kinds) are persisted document data, so they live in
+  six slot kinds) are persisted document data, so they live in
   `document/types.ts`; `types.ts` re-exports them (#926 A3).
 - `slots.ts`: the slot model (`ACTION_BAR_SLOT_COUNT`, `createEmptyActionBar`,
   `slotKeyLabel`, `isActionBarSlot`, `normalizeActionBar`,
@@ -198,7 +194,7 @@ slot never blocks document load.
   world position (the Board is the InternalDrag substrate's bounds-less *fallback*
   drop zone). An Omni-Library brush can additionally drop onto the bar to fill a
   slot by `assetRef`; recall resolves it (`embedded` uses its `node:<id>` preset;
-  cross-library `mal`/`userLib` go through `handleRecallBrushAsset` (`GraphContentArea.tsx`), which
+  `mal` and `userLib` go through `onRecallBrushAsset` in `app/usePaintRecall.ts`, which
   resolves the library brush to settings + shape and applies it). The chip
   thumbnail resolver also takes an `assetRef` and renders the same silhouette via
   `brushNodeToPreset` + `getBrushThumbnail`.

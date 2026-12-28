@@ -13,7 +13,7 @@ import type { AppSettings } from "./types"
 /** Settings that change nothing a take's input does: who the person is,
  *  their files, the agent server, saving, the cache, the theme. */
 const NOT_IN_A_TAKE: ReadonlySet<string> = new Set([
-    "authToken", "authApi", "authUsername", "authEmail", "lastLoginEmail", "signInNudgeShown", "bleedingEdgeBuilds", "agentLineTipShown", "agentLineTipOn", "voiceTalkKey", "voiceMic", "voiceNotes", "voiceNotesTold",
+    "authToken", "authApi", "authUsername", "authEmail", "lastLoginEmail", "signInNudgeShown", "bleedingEdgeBuilds", "agentLineTipShown", "agentLineTipOn", "voiceTalkKey", "voiceMic", "voiceNotes", "voiceAnyApp", "voiceNotesTold",
     "agentServerEnabled", "registerWithClaudeCode", "registerWithCodex", "mcpServerPort",
     "recentDocuments", "skeletonTemplateFiles", "lastCheckBodyProfile", "autoSaveEnabled", "autoSaveIntervalSec", "cacheCapacity", "theme",
 ])

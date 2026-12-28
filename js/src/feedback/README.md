@@ -3,9 +3,7 @@
 Feedback a person sends us: a bug, a feature request or a suggestion, written
 by their agent (the `feedback` MCP tool, `magerie feedback`) or by the person
 (Send Feedback… in the title bar's … menu). Nothing leaves the machine until
-the person presses Send on the card. The design, the card's words and the exact
-fields sent: docs/design/feedback-tool.md.
-The server side is `api/src/routes/feedback.ts`.
+the person presses Send on the card. See `report.ts` for the fields.
 
 | File | What |
 |------|------|

@@ -1,35 +1,46 @@
 # Brush textures
 
-The brush tips and grains Magerie ships, made here, and the list of where each
-picture in `assets/brush-shapes`, `assets/brush-grains` and
-`assets/mal/library.mage` comes from.
+The finished tips and grains are in `assets/brush-shapes` and
+`assets/brush-grains`. You can build Magerie without Python or any of the
+source images. These scripts make a subset of the pictures and update
+the brush library in `assets/mal/library.mage`.
 
 | File | What it does |
 |---|---|
-| `generated.py` | Most of the set we ship: makes a picture from one an image model drew from words alone, and writes its origin |
+| `generated.py` | Processes nine model outputs and records their origins |
 | `mix.py` | The set made by code: picks each picture from the two below, or draws its own, and writes the sources. Three of them ship (`SHIPPED`): the round Charcoal, Acrylic and Watercolor tips |
 | `set_a.py` | Draws the textured tips and grains from seeded noise |
 | `set_b.py` | Cuts them from CC0 scans of paper, plaster, rust and paint |
 | `round_tips.py` | Draws the eight round tips, each from one formula of the distance to its centre |
 | `noise.py` | Seeded noise, levels and the picture writer they share |
-| `swap_library.py` | Puts today's pictures into the brush library, keeping every brush's settings |
+| `swap_library.py` | Replaces the mapped pictures in the brush library, keeping each brush's settings |
 
 `assets/brush-pictures.json`, beside the pictures, says where each one comes
 from (script and seeds, or the scans' pages), with its licence, sha256 and
 fingerprint.
 
-Needs Python 3 with numpy, scipy and Pillow. The same script gives the same picture.
+## Inputs
 
-The scans are not in the repo. Get each `scans` entry of `assets/brush-pictures.json`
-from its page (2K JPG), compare the zip's sha256, and unzip it to `<scans>/<name>/`.
+Use Python 3 with NumPy, SciPy and Pillow. Run commands from the repository root.
+
+- `python3 scripts/brush-textures/round_tips.py` needs no source pictures.
+- `python3 -I scripts/brush-textures/mix.py <scans>` needs external scans.
+  Download the 2K JPG archive from each page in the manifest's `scans`
+  section, check its SHA-256 and unzip it into `<scans>/<name>/`.
+- `python3 -I scripts/brush-textures/generated.py <takes>` needs the original
+  JPEGs and a `takes.json` array in that directory. Each entry has `file`,
+  `sha256`, `modelReported`, `madeAt` and `prompt`. Neither the originals nor
+  that file are included. The prompts in `assets/brush-pictures.json` alone
+  cannot reproduce the images.
 
 ## Change a picture
 
-1. Edit its function, then `python3 -I scripts/brush-textures/generated.py <takes>` (or `mix.py <scans>`, `round_tips.py`).
+1. Edit its function and run the corresponding command above with your input directory, if needed.
+   The radius of `hard.png` is also in `js/tests/brush-textured-stamp-aa.test.tsx`.
 2. `python3 scripts/brush-textures/swap_library.py`, for a picture the library holds.
 3. `./make-fixture.sh bake-mal-thumbnails`, then `sqlite3 assets/mal/library.mage "VACUUM;"`.
 
-A new picture needs a `source` and a `licence` there: `own`, `CC0-1.0` with the
-link, or `generated` for one an image model made from words alone, with `made`:
-`{ "model", "at", "prompt" }`, the date as `YYYY-MM-DD`. Look at strokes, never at another app's pictures: a picture is not
-traced, filtered or measured from one we may not ship.
+Record each new picture's `source` and `licence` in `assets/brush-pictures.json`.
+Use `own`, `CC0-1.0` with a link, or `generated` for an image made from words
+alone. For a generated image, include `model`, `at` (YYYY-MM-DD), `prompt`
+and the original's `sha256` under `made`. Use only material you may distribute.

@@ -129,9 +129,16 @@ Stamps copies of an image across the canvas, with random size, rotation and opac
 
 | option | type | default | slider / options | notes |
 |--------|------|---------|------------------|-------|
-| `mask` | image |  |  | Mask |
+| `mask` | image | | | Controls where copies appear. |
+| `maskMode` | select | "thin" | thin, place | Thin removes copies in darker areas. Place samples light areas in random layouts. |
+| `angle` | image | | | Supplies a rotation map. |
+| `rotationMode` | select | "random" | random, map, along | Map turns by brightness. Along follows lines in the map. Both use random rotation without a map. |
+| `mapTurn` | slider | 90 | -360..360 | Clockwise degrees at white in map mode. |
+| `atlasCols` | slider | 1 | 1..16 | Columns in the stamp sheet. |
+| `atlasRows` | slider | 1 | 1..16 | Rows in the stamp sheet. |
+| `spacing` | slider | 0 | 0..0.2 | Minimum centre separation as a fraction of the longer side. Crowded copies may be skipped. Place ignores spacing. |
 | `layout` | select | "random" | random, grid | Where the copies land. Random: scattered anywhere, like thrown confetti. Grid: on a regular grid you can jitter, for bricks, tiles, rivets. |
-| `count` | slider | 20 | 1..4096 | How many copies to place (up to 4096). Grid layout uses Grid X and Grid Y instead. For tens of thousands of dots, use the Particles node. Script limit: at most 4096 (each copy is placed in JavaScript and walked by every tile). |
+| `count` | slider | 20 | 1..4096 | Native placement accepts up to 65536 copies in scripts. Grid uses `gridX` and `gridY` instead. |
 | `gridX` | slider | 8 | 1..64 | Number of columns. Script limit: at most 64 (a grid is a count of gridX by gridY copies). |
 | `gridY` | slider | 8 | 1..64 | Number of rows. Script limit: at most 64 (a grid is a count of gridX by gridY copies). |
 | `positionJitter` | slider | 0.5 | 0..1 | Random nudge off each grid cell's centre. 0 keeps a perfect grid; 100% lets a copy wander up to half a cell. |
@@ -323,7 +330,8 @@ Recolors the image by brightness through a gradient, like Photoshop's Gradient M
 
 | option | type | default | slider / options | notes |
 |--------|------|---------|------------------|-------|
-| `colors` | gradient | stops |  |  |
+| `colors` | gradient | stops | | Palette to sample. |
+| `luma` | select | "gradient" | gradient, stops, keep | Use the gradient as drawn, position stops by their brightness, or keep the input brightness. |
 | `alphaFromInput` | select | "off" | off, luma, alpha | Take the output alpha from the input so the ramp foot outside a shape goes transparent instead of flooding the canvas. Off = opaque (default). |
 
 ### `hslAdjust(img, hue?, opts?)`
@@ -540,20 +548,20 @@ Stacks images in order, each over the ones before it (Multi-Blend): mode2..mode8
 | `mode8` | select | "normal" | normal, multiply, screen, overlay, softLight, hardLight, add, darken, lighten, colorDodge, colorBurn, linearBurn, vividLight, linearLight, pinLight, difference, exclusion, subtract, hue, saturation, color, luminosity |  |
 | `opacity8` | slider | 1 | 0..1 |  |
 
-### `material(opts?) -> material`
+### `material(opts) -> material`
 
-Bundles texture maps into a material for materialLight: { albedo, normal, roughness, metallic, height, ao, emissive, opacity }; a channel given as a number, or left out, is that slider, and emissive takes a color too
+Bundle maps for `materialLight`. Supply an albedo image. Other channels are optional.
 
 | option | type | default | slider / options | notes |
 |--------|------|---------|------------------|-------|
-| `albedo` | image |  |  | Albedo |
+| `albedo` | image | required | | Base color map. |
 | `normal` | image |  |  | Normal |
 | `height` | image |  |  | Height |
 | `roughness` | image or slider | 0.5 | 0..1 | Surface roughness when no Roughness map is connected (0 = mirror, 1 = matte) |
 | `metallic` | image or slider | 0 | 0..1 | Metalness when no Metallic map is connected (0 = dielectric, 1 = metal) |
 | `ao` | image or slider | 1 | 0..1 | Ambient occlusion when no AO map is connected (1 = unoccluded). Scales the ambient term only, never the key light |
 | `opacity` | image or slider | 1 | 0..1 | Opacity when no Opacity map is connected (1 = solid) |
-| `emissive` | image or color | "#00000000" |  | The color the surface glows in, on its dark side too. It tints a connected Emissive map: white keeps the map as it is, a darker color dims it. None keeps the map's own colors; with no map, None means no glow |
+| `emissive` | image or color | "#00000000" | | Supply either a map or a single glow color. A map uses its own colors. |
 
 ### `materialLight(mat, lightAngle?, opts?)`
 
@@ -566,8 +574,6 @@ Lights a material and shows it, as an image you can wire on
 | `lightStrength` | slider | 1 | 0..2 | How bright the light is: 1 is neutral, 2 doubles it. Script limit: at least 0 (a negative light overflows the shoulder into NaN). |
 | `ambient` | slider | 0.15 | 0..1 | Fill light on the shadow side, so it stays readable: 0 leaves it black. Script limit: at least 0 (a negative light overflows the shoulder into NaN). |
 | `edges` | select | "auto" | auto, clamp, wrap | What happens at the image's edge. Auto wraps round when the image repeats seamlessly (a Noise with Tileable on), so the result does too. Clamp repeats the edge pixels. Wrap always reads round to the other side |
-| `resetLight` | button |  |  | Sets the light's angle, elevation, strength and ambient back to their defaults. |
-
 ## magerie.anim
 
 Pure motion helpers for scripted animation. Every function is a pure function of the stepped clock, so an Image to Video bake reproduces Play exactly (no `Math.random` / `Date.now`). Read the clock from a draw recipe's `time` argument.

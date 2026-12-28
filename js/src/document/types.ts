@@ -722,6 +722,9 @@ export interface CrashCheckResult {
     /** Other crashed windows with work to restore, left for another window
      *  to offer (#955). */
     othersToRecover: number
+    /** With none offered: crashed sessions whose lock the system has not let
+     *  go of yet (#1525). Check again shortly. */
+    stillLocked: number
 }
 
 export interface SessionManagerOptions {
@@ -898,6 +901,9 @@ export interface TrackedDocument {
 export interface UseSessionResult {
     isReady: boolean
     crashInfo: CrashCheckResult | null
+    /** A session crashed moments ago and can't be restored until the system
+     *  lets go of its lock (#1525). `isReady` waits for it. */
+    crashStillLocked: boolean
     /** Native's tracked documents, read now: not state, so a session event
      *  renders nothing. */
     getTrackedDocuments: () => SessionDocument[]

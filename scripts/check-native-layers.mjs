@@ -30,7 +30,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 // not by what the folder includes today.
 const LAYERS = [
     ["foundation", ["Types.h", "Style.h", "JsMath.h", "MeshView.h", "MeshViewLight.cpp", "MeshSpriteNoise.h", "MeshSpriteFlame.h", "json", "crypto", "path", "imaging", "lasso", "async", "fs", "power", "progress", "runtime", "os"]],
-    ["boundaries", ["dialogs", "clipboard", "updater", "websocket", "webpage", "codexconfig"]],
+    ["boundaries", ["dialogs", "clipboard", "updater", "websocket", "webpage", "codexconfig", "link"]],
     ["features", ["actions", "animation", "canvas", "effect", "elements", "graph", "http", "icon", "inference", "input", "mesh", "pipeline", "renderer",
         "record", "scene", "session", "settings", "sheet", "storage", "stroke", "terminal", "video", "voice", "webvideo"]],
     ["bindings", ["scripting", "bindings"]],

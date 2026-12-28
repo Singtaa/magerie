@@ -1,0 +1,29 @@
+{
+    "manifest_version": 3,
+    "name": "Magerie",
+    "version": "0.1.0",
+    "description": "Voice Notes in a page: Cursor and Laser while Magerie records this window, and the App Link for pages.",
+    "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzR7IozX2cEKDVMqs9bmH3giFXhx1M63MHCHEMoEsIKEYaQNhSjxurBYemt3zRflUITrkF8DrhG0gTXPvrc6BLh907MbhfrYkLPXbMWAXnExvc7ryObZz8SJMcaHkyc5T1wUqyvygKOCik3+flvq9rklovysobbS3yH/L1V35EUCEjG1sPHbJk3M4eJ8nHyvqORmq0XDFPt51cMdMs1BWlqxMVsJXhuOF7RD9YrtkxN5RaLoli0VIuuWZeQFrLowOlh65JLxlqRVNVHTQPfYnvNvQp1U5fh53bKHfPnDB5UzhcZMLn+KfQm0VVpVr4QtdN0G5aYmn2yfrpTpCfnthHQIDAQAB",
+    "background": {
+        "service_worker": "worker.js"
+    },
+    "permissions": [
+        "tabs",
+        "scripting",
+        "alarms"
+    ],
+    "host_permissions": [
+        "<all_urls>"
+    ],
+    "content_scripts": [
+        {
+            "matches": [
+                "<all_urls>"
+            ],
+            "js": [
+                "page.js"
+            ],
+            "run_at": "document_idle"
+        }
+    ]
+}

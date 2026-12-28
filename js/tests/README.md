@@ -2,24 +2,25 @@
 
 Automated UI + system tests. They run inside the real Magerie binary (`--test` loads `test-bundle.js` instead of the app bundle), so tests drive the same native elements, layout, GPU and document code production does.
 
-Full API (matchers, interaction helpers, native `magerie.*` test surface, patterns, troubleshooting): [docs/testing-api.md](../../docs/testing-api.md). Mandatory per-task checklists: [docs/verification-playbook.md](../../docs/verification-playbook.md).
+See [the test API](../../docs/testing-api.md) for matchers, interaction helpers and native test functions. The [verification playbook](../../docs/verification-playbook.md) has checklists by task.
 
 ## Running
 
 ```bash
-./test.sh                        # build C++ (incremental) + JS test bundles, run everything in 4 shards
+./test.sh                        # build and run the full suite
+./test.sh --affected             # static checks and tests selected from changes since origin/main
 ./test.sh --filter "node-graph"  # case-insensitive substring on suite/test names (one process)
 ./test.sh --parallel 2           # N shards in parallel
 ./test.sh --serial               # full run in one process (= --parallel 1)
 ./test.sh --explore              # = --filter "explore" with full output (agent UI exploration)
 ./test.sh --steam                # test the Steam-channel flavor (no updater)
 ./test.sh --js-only              # rebuild only the JS bundle (skip cmake entirely)
-./test.sh --no-build             # skip the C++ rebuild: FOOTGUN after a pull or any src/ change
+./test.sh --no-build             # reuse a matching native build (checks the source stamp)
 ```
 
-Windows: `.\test.ps1` with `-Filter`, `-Parallel`, `-Serial`, `-Explore`, `-Steam`, `-JsOnly`, `-NoBuild`, `-Gates`. A full run defaults to 5 shards (test.sh: 4; #1272, the 600 s cut); `-Serial` (or `-Parallel 1`) runs it in one process, and a filtered run is always one process.
+On Windows, use `.\test.ps1` with `-Affected`, `-Filter`, `-Parallel`, `-Serial`, `-Explore`, `-Steam`, `-JsOnly`, `-NoBuild` or `-Gates`. A filtered or serial run defaults to one process. See `./test.sh --help` or `.\test.ps1 -Help` for options and [BUILD.md](../../BUILD.md#test) for choosing a base branch.
 
-`--filter` and the shard are baked into the bundle at build time via the `__TEST_FILTER__` / `__TEST_SHARD__` esbuild defines (`js/build.js`). The binary itself only understands `--test`, `--test=<bundle path>` (a `.bin` path is bytecode) and `--headless`; passing a filter after `--test` is parsed as the bundle path and nothing runs. To run the binary directly, bake the bundle first (`./test.sh --filter "x"` or `cd js && npm run build:test -- --filter "x"`), then `build/Magerie-harness.app/Contents/MacOS/Magerie --test` from the repo root (the copy test.sh makes under its own bundle id, so a run never writes the real Magerie's preferences; `node scripts/harness-app.mjs build/Magerie.app` remakes it). A direct run has no muted audio tap, so its sound is silenced and a test that plays sound fails the run (#1004); `MAGERIE_TEST_AUDIBLE=1` to hear it on purpose.
+`js/build.js` applies filters and shard selection when building the test bundle. The argument after `--test` is a bundle path. To run a filtered bundle directly on macOS after building the harness, run `npm run build:test -- --filter graph-model` in `js/`, then `build/Magerie-harness.app/Contents/MacOS/Magerie --test=js/dist/test-bundle.js` from the repository root. Direct runs lack the muted audio tap. Use the wrapper for tests that play sound.
 
 Before the suite runs, `test.sh` / `test.ps1` also gate: `tsc --noEmit`, lint (errors only; warnings are advisory), and every `scripts/check-*.mjs` gate listed in `scripts/run-gates.mjs` (the one list both runners read, with each gate's platforms; `check-tests-tsc.mjs` is a ratchet over the tests' own strict tsc, and `check-harness-identity.mjs` runs once the C++ build is done), plus an unregistered-test-file check (Step 1b). Tests import `js/src` through module entry points like app code does (`check-deep-imports.mjs` scans `js/tests` too); an internal that a test truly needs goes in `scripts/deep-imports-tests-allowlist.json` with its reason.
 
@@ -33,7 +34,7 @@ js/tests/
 ├── bootstrap.tsx          # Host contract: installs globalThis.bootstrap, starts the runner (shared with file mode)
 ├── framework/             # describe/test/expect, interactions, layout matchers, explore, timers, kernel parity
 ├── test-helpers/          # Mock factories: ExecutionContext, GPUContext, BrushGPU
-├── fixtures/              # index.ts + layout.ts (shared constants), video/ clips, inference/ model, lottie/ sample,
+├── fixtures/              # video clips, inference models, Lottie samples and
 │                          #   kernel-parity/ pixel baselines (own README)
 ├── bench/                 # Benchmarks; separate bundle + runner, see bench/README.md
 ├── video/                 # Demo-video shot system (camera + shots/), driven by video-recorder.test.tsx
@@ -44,14 +45,14 @@ js/tests/
 ├── react-importer.ts               # A second importer of React, for react-one-interop.test
 ├── terminal-cli-harness.tsx        # Shared harness for the `magerie` CLI suites (real Terminal node shell)
 ├── terminal-shell.ts               # Per-shell (zsh / pwsh) command literals for the terminal e2e suites
-└── *.test.tsx             # ~1,060 test files
+└── *.test.tsx             # Test suites
 ```
 
 ## Adding a test file
 
 1. Create `js/tests/<name>.test.tsx`.
 2. Register it in `js/tests/index.tsx`: `import "./<name>.test"`. Step 1b of `test.sh` fails the run on any unregistered `*.test.ts(x)`; files named `_scratch-*` are exempt.
-3. Add the import above `settings-isolation.test` (which must stay the last test import) and `./bootstrap` (the last import overall); see framework/README.md.
+3. Keep `import "./bootstrap"` last. It installs the entry point after all test modules load.
 
 ```tsx
 import { describe, test, expect, mountTestHarness, click, expectElement, auditLayout } from "./framework"
@@ -77,7 +78,7 @@ describe("Counter", () => {
 - **Advance time explicitly** (`advanceFrames()`, `magerie.advanceTime()`, mock timers) rather than waiting on real time; call `magerie.flushLayout()` after layout-changing interactions (the framework helpers do this for you).
 - **The temp root is test.sh's, not the launcher's.** `test.sh` exports `TMPDIR` as the per-user temp dir before anything runs (#985), and each test process makes its own `magerie-test-<pid>` folder under it (`magerie.fs.tempDir`). A hidden `TMPDIR` inherited from an agent host made the MCP path-jail tests fail on some machines only.
 - **Settings writes are sandboxed.** The framework redirects `magerie.settings` to a per-run scratch file; never call `_setPathForTests("")` (it reverts to the user's real `~/.magerie/settings.json`).
-- **Diagnostics:** `test.sh` filters stderr. To see `fprintf`/`console.log`, bake a filtered bundle and run the binary directly with `--test` (see [docs/testing-api.md](../../docs/testing-api.md#diagnostic-logging-during-tests)). `screenshot("label")` from the framework writes PNGs to `build/explore-screenshots/`.
+- **Diagnostics.** Read `build/test-output/last-run.log` for stderr and console output. `screenshot("label")` from the framework writes PNGs to `build/explore-screenshots/`.
 
 - **Skip honestly.** A capability guard is `describeIf(cond, ...)` or `return skip(missing("gpu"))` (a kind from `framework/skips.ts`), never a bare `return` (counted as a pass). See [docs/testing-api.md](../../docs/testing-api.md#skip-test-policy).
 - **Shared mocks.** `createMockContext` / `createMockGPU` from `./test-helpers`, not a private `makeContext` (gated by `scripts/check-test-quality.mjs`).

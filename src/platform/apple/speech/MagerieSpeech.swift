@@ -94,6 +94,8 @@ private final class Session: @unchecked Sendable {
     var fileTask: Task<Void, Never>?
     var carry: [Int16] = []        // samples short of a whole 10 ms frame
     let names: [String]            // the person's names, for the dictation
+    let vocabularyLock = NSLock()
+    var vocabulary: ((String) -> Bool)?
     var seq = 0
 
     init(callback: @escaping MGSpeechCallback, context: UnsafeMutableRawPointer?, names: [String], listening: Bool, mic: String) {
@@ -144,6 +146,14 @@ private final class Session: @unchecked Sendable {
         revise(ear)
     }
 
+    // Whether a word is one of the language's own. The list (about 50 ms) is read the first time one is asked.
+    func known(_ word: String) -> Bool {
+        vocabularyLock.withLock {
+            if vocabulary == nil { vocabulary = kind.map { SpeechNames.vocabulary($0.locale) } ?? { _ in true } }
+            return vocabulary!(word)
+        }
+    }
+
     // A revise for each final the ear's dictation has caught up with (all once it is done), the names put in.
     func revise(_ ear: SpeechEar) {
         lock.lock()
@@ -157,7 +167,7 @@ private final class Session: @unchecked Sendable {
         ear.heard.removeAll { $0.t1 < from }
         lock.unlock()
         for final in ready {
-            let merged = SpeechNames.merge(final.words, heard: heard, names: names)
+            let merged = SpeechNames.merge(final.words, heard: heard, names: names, known: known)
             let text = merged == final.words ? final.text : merged.map(\.w).joined(separator: " ")
             send(["kind": "revise", "seq": final.seq, "text": text, "words": timed(merged)])
         }

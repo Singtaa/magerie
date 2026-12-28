@@ -2,7 +2,25 @@
 
 #include "scripting/JSRuntime.h"
 
+#include <memory>
+
 namespace magerie {
+
+class LinkServer;
+class HeldCallback;
+
+// Per-runtime: the App Link's listener (`magerie.voice.link`), which goes
+// with its window's runtime.
+struct VoiceLinkBindingState {
+    static constexpr const char* kName = "VoiceLinkBindingState";
+    std::unique_ptr<LinkServer> server;
+    std::shared_ptr<HeldCallback> events;
+
+    // Both out of line: LinkServer is complete only in VoiceBindings.cpp.
+    VoiceLinkBindingState();
+    ~VoiceLinkBindingState();
+    void Stop();
+};
 
 // Registers `magerie.voice.*`, Voice Notes' speech engine (voice/SpeechEngine.h,
 // docs/design/voice-notes.md): availability, the mic's permission, start and

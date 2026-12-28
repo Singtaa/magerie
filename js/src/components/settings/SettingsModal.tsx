@@ -214,8 +214,9 @@ export function SettingsModal({
                     {/* Divider */}
                     <View style={{ width: 1, backgroundColor: colors.border }} />
 
-                    {/* Content */}
+                    {/* Content. Keyed: each section opens at its top. */}
                     <ScrollView
+                        key={activeSection}
                         testID="settings-content"
                         style={{ flex: 1 }}
                         contentContainerStyle={{

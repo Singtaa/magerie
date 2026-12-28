@@ -1,18 +1,15 @@
 # Verification Playbook
 
-**What to verify and when.** This is prescriptive: follow it, don't treat it as optional. For API details, see [testing-api.md](testing-api.md).
+For test helpers and matchers, see [testing-api.md](testing-api.md).
 
 ## Pre-Delivery Checklist
 
-Before considering ANY task complete:
+For a pull request, follow [CONTRIBUTING.md](../CONTRIBUTING.md). The golden path is optional for contributors. Maintainers run it before merging or handing out a build.
 
-1. **Tests exist**: New behavior gets behavioral tests. Visual changes get layout tests. Bug fixes get regression tests.
-2. **`auditLayout()` passes**: Every test file with visual components must include this.
-3. **`./test.sh` passes**: All tests green. No exceptions.
-4. **`./golden-path.sh` passes before any merge to main and before any build handed out to try** (Windows: `.\golden-path.ps1`): it drives the REAL built app the way a person does (drop files, a two-layer flip with undo/redo, Save As and File > Save through the platform's document path, quit, reopen three times, then an image-only board in a fresh process) and checks names, layers and pixels. About 20 s on top of the build on the Mac, about 2 min on Windows (each CLI call starts PowerShell). The suite tests pieces in a harness and never boots the App or goes through the platform's own paths; on 8 Oct that let Save, drop naming and flip undo break past a green suite. A check that fails on main today is listed, with its owner, in `scripts/golden-path-known.json` and prints KNOWN; any other failure fails the run, and the list only shrinks. Windows has no native File menu: there it presses the title bar's own items, and Save As has the save dialog answer the path (#754).
-
-Use `./test.sh --filter <test-file-name>` while iterating (file mode: that file only, ~3s, tsc-gated). Run full `./test.sh` before delivery: it is the only run that executes lint and the static check scripts.
-
+1. Cover new behavior with tests. For a bug fix, include a regression test.
+2. Check visual components with `auditLayout()`.
+3. Run one test file with `./test.sh --filter graph-model` (substitute your file name). Run `./test.sh --affected` for the change and its static checks. If the runner requests the full suite, run `./test.sh`. Use `--gates` to include static checks on a filtered run.
+4. Before merging to main or handing out a build, run `./golden-path.sh` or `.\golden-path.ps1`. It drives the built app through operations such as opening, saving and reopening a board. It reports optional checks it skips, including missing local boards or showcase clips. Failures listed in `scripts/golden-path-known.json` print as KNOWN. Other failures fail the run.
 
 A full run red in one shard: `./test.sh --no-build --shard i/N` (Windows: `.\test.ps1 -NoBuild -Shard i/N`) reruns that shard alone, same plan and order, to tell an order leak from a load failure.
 
@@ -47,7 +44,7 @@ expect(errors).toHaveLength(0)
 
 // 7. Interactions actually work
 click("action-btn")
-expect(getElement("result").getText()).toBe("clicked")
+expect(getText("result")).toBe("clicked")
 ```
 
 ### Layout Fix
@@ -261,14 +258,11 @@ expect(after.visibleChildTestIds).toContain("item-10")
 ### Responsive Layout
 
 ```typescript
-// Test at different viewport sizes using fixtures
-import { VIEWPORT } from "./fixtures"
-
-magerie.setWindowSize(VIEWPORT.small.width, VIEWPORT.small.height)
+magerie.setWindowSize(800, 600)
 magerie.flushLayout()
 expect(elementExists("sidebar")).toBe(false) // hidden on small screens
 
-magerie.setWindowSize(VIEWPORT.large.width, VIEWPORT.large.height)
+magerie.setWindowSize(1440, 900)
 magerie.flushLayout()
 expectElement("sidebar").toBeVisible()
 expectElement("sidebar").toHaveRect({ width: { min: 200 } })
@@ -337,7 +331,7 @@ expectElement("sidebar").toHaveRect({ width: { min: 200 } })
 
 | I need to... | Use this |
 |---|---|
-| Read component debug state | `getElement("debug-...").getText()` |
+| Read component debug state | `getText("debug-...")` |
 | Get node graph internal state | `getNodeGraphDebugState()` |
 | Calculate port positions | `getPortCenter(nodeId, portId)` |
 | Find connection click target | `getConnectionMidpoint(connId)` |
@@ -371,6 +365,6 @@ expectElement("sidebar").toHaveRect({ width: { min: 200 } })
 
 You have full capability to verify UI correctness without human feedback.
 
-**Workflow:** understand (existing hooks/infra; `./test.sh --explore` with `describeUI()` / `act()` / `screenshot()`, see `js/tests/explore.test.tsx`; or `--dev-ui` on the live app) → types first (`types.ts`: action union + props) → implement incrementally → test real user flows → verify layout → `--filter <file>` while iterating, full `./test.sh` before delivery.
+**Workflow:** understand (existing hooks/infra; `./test.sh --explore` with `describeUI()` / `act()` / `screenshot()`, see `js/tests/explore.test.tsx`; or `--dev-ui` on the live app) → types first (`types.ts`: action union + props) → implement incrementally → test real user flows → verify layout → `--filter <file>` while iterating, `./test.sh --affected` before delivery.
 
 **Principles:** big picture first (ask "what's the general class?" of a bug); simple solutions first; test incrementally; don't assume code works, verify.

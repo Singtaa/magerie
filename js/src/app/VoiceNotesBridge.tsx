@@ -4,7 +4,8 @@
 // in App.tsx, whose size is capped by a ratchet.
 
 import { useEffect, useRef } from "react"
-import { keepVoiceLog, listenForTalkKey, setVoiceHost, setVoiceNotesOn, useVoiceNotesSwitch, voiceBoardChanged } from "../voice"
+import { keepVoiceLog, listenForTalkKey, setVoiceHost, setVoiceNotesOn, useVoiceNotesSwitch, voiceBoardChanged, voiceWindowOff, voiceWindowOn } from "../voice"
+import { onWindowFocusChange } from "../node-graph"
 import { useSettingsOptional } from "../settings"
 import type { ActiveTool } from "../document"
 import { currentInstance, targetId } from "../mcp"
@@ -98,6 +99,21 @@ export function VoiceNotesBridge(props: VoiceNotesBridgeProps): null {
         listenForTalkKey(on, key)
         return () => listenForTalkKey(false)
     }, [on, key, can])
+
+    // Talking over other apps' windows has a switch of its own, off until turned on:
+    // before that no key, no picker and no port. The person's own window only,
+    // never a headless app's or an agent's window. Of several, the one used last has it.
+    const own = magerie.window?.isHeadless?.() !== true && magerie.window?.isAgentWindow?.() !== true
+    const overWindows = settings?.voiceAnyApp === true && on && can && own
+    useEffect(() => {
+        if (!overWindows) return
+        voiceWindowOn()
+        const quiet = onWindowFocusChange((focused) => { if (focused) voiceWindowOn() })
+        return () => {
+            quiet()
+            voiceWindowOff()
+        }
+    }, [overWindows])
 
     // Another board: the panel lists the notes left unread on it. A save tells of itself (useDocumentSave.ts).
     const file = props.boardRefs.filePathRef.current ?? props.boardRefs.docHandleRef?.current?.documentPath ?? ""

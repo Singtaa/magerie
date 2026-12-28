@@ -97,6 +97,9 @@ if ($NoBuild -and (Test-Path $ExePath)) {
         Write-Host "       Drop -NoBuild to rebuild in the requested flavour." -ForegroundColor Yellow
         exit 1
     }
+    # Nor may it be older than src\ (scripts\source-stamp.mjs).
+    & node (Join-Path $ScriptDir "scripts\source-stamp.mjs") --check $ExePath --how "-NoBuild"
+    if ($LASTEXITCODE -ne 0) { exit 1 }
     Write-Host ("Skipping C++ build (-NoBuild) - existing binary is {0}" -f $FlavourName) -ForegroundColor Blue
 } else {
     Write-Host ("Building C++ app ({0})..." -f $FlavourName) -ForegroundColor Yellow

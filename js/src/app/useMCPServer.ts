@@ -14,11 +14,17 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { MutableRefObject } from "react"
-import { createMCPContext, startMCPTransport, stopMCPTransport, setMCPTransportPublic, getMCPEnvPort, getMCPTransportPort, ensureClaudeCodeRegistration, removeClaudeCodeRegistration, ensureCodexConnection, removeCodexConnection } from "../mcp"
+import { createMCPContext, startMCPTransport, stopMCPTransport, setMCPTransportPublic, getMCPEnvPort, getMCPTransportPort, getMCPTransportRequestedPort, canMoveMCPTransport, otherMagerieOnPort, ensureClaudeCodeRegistration, removeClaudeCodeRegistration, ensureCodexConnection, removeCodexConnection } from "../mcp"
 import { useSettings } from "../settings"
 import { boardControl } from "../board-control"
 import type { UseMCPServerOptions } from "./types"
 import { mcpAppRefs } from "./mcpAppRefs"
+
+/** How long a server that found its port held by another Magerie waits for it.
+ *  A crashed Magerie keeps its port until the system has cleared it away: 17 s
+ *  on a PC with a full processor (#1525). */
+const PORT_BACK_MS = 60_000
+const PORT_BACK_CHECK_MS = 1000
 
 export function useMCPServer(options: UseMCPServerOptions): void {
     // The lifecycle effect re-runs only on toggle/port; the rest reads refs.
@@ -38,6 +44,8 @@ export function useMCPServer(options: UseMCPServerOptions): void {
     // 0 = stopped. Registration keys on it, so toggling registration never
     // restarts the server.
     const [boundPort, setBoundPort] = useState(0)
+    /** Counts the moves back to the port the setting names. */
+    const [portBack, setPortBack] = useState(0)
 
     useEffect(() => {
         const envPort = getMCPEnvPort()
@@ -65,7 +73,25 @@ export function useMCPServer(options: UseMCPServerOptions): void {
             boardControl.publishEndpoint(0)
             setBoundPort(0)
         }
-    }, [wanted, appliedPort])
+    }, [wanted, appliedPort, portBack])
+
+    // Started beside a Magerie that was on its way out (a crash, a restart):
+    // move to the port the setting names once that one has let go. Copied
+    // configs and Claude Code sessions already open point there. Only while no
+    // client has reached this server, and never while shell-only: the runtime
+    // file names no port then.
+    useEffect(() => {
+        const port = getMCPTransportRequestedPort()
+        if (boundPort <= 0 || boundPort === port || !agentServerEnabled || !otherMagerieOnPort(port)) return
+        let waited = 0
+        const timer = setInterval(() => {
+            waited += PORT_BACK_CHECK_MS
+            const free = !otherMagerieOnPort(port)
+            if (free || waited >= PORT_BACK_MS) clearInterval(timer)
+            if (free && canMoveMCPTransport()) setPortBack(n => n + 1)
+        }, PORT_BACK_CHECK_MS)
+        return () => clearInterval(timer)
+    }, [boundPort, agentServerEnabled])
 
     // In place. The dev env port is always public.
     useEffect(() => {

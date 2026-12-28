@@ -26,14 +26,9 @@ one source tree removes the skew risk entirely.
 
 - **CMake bundle copy** (both platforms, `BundleCopy_JsBundle_*`): generates
   `Resources/bundle.bin` next to the copied `bundle.js` whenever
-  `js/dist/bundle.js`, bundlec or the app changes, so local Release builds
+  `build/js/bundle.js` (the bundle CMake builds), bundlec or the app changes, so local Release builds
   always carry a loadable bytecode bundle.
-- **Release scripts** (`scripts/release-mac.sh`,
-  `scripts/release-windows.ps1`): regenerate `bundle.bin` fresh from
-  `js/dist/bundle.js`, then delete `bundle.js` from the payload. The
-  loader (`ScriptLoader`) prefers `bundle.js` when present, so pruning it
-  is what switches a shipped app to the bytecode path: dev flows are
-  unaffected by design.
+- `ScriptLoader` prefers `bundle.js` when both files are present.
 
 ## Testing the bytecode path
 

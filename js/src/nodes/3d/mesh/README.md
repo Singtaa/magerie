@@ -11,7 +11,7 @@ per node, kept by `mesh/meshDirectory.ts`, and is saved as a `mesh` asset
 edited: what the replace rule reads). Params hold only the preview camera.
 
 `in-mesh` (optional): an unedited node follows it, and an edit holds the
-node (docs/design/3d-mesh.md 8.4, #1449). A held node keeps its mesh, saved
+node (#1449). A held node keeps its mesh, saved
 with the document, and a changed input waits behind the body's Take Input
 (one undo step). The rule is `followMeshInput` in `mesh/meshDirectory.ts`.
 With the wire gone the node keeps its mesh. A Mesh output dragged to empty

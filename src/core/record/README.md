@@ -1,6 +1,6 @@
 # record/: Record Mode's recorder
 
-Records a take (docs/design/record-mode.md, phase 1): one `.mgr` file, the
+Records a take: one `.mgr` file, the
 board's `.mage` tables as they were at Record plus `take_*` tables, filled
 while the take runs and readable with any SQLite client.
 
@@ -212,8 +212,7 @@ another app (`drag` rows, `input/ExternalDrag.h`) draws the OS's drag
 cursor for its operation over the take's item images, with the count
 badge (`ExportCursor::DrawDrag`); its drop's files come from the take's
 `dropFile` payloads. `StoredPng.h` encodes and decodes the stored-deflate
-PNGs `take_cursors` holds. Design: `docs/design/record-mode.md`, "A drag
-from another app".
+PNGs `take_cursors` holds.
 
 A dialog's answer (`magerie.dialog`: an alert's button, an open's files,
 a save's path, an eyedropper's colour) is a `dialog` input row, written by
@@ -223,7 +222,6 @@ bytes as `dialogFile` payloads as a drop's do. A take that has them (meta
 none shows, each answer reaches the app when the take's clock does, its
 paths in the work folder, so a replayed Save never writes where the take's
 did; an answer the app has not asked for yet holds the clock up to 2 s.
-Design: `docs/design/record-mode.md`, "Headless H5".
 
 A Webpage node's render (a `web` ui note and its PNG payload) answers the
 same way: while a take plays, `magerie.webpage.render` asks the take
@@ -231,7 +229,6 @@ same way: while a take plays, `magerie.webpage.render` asks the take
 at the take's time, copied to its `outPath`; an answer reached first is
 parked, not held, for an ask within 2 s. A video's poster (`webPoster`)
 is written to the work folder at Load and listed by `PostersJson`.
-Design: `docs/design/record-mode.md`, "Headless H4".
 
 With no window to capture (a headless app, `magerie export-take`), the
 export runs on `OffscreenTakeVideo.h`: the app steps the take one frame of
@@ -251,16 +248,14 @@ counts the ones it drew without). A headless app opens no sound output
 (`SoundOutputAllowed`, `runtime/TestConfig.h`), during an export or after.
 Its sound is theirs, pulled each step
 from the engine (`MixClockSound`) into an AAC track (H3); a Webpage node
-draws the take's render (H4). Design:
-`docs/design/record-mode.md`, "Headless export".
+draws the take's render.
 
 A take too big for the screen exports that way from its window too:
 `BackgroundTakeExport.h` starts this app's executable headless with
 `--export-job` at the take's size, forwards its `magerie-export:` status
 lines as the window's export events (`"background":true`, progress among
 them), sends Stop down its stdin, and leaves no file when the child goes
-before it finished. The child's isolation: `docs/design/headless.md`
-section 11.
+before it finished.
 
 ## Rules
 

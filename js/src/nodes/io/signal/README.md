@@ -6,9 +6,8 @@
 
 It is the OUTPUT side of a clip signal subgraph (docs/signal-design.md). Toggle
 Export on it and the wrapper gains a `signal` output whose LABEL is the channel
-name, so **naming a channel is renaming the node**. Since main `2bf595ba` that
-is literally one name: a port's label is derived from the inner node's label on
-every commit, and renaming the port writes through to the node.
+name. **Naming a channel renames the node**. The port takes its label from the
+inner node on every commit. Editing the port label updates that node.
 
 ## The name is the identity
 

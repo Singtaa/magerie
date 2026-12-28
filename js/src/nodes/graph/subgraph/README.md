@@ -28,7 +28,7 @@ See `SubgraphParams`, `PortSlot`, `AssetSlot` in [`node-types/types/paramsGraph.
 
 **Playback (#864).** A wrapper is a time seed when anything inside it is, at any depth (`isTimeSeedNode` / `interiorTimeSeedIds`, nodes/registry): an interior runs only when its wrapper misses the cache, and interior entries are cached under their bare ids, so a playback tick seeds the wrapper AND evicts each moving interior node and each nested wrapper on the way to one (`NativePipelineEngine.subgraphTimeSeeds`). A static Subgraph stays clean on a tick. Pinned by `subgraph-time-seed.test.tsx`, two levels deep.
 
-**On a video (#1060).** The type follows its input (`capabilities.followsInput`): wired from a video into an image slot, the wrapper's image outputs carry that video plus one region step, and the region runs its inside on each frame (`Pipeline::RunRegion`, the copy re-enters it). The board's pass never runs a fed wrapper's inside, and a fed wrapper whose inside moves sits out the Play tick. Design: docs/filters-on-video-design.md. Pinned by `filters-on-video-subgraph.test.tsx`.
+**On a video (#1060).** The type follows its input (`capabilities.followsInput`): wired from a video into an image slot, the wrapper's image outputs carry that video plus one region step, and the region runs its inside on each frame (`Pipeline::RunRegion`, the copy re-enters it). The board's pass never runs a fed wrapper's inside, and a fed wrapper whose inside moves sits out the Play tick. Pinned by `filters-on-video-subgraph.test.tsx`.
 
 ## Files
 

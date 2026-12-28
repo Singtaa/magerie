@@ -1,8 +1,6 @@
 # Frame Node (type `vectorFrame`)
 
-User-facing name **Frame** since #536 (the node accommodates raster + text
-members going forward - see `docs/archive/design/frame-states-design.md`); the internal type
-id stays `vectorFrame`, no document migration.
+The app calls this node **Frame** (#536). Its internal type is `vectorFrame`.
 
 A Figma-Frame-style container for vector work. The frame groups vector
 paths/shapes, exposes them through a bottom-pill hierarchy, and rasterizes them
@@ -134,7 +132,7 @@ size.
 
 ## Animation: two modes, one evaluator seam (#631)
 
-A Frame animates in ONE of two exclusive modes (`docs/frame-keyframes-design.md`):
+A Frame animates in ONE of two exclusive modes:
 
 - **States** (`params.states` + `transitions`, #537-#542): arrangements
   with one spring per transition. Ops in `node-graph/frame/frameStates.ts`,
@@ -360,7 +358,7 @@ params without `_members`; the shadow funnel re-asserts them through
 a document open leaves every Frame empty until a frame edit
 (`js/tests/frame-members-shadow-push.test.tsx`).
 
-Groups as real parents (#993, docs/frame-hierarchy-design.md): when a
+Groups as real parents (#993): when a
 group in the Frame has a rest transform, or a track or state keys one,
 each member carries `groups`, its ancestors outermost first. The raster
 resolves the groups with the members (out of the States stagger, about
@@ -372,7 +370,7 @@ all folders gets no `groups` and takes today's path, byte for byte
 
 ## Files and dependencies
 
-- `keys.ts`: the keys a selected node takes (`keyTable`), data only: the Handbook's keys table is generated from it (`scripts/gen-handbook-keys.mjs`).
+- `keys.ts`: the keys a selected node takes (`keyTable`), data only.
 - `types.ts`: the member shape the sync hands `execute` (`FrameMember`, its anchors, groups and masks).
 - `definition.ts`: node definition, `rasterDimensions`, the raster route
   (`paintVectorRun` / `paintMember`), `buildVideoOutput`, migration.

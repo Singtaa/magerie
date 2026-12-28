@@ -25,8 +25,10 @@ Build authoritative `.mage` document fixtures by running pure JS builders inside
 │        → index.ts looks up __FIXTURE_NAME__ in fixtureRegistry       │
 │          and applies __FIXTURE_OUTPUT_PATH__ as a spec override      │
 │        → runFixture(spec):                                           │
+│            let graph = spec.build()                                  │
 │            createDocument(spec.outputPath, spec.name)                │
-│            handle.updateGraph(spec.build())                          │
+│            graph = (await spec.embedAssets?.(handle)) ?? graph       │
+│            handle.updateGraph(graph)                                 │
 │            handle.save() + handle.close()                            │
 │            magerie.exitApp(0)                                        │
 │        → fixture .mage written to spec.outputPath (override wins)    │
@@ -62,14 +64,26 @@ The override accepts a full file path or a directory (with or without trailing s
 | `avatar-frame` | SDF ring -> Bevel (distance gold path) -> gold albedo -> Material Preview -> Alpha Merge -> Drop Shadow. The #427 dogfood: a transparent, shadowed, lit-gold game-UI frame with no NormalMap in the chain. | #427 |
 | `health-globe` | Diablo-style glossy glass globe over glowing red liquid whose level is one number, in a burnished-gold frame with embossed rivets. The #436 dogfood; shipped nodes only. | #436 |
 | `cast-scene` | A caster casting a fireball at a dummy, from two body files on disk: `CAST_BODY=<caster> CAST_DUMMY=<dummy> ./make-fixture.sh cast-scene --out <folder>/` (a rigged `.glb` or a `.mmesh` each; optional `CAST_BODY_PICTURE` / `CAST_DUMMY_PICTURE`, `CAST_RELEASE` (4); each clip and the hand socket by its role, `CAST_CLIP`, `CAST_IDLE`, `CAST_READY` (the wind-up), `CAST_DUMMY_IDLE`, `CAST_DUMMY_HIT`, `CAST_SOCKET`, else found by the names game exports use (`CAST_ROLES`: Cast or SpellCastDirected, Idle or Stand, and so on), the run saying which it took; `CAST_FILM=<folder>` also writes the film there, every frame through the shot's camera as `frame_NNN.png`, 960 x 540 at 30 fps). A Mesh node each, brought in as a board drop brings a `.glb` (its slot pictures as Image and Material nodes), a dirt ground (Noise, Gradient Map, Material), one Scene node at dusk: the clips, events, keys and effects of the cast. A clip the body lacks is a note; a missing file, Cast clip or socket says what to set. The bodies are the person's own, so the fixture is never built in the repo: `js/tests/cast-scene-fixture.test.tsx` builds it from made stand-ins. | scene |
-| `weapons-board` | The nine held weapons (Greatsword, Ladle, Wand, Spellbook, Shield, Sword, Dagger, Staff, Bow) as live nodes, each alone in a Mesh node wearing its painted picture (`art/weapons/`, read from the repo root) |
+| `weapons-board` | Nine Weapon nodes, each connected to a Mesh. Requires painted textures absent from this checkout. |
 | `villagers-board` | With `MAGERIE_BODY_PARTS=1` only (`body-parts/`): the weapons board, and each kind in a villager's fist at its grip | body |
 | `hold-board` | With `MAGERIE_BODY_PARTS=1` only (`body-parts/`): the rig hold, open and play (a try board): a woman's body built by the body parts' executors at bake time (no part nodes), put on the humanoid skeleton as Use Template Skeleton does, her left hand's middle, ring and little fingers held where a full curl puts them, and a keyed clip, Wave, that opens the hand and swings the arm. The body sits in a Mesh node (a flat skin tone) wired into Mesh 1 of a Skeleton node, Rig, which holds the rig (adoptRig) so its Animate bends the body; both meshes are saved as the nodes' assets. A Text node beside them carries the five steps to try. | body |
 | `subgraph-min` | Smallest document exercising one subgraph boundary each way: SDF circle -> [subgraph: invert] -> blur. Debug the subgraph tech here. | subgraph |
 | `painted-image-stress` | 12 standalone 2048² Image nodes, each with a distinct embedded asset. Not a material recipe: a perf fixture for the AGR P4.4b async-decode open-doc spike check (`MAGERIE_UPDATE_SPIKE_US`, #319). Embeds its PNG blobs via `embedAssets`, the handle-threaded hook on `FixtureSpec`. | #319 |
-| `steam-showcase` | The Steam store-page board (#555): a hand-painted "Sunset Balloon" Image node (four layers of real Paint/Chalk/Airbrush dabs via `headlessPainter.ts`) -> grade / bloom / paper-grain chain -> Export; a poster Frame (vector art around a live picture member fed by the pipeline tail); a Voronoi -> Flood Fill -> Gradient Map stained glass feeding a Video Render; a Timeline + Monitor + Exporter over two external clips; a pencil Flipbook; and a Remove Background on-device node. Action Bar keys 1..0 recall each shot; capture notes in `fixtures/steam-showcase-shots.md`. | #555 |
+| `steam-showcase` | The showcase board includes a painted image and filter chain, a poster Frame, stained glass, a Timeline with two external clips, a Flipbook and a Remove Background node. Action Bar keys 1 through 0 recall each shot. See [Showcase clips](#showcase-clips). | video |
 | `triangle-timeline` | Five timeline cards (1963 to 1980) and a rasterization diagram, each a Frame, on a spine drawn loose on the board with an arrowhead into the diagram. The board for the Frame glide: Right steps through its Frames in year order, and F's fit with nothing selected takes in the loose spine. Built for the Zero to Hero Triangle video. | #848 |
 | `text-stress` | 30 parameter-rich filter/generator nodes in a 6x5 grid, chained head-to-tail. Not a material recipe: the reproducible board for the #561 W1 text-cost measurement (`MAGERIE_FRAME_LOG=1`, the `text=<calls>x/<us>us` bucket). | #561 |
+
+## Showcase clips
+
+The builder records absolute paths to `balloon-clip.mp4` and `festival-clip.mp4`
+in `Movies/Magerie Steam/` under your home directory. Neither clip is included.
+You can supply your own. The board assumes H.264 video with audio at 1920 × 1080
+and 30 fps, at least eight seconds per clip. If you built the board under a
+different home directory, rebuild it to update the paths.
+
+Run `./make-fixture.sh steam-showcase` or `.\make-fixture.ps1 steam-showcase`
+from the repository root. The golden path skips its idle check if the board or
+either clip is missing.
 
 ## Files
 
@@ -149,7 +163,7 @@ Round-trip test lives at `js/tests/fixtures-roundtrip.test.tsx`: for every regis
 - **Pull params from the registry default and override sparingly.** `addNode({ type, params: { … } })` merges over `getDefaultParams()`; spell out only the parameters the fixture wants to fix. Keeps fixtures resilient to default-value tweaks.
 - **Pass bare port IDs to `connect`**, the way the node registry defines them (`"out-image"`, `"in-a"`). The helper handles port-ID prefixing internally; see the "Port ID prefix convention" gotcha below.
 - **Position nodes in a left-to-right reading order** so the graph opens visually parseable. Generators on the left, generators-of-generators in the middle, Material / Export on the right.
-- **Embed assets via `FixtureSpec.embedAssets?(handle)`.** Most fixtures are pure procedural graphs; one that needs image bytes implements `embedAssets` (the runner calls it with the open `DocumentHandle` after `updateGraph`, before `save`) and references them as `assets/<id>` in params. `painted-image-stress` and `steam-showcase` are the worked examples.
+- **Embed assets with `embedAssets(handle)`.** The runner awaits this optional hook before calling `updateGraph` and `save`. Return a graph to replace the one from `build()`, or return nothing to keep it. See `painted-image-stress` for asset writes and `cast-scene` for a replacement graph.
 
 ### Port ID prefix convention (silent-failure gotcha)
 
@@ -166,7 +180,7 @@ add content to a curated document without clobbering what's already there.
 | | Fixture | Populator |
 |---|---|---|
 | Entry | `createDocument(outputPath)` | `openDocumentForEdit(path)` |
-| Graph | replaces (pure `build()`) | reads current, appends |
+| Graph | uses the graph from `embedAssets` if present, otherwise `build()` | reads current, appends |
 | Assets | optional `embedAssets(handle)` | `handle.writeAsset(...)`, e.g. shape textures |
 | Lifecycle | `runFixture(spec)` | owns its own run + `magerie.exitApp` |
 | Registry | `fixtureRegistry` | `populatorRegistry` |

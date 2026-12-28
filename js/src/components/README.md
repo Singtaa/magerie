@@ -2,7 +2,7 @@
 
 > `View`, `Text` and `BodyText` now live in [`../primitives`](../primitives/README.md) and are re-exported here, so `import { View } from "../components"` is unchanged. They moved so `tooltip/` can render without importing this module - see that README for the cycle.
 
-Core UI primitives for Magerie. These are the building blocks used by all higher-level modules (node-graph, explorer, etc.).
+Shared UI primitives and controls for Magerie.
 
 Full catalog with key props and a "which component for which surface" routing table: [docs/ui-components.md](../../../docs/ui-components.md).
 
@@ -74,7 +74,7 @@ Other files: `types.ts` (shape file: type-only re-export hub for every public pr
 
 | Hook | Description |
 |------|-------------|
-| `useOverlayFocus(selfTestId, { refreshHover?, selfFocus? })` | Focus lifecycle for transient overlays (modals, popovers, dialogs). Captures the previously focused element on mount, self-focuses the overlay, and restores prior focus on unmount. **Use this for any new transient overlay** instead of a bare `setFocusByTestId` effect. Otherwise focus is left null on close and board keyboard shortcuts (e.g. Tab opens the Omni menu) stay dead until the next click. Pass `selfFocus: false` when the overlay focuses itself elsewhere (e.g. ContextMenu, once its first layout has placed it). Restore is best-effort: if the prior element already unmounted, focus is simply not restored. Persistent panels that manage their own input focus (e.g. ChatBox) should NOT use it. A modal overlay (a dialog, a right-click menu, Settings) also calls `useModalKeys()` from `keybindings/`, so the board's keys go quiet under it; a node's popover does not. |
+| `useOverlayFocus(selfTestId, { refreshHover?, selfFocus? })` | Focus lifecycle for transient overlays (modals, popovers, dialogs). Captures the previously focused element on mount, self-focuses the overlay, and restores prior focus on unmount. **Use this for any new transient overlay** instead of a bare `setFocusByTestId` effect. Otherwise focus is left null on close and board keyboard shortcuts (e.g. Tab opens the Omni menu) stay dead until the next click. Pass `selfFocus: false` when the overlay focuses itself elsewhere (e.g. ContextMenu, once its first layout has placed it). Restore is best-effort: if the prior element already unmounted, focus is simply not restored. Persistent panels that manage their own input focus should NOT use it. A modal overlay (a dialog, a right-click menu, Settings) also calls `useModalKeys()` from `keybindings/`, so the board's keys go quiet under it; a node's popover does not. |
 
 ## Usage
 
@@ -84,7 +84,7 @@ import { View, Text, Button, Slider, ScrollView } from "../components"
 
 All public types and components are exported from `index.ts`. Do not import from individual files directly. (`magerie-react.ts` re-exports a subset of this surface for app code; it routes through `index.ts`.)
 
-App-level surfaces that look like components but live elsewhere: `PaintToolbar`, `PenLaserToolbar`, `TitleBar`, `ToolGroup` are in `js/src/panels/`; the brush UI is in `js/src/brush-library/`; node parameter controls (`NumberControl`, `SelectControl`, ...) are in `js/src/node-graph/controls/`.
+App-level surfaces that look like components but live elsewhere: `PaintToolbar`, `PenLaserToolbar`, `TitleBar`, `ToolGroup` are in `js/src/panels/`; the brush UI is in `js/src/node-graph/brush/`; node parameter controls (`NumberControl`, `SelectControl`, ...) are in `js/src/node-graph/controls/`.
 
 ## Dependencies
 

@@ -145,9 +145,28 @@ function nodeName(n: VoiceNodeRef | undefined | null): string {
     return n ? `${n.type} node "${n.label}" \`${n.id}\`` : "the empty board"
 }
 
+/** Where on a window a place is, in words: "top left", "middle left", "middle", "bottom middle". */
+export function windowRegion(u: number, v: number): string {
+    const col = u < 1 / 3 ? "left" : u > 2 / 3 ? "right" : ""
+    const row = v < 1 / 3 ? "top" : v > 2 / 3 ? "bottom" : ""
+    if (!row && !col) return "middle"
+    return `${row || "middle"} ${col || "middle"}`
+}
+
+/** A box on a window, 0 to 1, as the note says it. */
+export function windowBox(box: { x0: number; y0: number; x1: number; y1: number }): string {
+    const r = (lo: number, hi: number) => hi - lo < 0.005 ? lo.toFixed(2) : `${lo.toFixed(2)}-${hi.toFixed(2)}`
+    return `x ${r(box.x0, box.x1)}, y ${r(box.y0, box.y1)} of the window (${windowRegion((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)})`
+}
+
 function actText(mark: VoiceMark): string {
     const a = mark.act
     if (!a) return "nothing pointed at"
+    if (a.window) {
+        const name = a.window.title ? `${a.window.app} "${a.window.title}"` : a.window.app
+        const verb = a.kind === "circle" ? "circled" : a.kind === "underline" ? "underlined" : a.kind === "point" ? "pointed the laser at" : "traced"
+        return `${verb}${a.kind === "point" ? "" : " with the laser"} in ${name}, ${windowBox(a.window.box)}`
+    }
     const node = a.place !== undefined && a.kind !== "open" ? `${a.place} of ${nodeName(a.node)}` : nodeName(a.node)
     const covered = a.spots?.length ? a.spots.map((s) => nodeName(s.node)).join(" and ") : node
     switch (a.kind) {
@@ -184,6 +203,7 @@ export function footnote(mark: VoiceMark): string {
     const spots = a.spots?.length ? a.spots.map((s) => ` ${spotText(s, a.kind === "circle" || a.kind === "trace" || a.kind === "underline", named(s))}`).join("") : ""
     // In an editor: what it was on there; its points are on no board.
     if (a.place !== undefined) return `${said}: ${actText(mark)}${when}.${tool}${a.detail ? ` ${a.detail}` : ""}`
+    if (a.window) return `${said}: ${actText(mark)}${when}.`
     const near = !a.node && a.near ? ` Nothing under it; the nearest node is ${nodeName(a.near.node)}, ${a.near.side}.` : ""
     // On no picture: a laser's loop or line by its board points, else the press's.
     const onBoard = !spots && a.path && a.path.length > 1 ? a.path : null

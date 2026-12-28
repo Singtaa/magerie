@@ -6,19 +6,10 @@ canonical source of truth for graph topology, replacing the JS-side
 `GraphModel`, `DependencyGraph`, and the topology indices formerly
 embedded in the JS `PipelineEngine`.
 
-**Status: G0–G5b landed (storage authority only).** Native storage,
-indices, validation, and subscriptions live behind `magerie.graph.*`.
-The JS-side shadow (`js/src/graph-model/nativeShadow.ts`) flows
-every commit through the native handle synchronously: native is
-the parallel storage authority. **React state remains the JS input
-directly** (no native-derive). The "render-authority flip"
-originally planned for G5b is deferred: when reattempted, the
-native→JS merge will be a fresh, narrowly-scoped contract rather
-than the previous shape. The pipeline wire-up has shipped: #141
-P3-P5 landed, the JS `PipelineEngine.ts` was deleted (P5c,
-`e0106717`), and `NativePipelineEngine.ts` + the native Pipeline
-scheduler read topology from the bound GraphCore handle instead of
-via `setGraph(nodes, connections)`.
+Access storage, indices, validation and subscriptions through `magerie.graph.*`.
+`js/src/graph-model/nativeShadow.ts` forwards each commit to the native handle
+synchronously. React reads JS state. The native pipeline scheduler reads topology
+from the bound GraphCore handle (#141).
 
 ## Why The Model Lives Native
 
@@ -229,12 +220,8 @@ The native↔JS contract is split by responsibility:
   reads/writes `NodeData` + `ConnectionData` shapes via the JS
   document layer for now; native serialization can be added
   alongside G2 or deferred to its own follow-up.
-- **Pipeline scheduler.** #141 P3-P5 shipped: the JS
-  `PipelineEngine.ts` was deleted (P5c, `e0106717`);
-  `NativePipelineEngine.ts` is a thin shim, and the native scheduler
-  reads topology directly through the bound GraphCore handle
-  (`BindGraph`). It reaches the indices through the same handle, not
-  through its own copy.
+- **Pipeline scheduler (#141).** `NativePipelineEngine.ts` connects the native
+  scheduler to GraphCore through `BindGraph`.
 - **Change-key hints (#155).** `SetNodeParams(id, json, keys)` lets subscribers scope invalidation; the pipeline's dirty stamps consume it.
 
 ## Rules

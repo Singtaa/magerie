@@ -13,7 +13,7 @@
 
 Signal-driven params: Houdini's CHOP, TouchDesigner's channel, After Effects' audio-to-keyframes. Motivating case: a screencast graphic that appears whenever the narrator speaks.
 
-Nothing new at the bottom of the stack: executors get `context.time`, params are drivable through `in-param-*` ports (#465 K0), both native engines interpolate per-clip `transformKeys` every frame. Missing: *a function of time* on a wire, computed once, agreed on by preview, scrub and export.
+Nothing new at the bottom of the stack: executors get `context.time`, params are drivable through `in-param-*` ports, both native engines interpolate per-clip `transformKeys` every frame. Missing: *a function of time* on a wire, computed once, agreed on by preview, scrub and export.
 
 ## What stops the obvious approach
 
@@ -45,7 +45,7 @@ interface SignalChannel {
 ### Clocks
 
 - Channel time is **timeline time**: a clip subgraph's channel is decoded over the clip's source window and placed at its `timelineStart` ([Clip channels](#clip-channels)).
-- A channel through a wired signal port keeps its producer's time base (an Animation Curve, or an Audio Level reading a board file, starts at 0). Audio Level's `offset` param exists for that path; on the clip-subgraph path it is dead and hidden.
+- A channel through a wired signal port keeps its producer's time base (an Animation Curve, or an Audio Level reading a board file, starts at 0). Audio Level exposes `offset` even inside a clip subgraph.
 
 ## The port type
 
@@ -70,28 +70,21 @@ interface SignalChannel {
 
 `magerie.video.audioEnvelope(path, startSec, durationSec, hz, mode, cb)`, mode `peak` or `rms`, async. `cb` gets `number[]` of length `ceil(durationSec * hz)`, each 0..1; `[]` for no audio track; `null` for a failed decode (file missing or unreadable, reader error).
 
-- A failure is never cached; the engine logs the failing step. `js/src/video/audioReads.ts` asks again after 250 ms, 1 s and 4 s (re-running the consumers), then on the next lookup after 4 s, and never stores a failure as "no audio" (#901).
+- A failure is never cached; the engine logs the failing step. `js/src/video/audioReads.ts` asks again after 250 ms, 1 s and 4 s (re-running the consumers), then on the next lookup after 4 s, and never stores a failure as "no audio".
 - `GetAudioPeaks` plus a window and RMS, same decoders (`DecodeAudioPeaks` on Apple, `DecodeAudioPeaksWin` on Windows), one answer type (`IVideoEngine::AudioRead`), one engine-side cached read, one JS cache policy: a failure means the same for the waveform and the signal.
-- The low-priority background queue (never the shared TaskQueue: a long source's full-file PCM decode runs for minutes, and once starved thumbnails and autosave, #419 V1d), the alive-guarded main-thread callback, the content-addressed cache (answers only, window and mode in the key).
+- The low-priority background queue (never the shared TaskQueue: a long source's full-file PCM decode runs for minutes, and once starved thumbnails and autosave), the alive-guarded main-thread callback, the content-addressed cache (answers only, window and mode in the key).
 - One decode per `(path, window, hz, mode)`, never per frame, and no `await`: a JS cache in front, a miss returns an empty channel, the landing marks the consumer dirty ([The async decode](#the-async-decode-and-why-the-first-slices-approach-does-not-survive)).
 
-**`peak` is the NODE default; the Speech Gate preset asks for `rms`.** Peak keeps the transients that make speech read as speech (right for shaping by hand), but its NOISE FLOOR is high, and a gate must get under the floor to close. On a real narration (`Oakhaven.mp3`, 3 minutes):
-
-| | peak | rms |
-|---|---|---|
-| 10th percentile | **0.133** | 0.052 |
-| median | 0.482 | 0.175 |
-| 95th percentile | 0.935 | 0.341 |
-
-- In peak only 26 of 450 windows fall below the stock gate's close point of 0.10: the gate opened in the first second and never shut. The reported symptom (the video still showing where the audio has a gap) was this, never a gap in the timeline.
+The Audio Level node defaults to `peak`. Speech Gate uses `rms`. Brief spikes in
+background noise can keep peak levels above the gate's closing threshold.
 
 ### The threshold comes from the material
 
 - An absolute threshold works only where the recording's noise floor happens to sit below it.
-- `autoGateThreshold` (`js/src/signal/`) opens a quarter of the way from the channel's own 10th to its 90th percentile, hysteresis half of that. Oakhaven in RMS: threshold 0.114, close point 0.083; pauses at 0.006, speech at 0.12 and up.
+- `autoGateThreshold` (`js/src/signal/`) opens a quarter of the way from the channel's own 10th to its 90th percentile, hysteresis half of that.
 - Spread under 0.05 (not separable): the absolute 0.15/0.05, which answers the degenerate cases on its own: silence and room tone stay shut, constant speech stays open.
 - ON by default (`auto`); manual Threshold and Hysteresis hide behind it.
-- Pins: `js/tests/signal-auto-gate.test.tsx`, including `fixtures/video/speech-room-tone.wav` (`scripts/make-speech-gate-fixture.mjs`). Its room crackles above the old close point and its speech never reaches 0.15, so only RMS plus the derived threshold gate it. The real file is an opt-in local check: `MAGERIE_OAKHAVEN=<path>`.
+- Pins: `js/tests/signal-auto-gate.test.tsx`, including `fixtures/video/speech-room-tone.wav` (`scripts/make-speech-gate-fixture.mjs`). Its room crackles above the old close point and its speech never reaches 0.15, so only RMS plus the derived threshold gate it.
 
 ## Shaping
 
@@ -206,8 +199,8 @@ A binding on a channel with no contributors is **inert, not zero**: the field fa
 
 - v1's Audio Level `await`ed the decode, parking the node through suspend/resume. A child-graph interior can't park: `RunChildGraphInterior` runs it synchronously and reads its outputs, so a parked interior produces nothing.
 - Back to what the original design review recommended and v1 overrode: **a JS-side cache in front of the native call.** A miss starts the decode and returns an empty channel; on landing the owning timeline is marked dirty and the pass reruns with the cache warm.
-- A synchronous-lookup layer over the native cache's `(path, window, hz, mode)` key, so steady state has no async at all; the waveform pill's peaks cache has the same shape (#415 A3).
-- Honest cost: a clip subgraph's first evaluation shows the graphic as if the narrator were silent, for the decode's duration. Blocking the interior instead would freeze the board; the second pass is correct and stays correct.
+- A synchronous-lookup layer over the native cache's `(path, window, hz, mode)` key, so steady state has no async at all; the waveform pill's peaks cache has the same shape.
+- While the audio decodes, Audio Level returns `EMPTY_CHANNEL`. It leaves the graphic's static opacity in place until samples are available.
 
 ### The landing has to EVICT, not just mark dirty
 
@@ -216,7 +209,7 @@ A binding on a channel with no contributors is **inert, not zero**: the field fa
 1. **The envelope landing.** The cache is **content-addressed** and a landing changes no input or param, so `markNodeDirty` alone cache-hits back to the stale empty channel forever. The landing calls `invalidateNodeOutput` (`cacheEvictByNode` + the dirty mark), as anything landing asynchronously must: out-of-band means "the answer changed without the inputs changing".
 2. **The resolved-graph map (`SIGNAL_GRAPHS_STATE_KEY`).** `setNodeInstanceState` writes it without dirtying the node, yet it changes the output. On load the first resolve is EMPTY by design (the child-graph mirror isn't armed on the first pipeline push; `resolveSignalGraphs`: "not mirrored yet; the next sync picks it up"), and the next sync wrote the right map into a node that never ran again: every binding inert at every time. The symptom: the playhead at an audio gap, and the Video Monitor still showing the video clip. The push now invalidates when the map changes: instance state looks like a write and behaves like an input.
 3. **The resolve has to RUN, not just invalidate when it does.** It ran only in `setPipelineGraph`, on a TOPOLOGY change, but applying a Speech Gate and binding a field are `tracks` param changes: on a fresh board the map stayed empty through the whole workflow. The symptom: the signals workflow worked once, then not until the video clip was disconnected and dragged back in: a disconnect IS a topology change. Deterministic, not a race: 0 out of 10 before, 10 out of 10 after. A `tracks` change now re-resolves, as a `layers` change already synced an image node's filter graph "without a full setPipelineGraph" in the same switch.
-4. **The map has to carry CONTENT, not just ids.** `childGraphId`, `inNodeId`, `outNodeId` and `name` survive an interior edit, so a retuned Gate left the map byte-identical. It now carries the interior's content hash (`token`, `computeFilterChainHash`, written for #440: a bake's stale cue keyed on `filters.join(",")` missed exactly this).
+4. **Include content in the map.** Editing the Gate can leave node and port IDs unchanged. Use the interior's content hash (`token`, from `computeFilterChainHash`) to detect edits.
 
 Found by a test driving the real seam: every unit pin around the cache and channel was green while the feature was dead end to end.
 
@@ -233,7 +226,7 @@ The second lap is the feature's only cost to a graph at rest, and it runs while 
 
 Pinned by `js/tests/signal-redirty-cost.test.tsx`, WORK first:
 
-- The lap's heap blocks (`magerie.jsAllocationCount`, #684): 82,398 on every lap, 15.26 per composition step, budget 15.75; the mildest lowering injury (one more object per step, #656) is 16.26. A count doesn't move with load, so it can sit tight.
+- The lap's heap blocks (`magerie.jsAllocationCount`): 82,398 on every lap, 15.26 per composition step, budget 15.75; the mildest lowering injury (one more object per step) is 16.26. A count doesn't move with load, so it can sit tight.
 - Time: a loose 600 ms backstop for a slowdown that allocates nothing. The reported figure is the best of several identical laps, but the assertion shares a 10,000-test parallel suite, and a tight one flakes (red once at 250 ms while measuring 32 ms in isolation). It catches a return to re-running the timeline the expensive way, measured below at about a second.
 
 ## Applying a subgraph
@@ -255,7 +248,7 @@ Alt-drag a subgraph node from the board onto the timeline:
 
 ### Dropping onto an EMPTY timeline: whose zoom wins
 
-An empty composition has no duration, so the fit divides by one second and the view rests at `MAX_PX_PER_SEC`: three minutes of audio landing there is ~72,000 px of clip (#647). So a clip landing on an empty timeline fits the view, but only when there's no zoom to lose:
+An empty composition has no duration, so the fit divides by one second and the view rests at `MAX_PX_PER_SEC`: three minutes of audio landing there is ~72,000 px of clip. So a clip landing on an empty timeline fits the view, but only when there's no zoom to lose:
 
 | What was there | What happens when a clip lands |
 |---|---|
@@ -330,7 +323,7 @@ Not free: the FIRST Audio Level run emits an unusable channel while the decode i
 ### Proving it in pixels needs a liveness gate
 
 - Point 4's pixel tests nearly couldn't fail: `previewRedAt` reads back until two consecutive samples agree, and an undecoded session holds a black frame, so black equals black and a confident 0 comes back. Every "graphic hidden" assertion passed for free; every "graphic visible" one flaked in a full-suite run.
-- `composeCount` (#475) is the gate: it counts frames that LANDED in the session texture, so passing its pre-seek value proves the sampled frame was composed for `t`. Windows reported it; **Mac didn't**, and skipped the gate. Mac does now (`AppleVideoEngine.Tick`, where the pixels land), which also un-skipped the half of `video-compose-quantization.test.tsx` that had been Windows-only since #475.
+- Record `composeCount` before seeking. Wait for it to increase so that the test reads a newly composed frame.
 - The `docs/verification-playbook.md` rule again: a value can be read *too early* as well as *too late*, and when the early reading equals the expected one, the test is decoration.
 
 ## What this needs that does not exist yet
@@ -339,7 +332,7 @@ Built for this, all landed (the Subgraph node and its port UI are separate work)
 
 1. **A `video`-typed exportable primitive** (`js/src/nodes/io/clipMedia/`): a subgraph's audio input. Beside `color`, `image`, `boolean`, `number`, `text` (those with `getExportablePortInfo` in `js/src/nodes/io/`): an addition in `nodes/io/`, not a subgraph change, since the mechanism "lets future node domains (video, audio) register their own primitives without touching core board code" (`exportedPrimitives.ts`).
 2. **A `signal`-typed exportable primitive** (`js/src/nodes/io/signal/`): a signal output, and a home for the channel NAME. Both get the capability-driven Export badge ([Every gesture needs its inverse](#every-gesture-needs-its-inverse-and-every-state-needs-to-be-visible)).
-3. **Output port rename**, the naming UI (main `2bf595ba`): a port's label derives from the inner node's on every commit, and a rename on the wrapper writes through. Before, the slot copied the name once at creation, so "naming a channel is renaming the node" was two strings that happened to start equal: renaming Clip Audio and Narration inside a Speech Gate did nothing to the wrapper.
+3. **Output port rename**. Each commit takes the wrapper port label from the inner node. Editing the wrapper label renames the inner node.
 
 Pinned by `js/tests/signal-channel-rename.test.tsx`:
 
@@ -356,19 +349,6 @@ Pinned by `js/tests/signal-channel-rename.test.tsx`:
 - **`volume` is still not a bindable field:** it needs `volumeRamps`, a different lowering than `transformKeys`.
 - **No per-frame audio decode, ever:** one decode per `(path, window, hz, mode)`.
 
-## Known cost (not this feature)
+## Timeline waveforms
 
-Dropping a long audio source on a timeline was very slow, and looked like a signal problem; measured on this branch and on `main` at the same commit, identically:
-
-| What | Number |
-|---|---|
-| Resting zoom of an EMPTY timeline | 400 px/s (the fit divides by `max(compDuration, 1)` and clamps to `MAX_PX_PER_SEC`) |
-| A 3:00 clip landing into that zoom | 72,000 px wide |
-| `WaveformBars` at that width | 36,000 Views, ~1.0 s per render |
-| The same at 18,000 px | 9,000 Views, ~215 ms |
-
-**Both halves FIXED on this branch** (`7aa7c60a`; it blocked any use of the feature):
-
-- `WaveformBars` is culled to the visible window (as the filmstrip beside it always was), and the empty -> non-empty transition fits the view.
-- After: 4 px/s, a 720 px clip, ~260 bars; the waveform layer's build with Oakhaven.mp3's real peaks: 20 ms -> 6 ms.
-- #647 carries the numbers (closed when this branch merged, ae17a955).
+`WaveformBars` draws the visible part of a clip. The timeline fits the view when the first clip arrives.

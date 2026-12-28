@@ -7,7 +7,7 @@
 
 namespace magerie {
 
-// True in a development build (CMake MAGERIE_DEV_BUILD, agent plan item 20).
+// True in a development build (CMake MAGERIE_DEV_BUILD).
 // Defined in TestConfig.cpp, the one includer of the generated
 // MagerieDevBuild.h, so flipping the option recompiles one file.
 bool IsDevBuild();
@@ -16,11 +16,11 @@ bool IsDevBuild();
 struct TestConfig {
     bool testMode = false;           // --test flag present
     // --headless: outside --test, the app runs with no window at all
-    // (HeadlessApp(), docs/design/headless.md): no Dock icon, no menu bar,
+    // (HeadlessApp()), with no Dock icon or menu bar,
     // never activated, the board rendered offscreen. Mac test runs keep their
     // AppKit and Metal host but leave its window unordered by default.
     bool headless = false;
-    // Mac only: the unattended screen slot opts in to real AppKit sheets.
+    // On macOS, opt in to a visible window for native sheet tests.
     bool macNativeSheetTests = false;
     bool WindowlessMacTest() const { return testMode && !macNativeSheetTests; }
     // Headless only: the document to open (the first argument ending in
@@ -33,17 +33,11 @@ struct TestConfig {
     int viewportWidth = 1280;
     int viewportHeight = 800;
     float viewportScale = 2.0f;
-    // Set by a platform entry that has a headless host and runs this launch
-    // with no window (main.mm, HeadlessHost.mm): only the Mac so far. Parse
-    // never sets it, so on Windows --headless still changes nothing until
-    // slice 2 builds a host.
+    // Set by the platform entry point when it starts the headless host.
     bool headlessHost = false;
     bool HeadlessApp() const { return headlessHost; }
-    // --light (`magerie run --light`): a headless app that
-    // never touches the graphics card, so a light check skips the PC's GPU
-    // queue (D:/box-busy). On Windows its Direct3D device is WARP, the CPU
-    // rasterizer: everything still runs, slower. The Mac has no queue and no
-    // CPU Metal device, so there it changes nothing.
+    // --light selects the WARP software rasterizer for headless Direct3D
+    // on Windows. It has no effect on Metal.
     bool light = false;
     // --export-job=<dir>: a headless app that is a windowed app's background
     // export of a take too big for its screen (record/BackgroundTakeExport.h):

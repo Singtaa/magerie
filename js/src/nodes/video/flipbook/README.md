@@ -1,9 +1,8 @@
 # Flipbook Node
 
-Frame-by-frame hand-drawn animation node (#469). Design record:
-docs/handdrawn-animation-design.md.
+Frame-by-frame hand-drawn animation node (#469).
 
-- **`keys.ts`** - the keys a selected node takes (`keyTable`), data only: the Handbook's keys table is generated from it (`scripts/gen-handbook-keys.mjs`).
+- **`keys.ts`** - the keys a selected node takes (`keyTable`), data only.
 - **`definition.ts`** - node schema (category INPUT): `Background` image input
   (`in-background`, edit-time rotoscoping aid, never composited into output),
   `Frames` imageArray input (`in-frames`: read ONLY by the explicit

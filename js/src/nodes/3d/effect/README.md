@@ -1,6 +1,6 @@
 # nodes/3d/effect/
 
-The Effect node's definition (docs/design/effect-node.md, E1): one effect, a
+The Effect node's definition: one effect, a
 fireball or a hit burst, its emitters and light. The effect lives in the
 native engine (`magerie.effect`), one per node, kept by
 `effect/effectDirectory.ts`, and is saved as an `effect` asset

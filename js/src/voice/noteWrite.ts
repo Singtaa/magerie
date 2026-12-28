@@ -10,7 +10,7 @@ import { tried } from "./guard"
 import { footnote } from "./join"
 import { voiceStrokeLine } from "./trackQuery"
 import { keepVoiceNote } from "./notes"
-import type { RecordedVoiceNote, TrackRecording, VoiceAct, VoiceMark, VoiceShot, VoiceTrack, VoiceTrackPicture } from "./types"
+import type { RecordedVoiceNote, TrackRecording, VoiceAct, VoiceMark, RecordedWindow, VoiceShot, VoiceTrack, VoiceTrackPicture, VoiceTrackWindow } from "./types"
 
 /** Strokes the note gives inline; the track has them all. */
 const STROKES = 60
@@ -51,6 +51,7 @@ function writeVoiceNote(n: number, dir: string, r: RecordedVoiceNote): { text: s
     const fs = magerie.fs
     const pictures: VoiceTrackPicture[] = []
     const byStroke = new Map<number, string>()
+    const zoomOf = new Map<number, string>()
     for (const s of r.recording.laser) {
         if (!s.shot) continue
         const path = fs.join(dir, `laser-${s.id}.png`)
@@ -58,6 +59,11 @@ function writeVoiceNote(n: number, dir: string, r: RecordedVoiceNote): { text: s
         byStroke.set(s.id, path)
         const node = s.points.find((p) => p.node)?.node
         pictures.push({ path, t: s.shot.t, stroke: s.id, ...(node ? { node } : {}) })
+        const big = s.shot.zoom?.()
+        const zoom = fs.join(dir, `laser-${s.id}-zoom.png`)
+        if (!big || !fs.writeFileBuffer(zoom, big.slice().buffer as ArrayBuffer).ok) continue
+        zoomOf.set(s.id, zoom)
+        pictures.push({ path: zoom, t: s.shot.t, stroke: s.id, zoom: true })
     }
     // What each mark line adds: the stroke it was (whose line has it all), or its picture.
     const byMark = new Map<number, string>()
@@ -75,12 +81,15 @@ function writeVoiceNote(n: number, dir: string, r: RecordedVoiceNote): { text: s
         pictures.push({ path, t: shot.t, mark: m.n, ...(m.names ? { node: m.names.id } : {}) })
     }
 
+    const over = r.window ? keepWindow(dir, r.window) : undefined
     const track: VoiceTrack = {
         version: 1, note: n, board: r.board, recordedAt: r.recordedAt, durationMs: Math.round(r.durationMs),
         words: r.words,
         nodes: r.recording.nodes,
         cursor: r.recording.cursor,
-        laser: r.recording.laser.map(({ shot: _shot, ...s }) => (byStroke.has(s.id) ? { ...s, picture: byStroke.get(s.id) } : s)),
+        laser: r.recording.laser.map(({ shot: _shot, ...s }) => ({
+            ...s, ...(byStroke.has(s.id) ? { picture: byStroke.get(s.id) } : {}), ...(zoomOf.has(s.id) ? { zoom: zoomOf.get(s.id) } : {}),
+        })),
         media: r.recording.media,
         acts: r.acts.filter((a) => a.kind !== "hover"),
         marks: r.marks.map((m) => {
@@ -88,23 +97,55 @@ function writeVoiceNote(n: number, dir: string, r: RecordedVoiceNote): { text: s
             return { n: m.n, word: m.word, t: m.t, act: m.act?.kind ?? null, node: m.names?.id ?? null, ...(stroke !== undefined ? { stroke } : {}) }
         }),
         pictures,
+        ...(over ? { window: over } : {}),
     }
 
     const talk = !r.talk ? "" : r.talk.after ? ` Part of a talk: it goes on from note ${r.talk.after}.` : " Part of a talk: more may follow."
-    const header = `Voice note ${n}, board "${r.board}", recorded ${r.recordedAt}, ${(r.durationMs / 1000).toFixed(1)} s.${talk}`
+    // notes.ts knows a note over a window by this line.
+    const place = over ? `over the window ${over.title ? `${over.app} "${over.title}"` : over.app} (${over.width}x${over.height} points), board "${r.board}"` : `board "${r.board}"`
+    const header = `Voice note ${n}, ${place}, recorded ${r.recordedAt}, ${(r.durationMs / 1000).toFixed(1)} s.${talk}`
     const strokes = track.laser.length ? [[
         "Laser strokes, each with the words round it:",
         ...track.laser.slice(0, STROKES).map((s) => voiceStrokeLine(track, s)),
         ...(track.laser.length > STROKES ? [`${track.laser.length - STROKES} more strokes: in the track (--over, --track).`] : []),
     ].join("\n")] : []
-    const text = [header, ...noteSections(r.text, r.marks, r.changes, byMark), ...strokes].join("\n\n")
+    const window = over ? [windowLines(over)] : []
+    const text = [header, ...noteSections(r.text, r.marks, r.changes, byMark), ...strokes, ...window].join("\n\n")
     const plain = [
         header,
         r.text.replace(/\[\d+\]/g, ""),
         ...(r.changes.length ? [["Changed while talking:", ...r.changes].join("\n")] : []),
         ...strokes,
+        ...window,
     ].join("\n\n")
     return { text, plain, track }
+}
+
+/** The window's video and each app's events into the note's folder (the video
+ *  now, or once it is written); what the track says of the window. */
+function keepWindow(dir: string, w: RecordedWindow): VoiceTrackWindow {
+    const fs = magerie.fs
+    const video = w.video ? { path: fs.join(dir, "window.mp4"), ...w.video } : undefined
+    if (video) w.keepVideo(video.path)
+    const apps = (w.link?.apps ?? []).map(({ tmp, ...a }, i) => {
+        const file = fs.join(dir, `app-${i + 1}.jsonl`)
+        fs.rename(tmp, file)
+        return { ...a, file }
+    })
+    return { ...w.info, ...(video ? { video } : {}), ...(apps.length ? { apps } : {}), ...(w.link?.answers.length ? { answers: w.link.answers } : {}) }
+}
+
+/** What an agent needs to read a note over a window: nothing else tells it
+ *  (the connect skill does not, as few notes are). */
+function windowLines(w: VoiceTrackWindow): string {
+    return [
+        "The person talked over another app's window, not the board: every place is on that window, x y 0 to 1 from its top left. Work on what the window shows (its project's files, say), and say first in a line what you took them to mean.",
+        ...(w.video ? [] : ["No video of the window was written: the pictures above are what it showed."]),
+        ...(w.apps ?? []).map((a) =>
+            `${a.name}${a.origin ? ` (${a.origin})` : ""} sent ${a.events} event${a.events === 1 ? "" : "s"} while they talked${a.full ? " (more than a note keeps: the rest were dropped)" : ""}: ${a.file}, one JSON a line, t on this note's clock (ms).`),
+        ...(w.answers?.some((a) => a.why === "ring" && a.hits?.length)
+            ? ["What a stroke went round is ranked by the share of the loop each thing covers. A word that names a kind (\"this leaf\") means the hit of that kind, whatever its share; with none, the largest that is whole. Say which you took, and ask when two are close."] : []),
+    ].join("\n")
 }
 
 /** `r` with its words and nothing else. */

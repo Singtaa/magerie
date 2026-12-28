@@ -1,9 +1,9 @@
 # effect/
 
-The Effect node's data side (design: `docs/design/effect-node.md`). The
+The Effect node's data side. The
 effect is native: `src/core/effect/`, reached as `magerie.effect`
 (`magerie-effect.d.ts`) by an effect id. This folder keeps one effect per
-Effect node; it has no UI (the ops as undo steps are `effect-editor/`).
+Effect node. `js/src/node-graph/effect/effectOpStep.ts` records undo steps.
 
 ## Contents
 

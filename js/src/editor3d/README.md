@@ -1,15 +1,13 @@
 # editor3d/
 
-Pieces the 3D editors share (the Scene node design, section 11, on Mac
-003's scene branch): the Mesh editor's parts and the Scene editor's nodes. Tier 7, a
-feature. Depends on `components/`, `theme/` and `voice/` only; it knows nothing of
-meshes or scenes.
+The Mesh and Scene editors share these components. They depend on
+`components/`, `theme/` and `voice/`.
 
 ## Voice Notes
 
 `useVoiceSurface(options)` (`voiceSurface.ts`): while the editor is mounted, a
 Voice Note's acts and strokes in there are its own (`voice/`'s
-`setVoiceSurface`, docs/design/voice-notes.md 10.2i). The editor gives its
+`setVoiceSurface`). The editor gives its
 node, its name, the tool in hand, its panes and, when it can name what is under
 a stroke, `pick`. It puts the handlers returned on its views and on the
 laser's overlay, whose events reach nothing under it.

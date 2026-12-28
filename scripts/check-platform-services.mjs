@@ -6,7 +6,7 @@
 //   - HasPlatform: the update-feed token only (Sparkle asks before install).
 //   - Platform(): only the three views read it, so each service has one
 //     spelling: GetFileSystem(), GetUpdater(), GetDialogs(), GetInference(), GetClipboard(),
-//     GetWebpageRenderer(), GetSpeech(),
+//     GetWebpageRenderer(), GetSpeech(), GetVoiceWindow(),
 //     the engine factories CreateVideoEngine(), CreateTerminalEngine(),
 //     and the headless-export flag's BackgroundTakeExport::Available().
 //   - SetPlatformHiddenForTests: the test bindings that pin the fallbacks.
@@ -28,9 +28,9 @@ const RULES = [
     { re: /\bHasPlatform\s*\(/, allowed: ["src/core/updater/FeedToken.cpp"],
       fix: "call the service's view (GetFileSystem() etc.): before install it fails loudly, which is the point" },
     { re: /(?<![\w:.>])Platform\s*\(\s*\)/, allowed: ["src/core/fs/FileSystem.cpp", "src/core/updater/Updater.cpp", "src/core/dialogs/DialogProvider.cpp", "src/core/inference/InferenceRuntime.cpp", "src/core/clipboard/Clipboard.cpp",
-        "src/core/video/VideoEngineFactory.cpp", "src/core/terminal/TerminalEngine.cpp", "src/core/webpage/WebpageRenderer.cpp", "src/core/voice/SpeechEngine.cpp",
+        "src/core/video/VideoEngineFactory.cpp", "src/core/terminal/TerminalEngine.cpp", "src/core/webpage/WebpageRenderer.cpp", "src/core/voice/SpeechEngine.cpp", "src/core/voice/VoiceWindow.cpp",
         "src/core/record/BackgroundTakeExport.cpp"],
-      fix: "reach a service through its one view: GetFileSystem(), GetUpdater(), GetDialogs(), GetInference(), GetClipboard(), GetWebpageRenderer(), GetSpeech(), CreateVideoEngine(), CreateTerminalEngine() or BackgroundTakeExport::Available()" },
+      fix: "reach a service through its one view: GetFileSystem(), GetUpdater(), GetDialogs(), GetInference(), GetClipboard(), GetWebpageRenderer(), GetSpeech(), GetVoiceWindow(), CreateVideoEngine(), CreateTerminalEngine() or BackgroundTakeExport::Available()" },
     { re: /\bSetPlatformHiddenForTests\s*\(/, allowed: ["src/core/scripting/bindings/UpdaterBindings.cpp"],
       fix: "only the test bindings that pin the before-install fallbacks hide the services" },
 ]

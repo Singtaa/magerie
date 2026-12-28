@@ -82,14 +82,9 @@ const result = importPackage(pkg, { dropPosition: { x: 100, y: 200 } })
 
 ## Asset Transport (Phase 1)
 
-The client-side asset helpers (`assets.ts`) provide the upload/fetch layer
-for content-addressed blobs:
+`assets.ts` provides base64 conversion and a local fetch cache.
 
-- **`base64Encode`**: binary to string for JSON-wrapped upload. A thin
-  wrapper over native `magerie.crypto.base64Encode` (#606): ~6 ms/MB against
-  ~180 ms/MB for the chunked JS encoder it replaced, and 52 s/2 MB for the
-  quadratic one before that. Its async twin `base64EncodeAsync` went with its
-  last caller, the chat send-time capture (2026-10-13). Accepts `Uint8Array` as well as `ArrayBuffer`, honouring a view's byteOffset.
+- `base64Encode` accepts an `ArrayBuffer` or `Uint8Array` and calls `magerie.crypto.base64Encode` (#606).
 - **`base64Decode`**: string back to binary, still pure JS, deliberately:
   going native would change the return type to `ArrayBuffer | null`, since the
   binding rejects input it dislikes. Takes PRE-CLEANED input only; whitespace,
@@ -97,21 +92,8 @@ for content-addressed blobs:
   Untrusted input decodes through the binding instead.
   `crypto-base64.test.tsx` pins the known answers, the view seam, the decoder
   contract, and a ceiling on each path.
-- **`fetchAsset(hash, cb)`**: GETs the blob (uses local cache, ~64 entry LRU)
-- **`clearAssetCache()`**: resets the in-memory cache
-
-The server side (`api/src/routes/assets.ts`) implements four endpoints:
-
-```
-POST /v1/assets/check      (auth)   { hashes } → { needsUpload }
-PUT  /v1/assets/{hash}     (auth)   upload blob, server verifies hash
-GET  /v1/assets/{hash}     (public) blob, edge-cached (immutable)
-GET  /v1/assets/{hash}/thumb (public) thumbnail blob
-```
-
-Blobs live in R2 at `sha256/{hash}` (and `sha256/{hash}.thumb` for thumbnails).
-Metadata lives in D1 table `assets`. Since the URL is the content hash, GET
-responses are cached at the edge with `max-age=31536000, immutable`.
+- `fetchAsset(hash, cb)` checks the 64-entry cache, then tries `/v1/assets/{hash}` and falls back to `/v1/share/blobs/{hash}`.
+- `clearAssetCache()` resets the in-memory cache.
 
 ## Asset Marker Plumbing (Phase 2)
 
@@ -145,11 +127,7 @@ the caller responsible for the node-specific extraction and resolution logic.
 
 ## Asset markers on import
 
-`usePackageImport` resolves `{ $asset: hash }` markers via `fetchAsset(hash, cb)`:
-cache hits return synchronously; misses round-trip to `/v1/assets/<hash>` and
-back-fill the 64-entry LRU. The chat client's send-time capture (copy recorded
-`pendingCaptures`, send exported, hashed and uploaded them) was removed on
-2026-10-13 with the rest of that dead plumbing (HEALTH_REPORT.md item 17).
+`usePackageImport` resolves `{ $asset: hash }` markers through `fetchAsset`. Cache hits return synchronously.
 
 ## Not yet produced
 
@@ -180,7 +158,7 @@ Per-node migrations continue to use the existing `paramsVersion` +
 | `types.ts` | Shape file: all public types and constants |
 | `package.ts` | `packageFromNodes` + `importPackage` translation logic; `genericInlineSummary` builds the chat-facing params summary |
 | `walk.ts` | Asset marker traversal (`isAssetMarker`, `walkAssetMarkers`, `walkNodeMarkers`, `walkSubgraphMarkers`) |
-| `assets.ts` | Asset transport: SHA-256, base64, upload/fetch helpers, 64-entry local LRU |
+| `assets.ts` | Base64 encoding and decoding, asset fetch and a 64-entry cache |
 
 ## Relationship to other formats
 

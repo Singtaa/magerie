@@ -1,6 +1,6 @@
 # Route B timing (#770)
 
-The stroke engine's re-fire timing, made a function of the input alone, so the same hand commits the same dab stream on every display (30, 60, 120, 144, 240 Hz, any vsync phase). Design and decisions: docs/native-stroke-engine.md § "Route B timing". The default since #770 P2 (`setStrokeRouteB`, starting from `STROKE_ROUTE_B_DEFAULT` in `../strokeEngineDefault.ts`); `MAGERIE_STROKE_ENGINE=js` keeps today's timing (route A) with the JS engine for one release, and `MAGERIE_STROKE_ROUTE=a|b` sets the timing alone (to bisect a report).
+The stroke engine's re-fire timing, made a function of the input alone, so the same hand commits the same dab stream on every display (30, 60, 120, 144, 240 Hz, any vsync phase). The default since #770 P2 (`setStrokeRouteB`, starting from `STROKE_ROUTE_B_DEFAULT` in `../strokeEngineDefault.ts`); `MAGERIE_STROKE_ENGINE=js` keeps today's timing (route A) with the JS engine for one release, and `MAGERIE_STROKE_ROUTE=a|b` sets the timing alone (to bisect a report).
 
 ## What it owns
 

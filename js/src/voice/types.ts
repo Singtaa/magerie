@@ -64,6 +64,9 @@ export interface VoiceAct {
     detail?: string
     /** The same, whole, for a script (a mesh's face ids). */
     data?: unknown
+    /** A laser stroke over another app's window (window.ts): the window, and
+     *  the box the stroke covered, 0 to 1 of it from its top left. */
+    window?: { app: string; title: string; box: { x0: number; y0: number; x1: number; y1: number } }
 }
 
 /** What a press in an editor named: one line for the note, and the whole of it for the track. */
@@ -192,6 +195,8 @@ export interface VoiceHold {
     cancelled: boolean
     cutFrom?: number
     cutTo?: number
+    /** Over another app's window: the board's strokes are none of its. */
+    overWindow?: true
 }
 
 /** A stroke's times, ms; `shownTo`: when it left the screen, if not by itself. */
@@ -384,6 +389,20 @@ export interface VoiceTrackStroke {
     place?: string
     detail?: string
     data?: unknown
+    /** A circle or a line: what it went round, at twice its size, ringed (a small thing, a leaf, seen without the video). */
+    zoom?: string
+    /** Drawn on the window the note was made over (its points' u v are of the window). */
+    window?: true
+    /** What the page said was under it (the browser extension): the
+     *  elements at its start, middle and end, in words. */
+    under?: string[]
+    /** The page it was drawn on, and the box it covered in the page's own CSS pixels. `frame`: drawn over a frame
+     *  (another page in it, a game's say), where that page comes from and the box in its own CSS pixels and 0 to 1 of it. */
+    page?: {
+        url: string
+        box: { x0: number; y0: number; x1: number; y1: number }
+        frame?: { origin: string; box: { x0: number; y0: number; x1: number; y1: number }; uv: { u0: number; v0: number; u1: number; v1: number } }
+    }
 }
 
 /** A change in what a clip plays: "start" is its state when the mic came on
@@ -429,6 +448,8 @@ export interface VoiceTrackPicture {
     /** When it was taken, ms. */
     t: number
     stroke?: number
+    /** The stroke's crop at twice its size, not its whole picture. */
+    zoom?: true
     mark?: number
     node?: string
 }
@@ -453,6 +474,111 @@ export interface VoiceTrack {
     /** Magerie's guess: each pointing word and the act it took for it. */
     marks: { n: number; word: string; t: number; act: VoiceActKind | null; node: string | null; stroke?: number }[]
     pictures: VoiceTrackPicture[]
+    /** A note made over another app's window, not the board: then every
+     *  point is on that window, x y its points and u v 0 to 1 of it. */
+    window?: VoiceTrackWindow
+}
+
+/** The window a note was made over (docs/design/voice-notes-any-app.md). */
+export interface VoiceTrackWindow {
+    app: string
+    /** Its app's bundle id ("com.google.Chrome"), "" when unknown. */
+    bundle: string
+    title: string
+    /** Its size, points, when picked. */
+    width: number
+    height: number
+    /** Its video while the mic was on: the file, the note's ms at its first
+     *  frame, frames a second. None when it could not be written. */
+    video?: { path: string; t0: number; fps: number }
+    /** The apps that spoke over the App Link while the mic was on
+     *  (docs/design/app-link.md), each with its events in a file beside. */
+    apps?: VoiceTrackApp[]
+    /** What the apps said was under the laser and the pointer. */
+    answers?: VoiceTrackAnswer[]
+}
+
+/** An app that spoke over the App Link during a note. */
+export interface VoiceTrackApp {
+    id: string
+    name: string
+    /** A page's origin ("https://play.example.com"); "" for a local app. */
+    origin: string
+    version: string
+    build: string
+    /** Its events, one JSON a line, `t` on the note's clock (ms), `appT` its own. */
+    file: string
+    events: number
+    /** It sent more than a note keeps: the rest were dropped. */
+    full?: boolean
+}
+
+/** An app's answer to "what is under this point" (the spec's 9.1), or to "what did this stroke go round" (9.3:
+ *  `why` "ring", `stroke` its id, `u v` its middle; `hits` ranked, each with its `share` and `inside`). */
+export interface VoiceTrackAnswer {
+    /** The note's ms it was asked at; `at` when the app answered for another moment. */
+    t: number
+    app: string
+    /** 0 to 1 of the window. */
+    u: number
+    v: number
+    why: "press" | "release" | "rest" | "ring"
+    /** A path ask's stroke and its shape as sent. */
+    stroke?: number
+    shape?: "ring" | "line"
+    hits?: unknown[]
+    none?: true
+    /** No answer within 250 ms. A path ask's hits may still follow within 2 s, and are kept. */
+    late?: true
+    at?: number
+}
+
+/** The App Link's listener and who is on it (link.ts). */
+export interface VoiceLinkState {
+    on: boolean
+    port: number
+    apps: { id: string; name: string; origin: string; pid: number; recording: boolean }[]
+}
+
+/** What a note keeps of a hold over another app's window (window.ts). */
+export interface RecordedWindow {
+    info: Omit<VoiceTrackWindow, "video">
+    /** The video's start on the note's clock and its rate; null with no video. */
+    video: { t0: number; fps: number } | null
+    /** Puts the video at `path` (now, or once it is written). */
+    keepVideo(path: string): void
+    /** The App Link's apps (their events in `tmp` until the note keeps them) and answers. */
+    link: { apps: (VoiceTrackApp & { tmp: string })[]; answers: VoiceTrackAnswer[] } | null
+}
+
+/** Voice Notes over another app's window (window.ts). */
+export interface VoiceWindowState {
+    /** Its switch is on, and it runs here. */
+    on: boolean
+    /** The window the talks are over, its size in points when picked. */
+    picked: Omit<VoiceTrackWindow, "video"> | null
+    /** What went wrong last; "" for nothing. */
+    error: string
+    /** The person talks over it now. */
+    talking: boolean
+    /** The browser extension's toolbar is in that window. */
+    toolbar: boolean
+}
+
+/** One hold over another app's window as the session drives it (window.ts):
+ *  its acts and its track in place of the board's, on the recording's clock. */
+export interface WindowTake {
+    acts(): VoiceAct[]
+    track(): TrackRecording
+    /** Stopped, and a still or an app's answer is still to come. */
+    busy(): boolean
+    /** The hold ended: the video and the apps stop, a stroke under way ends. Once. */
+    stop(): void
+    /** What a note keeps, on a clock that starts at `from`. */
+    recorded(from: number): RecordedWindow
+    /** The session is done with it: note `how` holds it, or why there is none
+     *  ("" for nothing to say). What no note keeps goes. Once. */
+    over(how: number | string): void
 }
 
 /** A window shot kept until its note is saved: the board as it was at the act,
@@ -461,6 +587,8 @@ export interface VoiceTrack {
 export interface VoiceShot {
     /** The PNG, made on a worker: waits when asked for too soon. Null when nothing could be read. */
     png(): Uint8Array | null
+    /** What a loop went round (or a line over) at twice its size, ringed: a window's still, for a small thing on it. */
+    zoom?(): Uint8Array | null
     ring: { x: number; y: number }[]
     t: number
 }
@@ -515,6 +643,8 @@ export interface RecordedVoiceNote {
     /** A piece of a talk; `after`: the note it goes on from, when the person
      *  had hardly stopped between them. */
     talk?: { after?: number }
+    /** Made over another app's window, not the board. */
+    window?: RecordedWindow
 }
 
 /** A final from the engine: its text as shown and its timed words. */

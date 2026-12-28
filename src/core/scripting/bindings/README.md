@@ -9,7 +9,7 @@ live in `js/src/magerie-<domain>.d.ts` (#491); keep them in sync.
 
 | File | JS surface | Backs |
 |------|-----------|-------|
-| `ElementBindings.{h,cpp}` + `ElementPrototype{Base,Box,Text,Graphics,Sheet}.cpp` + `ElementBindingsHelpers.cpp` / `ElementBindingsInternal.h` | `magerie.create*Element()`, element prototypes, `magerie.findElementByTestId`, `magerie.buildFlavor` | `core/elements/` |
+| `ElementBindings.{h,cpp}` + `ElementPrototype{Base,Box,Text,Graphics,Sheet,KeyBand,MeshView}.cpp` + `ElementBindingsHelpers.cpp` / `ElementBindingsInternal.h` | `magerie.create*Element()`, element prototypes, `magerie.findElementByTestId`, `magerie.buildFlavor` | `core/elements/` |
 | `TestInjectionBindings.cpp` | the test surface: time, focus, clipboard, document commands, scroll and magnify | test harness |
 | `InputInjectionBindings.cpp` | `magerie.injectPointerEvent`, `injectClick*`, `injectDrag*`, `injectHover*`, `injectFileDrop`: pointer input as a hand sends it (#922 M15) | test harness, ContextMenu (`injectPointerEvent`) |
 | `FrameLoopTestBindings.cpp` | `magerie._frame*ForTests` and kin: the vsync source and display sleep, main-queue posts, the frame-latency slot and its held wait (#824), the paused driver, stalls, loop counts | frame-loop tests (`frame-latency-slot`, the frames-only-for-drawing suites) |
@@ -36,6 +36,14 @@ live in `js/src/magerie-<domain>.d.ts` (#491); keep them in sync.
 | `EnumBindings`, `ColorBindings`, `TextBindings` (`magerie.getFontMetrics`, `measureText`, `getAvailableSystemFonts`) | style enums, `magerie.Color`, text metrics | `core/`, `ITextEngine` |
 | `GPUBindings` | `magerie.gpu.*` | `IRenderer` compute ops |
 | `IconBindings`, `ImagingBindings` (`magerie.imaging.*`: `dilateMask`, `inpaintComposite`, `lamaPack`, `isoContour`, `decodeFileStraightRGBA8`, `encodeStraightRGBA8`) | icons, CPU image helpers | `core/icon/`, `core/imaging/` |
+| `CommandInstallBindings` | `magerie.commandLine` | Command installation |
+| `MeshBindings`, `MeshGltfBindings`, `MeshModifyBindings`, `MeshPoseBindings` | `magerie.mesh` | Geometry, glTF, modifiers and poses |
+| `SceneBindings` | `magerie.scene`, `magerie.sceneView` | Scenes and views |
+| `EffectBindings` | `magerie.effect` | Effects |
+| `RecordBindings` | `magerie.record` | Take recording and playback |
+| `VoiceBindings` | `magerie.voice` | Voice Notes and App Link |
+| `WebpageBindings`, `WebVideoBindings` | `magerie.webpage`, `magerie.webVideo` | Page rendering and web video |
+| `PipelineValuesJS` | Pipeline value conversion | JavaScript and native pipeline values |
 | `SheetBindings` (`magerie.sheet.*`: workbooks by id, cell input and values, undo, sheets, bytes) | the Spreadsheet node's engine (#1088) | `core/sheet/` |
 | `SkinBindings` (`magerie.skin.*`: `bind`, `shells`, `rigid`, `smooth`, `prune`, `mirror`, `transfer`, plain typed arrays in and out) | automatic skin weights (3d-rigging-review finding 5) | `core/mesh/bind/` |
 | `GraphBindings` | `magerie.graph.*` | `core/graph/` (`GraphRegistry`) |
@@ -63,7 +71,7 @@ live in `js/src/magerie-<domain>.d.ts` (#491); keep them in sync.
 | `TerminalBindings` | `magerie.terminal.*` (lifecycle + read-only debug dump only; NO write/input API by design) | `core/terminal/` |
 
 Handle-style bindings (graph, pipeline, actionLog, canvas, session,
-blobstore) share one pattern: a per-App state object holds the JS
+blobstore) share one pattern: a per-runtime state object holds the JS
 prototype + callback registry, native objects live in a registry on
 `App`, and the JS handle carries a private id looked up at dispatch.
 
@@ -73,7 +81,7 @@ prototype + callback registry, native objects live in a registry on
 Bindings for all element classes; prototype setup is split per family in `ElementPrototype*.cpp`, shared helpers in `ElementBindingsHelpers.cpp` / `ElementBindingsInternal.h`.
 
 **Factory Functions**:
-- `magerie.createBoxElement()`, `createTextElement()`, `createTextInputElement()`, `createPathElement()`, `createImageElement()`, `createIconElement()`, `createGridElement()`, `createTerminalElement()`, `createSpreadsheetElement()`
+- `magerie.createBoxElement()`, `createTextElement()`, `createTextInputElement()`, `createPathElement()`, `createImageElement()`, `createIconElement()`, `createGridElement()`, `createTerminalElement()`, `createSpreadsheetElement()`, `createKeyBandElement()`, `createMeshViewElement()`, `createPixelGridElement()`, `createRulerElement()`
 
 **Element Methods** (all return `this` for chaining):
 - Layout: `setWidth()`, `setHeight()`, `setPadding()`, `setMargin()`, `setGap()`
@@ -242,4 +250,4 @@ The pointer injectors, delivered as the OS delivers them (#922 M15): a press of 
 - JS objects hold a `_nativeId` property (the native element id)
 - Prototypes use inheritance: BoxElement → Element, TextElement → Element, etc.
 - Methods return `this` (via `JS_DupValue`) to enable chaining
-- Per-runtime state: no binding uses statics. A state the runtime owns is created in `BindingStates.cpp` (whose order, reversed, is the teardown order) and found with `JSRuntime::FindState<T>(ctx)`; every one of them since #926 A6, the rest still through `JSRuntime::GetAppContext(ctx)` / `App::Get*BindingState()`
+- `BindingStates.cpp` creates per-runtime states. Bindings use `JSRuntime::FindState<T>(ctx)` to retrieve them. The runtime destroys them in reverse order. (#926 A6)

@@ -227,6 +227,9 @@ Headless Magerie: a board of your own, no window, nothing on the screen:
                                     Ask note N's track (every cursor and laser point, each playhead):
                                     what was under the pointer at a time (1:02.50, 62.5s or ms), the
                                     spans on a node; --track writes all of it as JSON for a script
+  magerie voice --read N --frame <time> [--out F]
+                                    A note made over another app's window: that window at a time, a PNG
+                                    (beside the note, or F); prints its path
 A bare command never picks a headless Magerie while a window runs: name it.
 
   magerie claude [args...]          Claude Code with the target attached over MCP
@@ -1596,7 +1599,7 @@ switch ($verb) {
         # The person's voice note (docs/design/voice-notes.md section 10), as
         # the sh launcher's `voice`: one call waits for a note sent to this
         # listener and prints it; --listen calls back to back until one comes.
-        $listen = $false; $leave = $false; $t = ""; $name = ""; $readn = ""; $plain = ""; $track = ""; $at = ""; $over = ""
+        $listen = $false; $leave = $false; $t = ""; $name = ""; $readn = ""; $plain = ""; $track = ""; $at = ""; $over = ""; $frame = ""; $fout = ""
         $i = 0
         while ($i -lt $rest.Count) {
             $a = [string]$rest[$i]
@@ -1607,6 +1610,8 @@ switch ($verb) {
             if ($a -eq "--read") { if ($v -notmatch '^[0-9]+(,[0-9]+)*$') { Fail "--read needs a note's number, or several (3,4,5), not '$v'" 2 }; $readn = $v; $i += 2; continue }
             if ($a -eq "--plain") { $plain = ',"plain":true'; $i++; continue }
             if ($a -eq "--track") { if (-not $v) { Fail "--track needs a file (or - for the screen)" 2 }; $track = $v; $i += 2; continue }
+            if ($a -eq "--frame") { if (-not $v) { Fail "--frame needs a time: --read N --frame 1:02.50" 2 }; $frame = $v; $i += 2; continue }
+            if ($a -eq "--out") { if (-not $v) { Fail "--out needs a file" 2 }; $fout = $v; $i += 2; continue }
             if ($a -eq "--at") { Assert-Number --at $v; if (-not $w) { Fail "--at needs a note and a time: --at N 1:02.50" 2 }; $readn = $v -replace '\..*$', ''; $at = $w; $i += 3; continue }
             if ($a -eq "--over") { Assert-Number --over $v; if (-not $w) { Fail "--over needs a note and a node: --over N <node id or label>" 2 }; $readn = $v -replace '\..*$', ''; $over = $w; $i += 3; continue }
             if ($a -eq "--name") { if (-not $v) { Fail "--name needs a name" 2 }; $name = $v; $i += 2; continue }
@@ -1616,10 +1621,14 @@ switch ($verb) {
                 if ([double]$t -gt 45) { [Console]::Error.WriteLine("magerie: voice waits at most 45 s a call; --listen keeps waiting."); $t = "45" }
                 $i += 2; continue
             }
-            Fail "voice: unknown option $a (--listen, --leave, --read N[,N] [--plain] [--track F], --at N T, --over N NODE, --name N, --timeout S)" 2
+            Fail "voice: unknown option $a (--listen, --leave, --read N[,N] [--plain] [--track F] [--frame T [--out F]], --at N T, --over N NODE, --name N, --timeout S)" 2
         }
         if ($readn) {
             $op = '{"op":"voice","read":"' + $readn + '"'
+            if ($frame) {
+                if ($fout) { $fout = Get-AbsPath $fout }
+                exit (Invoke-CliCode ($op + ',"frame":' + (Json-String $frame) + ',"out":' + (Json-String $fout) + '}') -Quiet)
+            }
             if ($at) { exit (Invoke-CliCode ($op + ',"at":' + (Json-String $at) + '}') -Quiet) }
             if ($over) { exit (Invoke-CliCode ($op + ',"over":' + (Json-String $over) + '}') -Quiet) }
             if (-not $track) { exit (Invoke-CliCode ($op + $plain + '}') -Quiet) }

@@ -3,8 +3,7 @@
 Bricks, tiles, slabs or planks: a columns x rows grid of faces with joints,
 a bevel, rounded corners and per-cell variation, seamless by construction.
 One general generator for every block pattern (running bond, stack bond,
-stepped bonds, cobbles, planks), in place of the 20-odd nodes a block grid
-took before (docs/design/texture-recipes.md, "A block grid").
+stepped bonds, cobbles, planks).
 
 - **Type:** `tileGrid`
 - **Category:** GENERATORS
@@ -20,8 +19,7 @@ took before (docs/design/texture-recipes.md, "A block grid").
 
 Height into Normal Map, AO or a Gradient Map; Random into a Gradient Map for
 a tone per piece, or into Levels and Multiply with Height for a lift per
-piece; UV for a gradient or decal across each face. The exact maths, for
-a port: `docs/design/texture-node-spec.md`, "Tile Grid".
+piece. Use UV for a gradient or decal across each face.
 
 ## Gotchas
 

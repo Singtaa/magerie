@@ -1,6 +1,6 @@
 # speech/: libMagerieSpeech.dylib
 
-Voice Notes' Mac speech engine (docs/design/voice-notes.md section 6.1): the
+Voice Notes' Mac speech engine: the
 mic, or a wav for tests, into Apple's on-device SpeechAnalyzer and
 SpeechTranscriber. Given names, a DictationTranscriber with them as its word
 list runs on the same audio, and `SpeechNames.swift` puts a name it heard
@@ -11,8 +11,7 @@ moment for it, and each part has transcribers of its own (`SpeechEar.swift`),
 the next one's loaded ahead. A transcriber whose sound has ended gives its last
 words in about 0.1 s, where one that listens on may keep them for seconds
 (section 10.2n). `SpeechClock.swift` places the sound on the session's
-clock: the mic closes between holds, and that time is skipped
-(docs/design/voice-train.md).
+clock. The mic closes between holds, and that time is skipped.
 
 macOS downloads Apple's models only when an app asks, so `SpeechModel.swift`
 asks before a session's first ear: what `SpeechTranscriber.installedLocales`

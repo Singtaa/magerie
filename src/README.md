@@ -10,8 +10,9 @@ Native C++ side of Magerie. All systems and main data live here; JS is UI only.
 - [`platform/`](platform/README.md) - per-OS implementations of the `core/`
   interfaces: `apple/` (Metal, CoreText, Cocoa) and `windows/` (D3D11/D2D,
   DirectWrite, Win32).
-- [`tools/`](tools/README.md) - build-time helper executables (`bundlec`, the
-  JS-to-QuickJS-bytecode compiler).
+- [`tools/`](tools/README.md) - small executables built beside the app:
+  `bundlec` (JS to QuickJS bytecode, build time) and `magerie-route` (ships
+  with the app, behind the `magerie` shell command).
 
 ## Architecture Overview
 

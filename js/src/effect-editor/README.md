@@ -1,9 +1,7 @@
 # effect-editor/
 
-The Effect editor: an Effect node opened over the board (design:
-`docs/design/effect-node.md` 3, the first cut; the mock is
-`js/src/examples/recipes/effect-editor-mock-content.tsx`). Tier 7, a
-feature, beside the Scene editor.
+The Effect editor opens an Effect node over the board. For an example, see
+`js/src/examples/recipes/effect-editor-mock-content.tsx`.
 
 - **Imports:** components (the property kit, the colour row), node-graph
   (the effect's edits as undo steps, the Gradient node's stops and the
@@ -89,8 +87,6 @@ feature, beside the Scene editor.
 | `types.ts` | Public types. |
 | `index.ts` | Entry. |
 
-## Not yet
+## Editing parts
 
-The shared timeline (each part's run as a block, bursts as keys), the Hit
-motion, adding, removing and reordering parts, eyes, bursts' editing,
-sheets (a Flipbook's frames over life) and trails (E3, E4).
+`EffectPartsPanel.tsx` adds, removes, reorders and toggles parts. Edit burst times and counts in `EffectProperties.tsx`. `js/src/effect/frameSheets.ts` builds sheets from Flipbook frames.

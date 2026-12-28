@@ -2,8 +2,6 @@
 
 Smart alignment for Frame members: snapping (move, resize, draw), guides and gap pills, align, distribute, tidy up, even spacing. Pure geometry: no React, no graph model.
 
-Design: `docs/frame-alignment-design.md`.
-
 ## Space
 
 Frame space: origin at the Frame's top-left, unrotated, Frame (world) units. Callers get boxes from `frame-hierarchy` (`frameElementsFrameBounds`) and write results back through its `frameDeltaToLocal`, so snapping holds inside rotated groups.

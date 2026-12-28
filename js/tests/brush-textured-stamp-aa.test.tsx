@@ -11,8 +11,8 @@
 // sharper than the footprint LOD).
 //
 // The assertion is geometric, not cosmetic: hard.png is a centered
-// circle (measured: 50% crossing at 408.1/512 = 0.797 of half-width),
-// so a dab of radius R paints an analytic disc of radius 0.797*R. For
+// circle (50% crossing at 0.8 of half-width),
+// so a dab of radius R paints an analytic disc of radius 0.8*R. For
 // every pixel in the edge annulus, alpha/255 must match the disc's
 // box-filtered coverage at that pixel's distance. Point sampling fails
 // this by construction (errors up to ~1.0 at some angles); a filtered
@@ -32,10 +32,9 @@ const HAS_NATIVE_GPU = typeof magerie !== "undefined" && !!magerie.gpu
 const CANVAS = 64
 const CENTER = CANVAS / 2   // 32: dab center sits on the corner between px 31|32
 const RADIUS = 16
-// hard.png's white-circle radius as a fraction of the half-texture, from
-// the asset itself (50% alpha crossing at texel ~919.6 of 1024, center
-// 511.5): (919.6 - 511.5) / 512.
-const SHAPE_EDGE_FRAC = 0.797
+// hard.png's white-circle radius as a fraction of the half-texture, as
+// scripts/brush-textures/round_tips.py draws it.
+const SHAPE_EDGE_FRAC = 0.8
 
 /** Locate hard.png across run contexts: app bundle Resources (test mode
  *  runs with CWD=build/), project root (run.sh from the repo), build dir. */
@@ -83,7 +82,7 @@ function alphaAt(img: { data: Uint8Array | number[]; width: number }, x: number,
 describeIf(HAS_NATIVE_GPU, "textured stamp shape edge AA (#309)", () => {
     test("edge alpha matches analytic disc coverage around the full circumference", () => {
         const img = stampHardShape()
-        const edgeR = RADIUS * SHAPE_EDGE_FRAC // ~12.75px
+        const edgeR = RADIUS * SHAPE_EDGE_FRAC // 12.8px
 
         // 1px-box coverage of a disc edge: full inside, linear ramp of
         // width ~1px straddling the edge, empty outside. The kernel's

@@ -901,7 +901,7 @@ void MCPBindings::Register(JSRuntime& runtime, JSValue& magerieNS) {
         [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
             int32_t port = 0;
             if (argc >= 1) JS_ToInt32(c, &port, argv[0]);
-            return JSValue(c, JS_NewFloat64(c, static_cast<double>(AgentRuntimeFile::FindOtherInstanceOnPort(port))));
+            return JSValue(c, JS_NewFloat64(c, static_cast<double>(OtherInstanceOnPort(port))));
         }));
 
     mcp.SetProperty("otherInstanceWithDocument", runtime.NewFunction("otherInstanceWithDocument",

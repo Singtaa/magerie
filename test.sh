@@ -17,8 +17,9 @@
 #                         call, without N bundle builds and tsc runs. Prints each
 #                         run's counts; the summary adds them up.
 #   --gates               Run every gate on a filtered run too
-#   --parallel N          Run N test shards in parallel. A full run (no
-#                         --filter) defaults to 4; a filtered run to 1.
+#   --affected            Run static checks and tests selected from changes since origin/main
+#   --affected-base REF   Compare with another branch or commit
+#   --parallel N          Run N test shards in parallel
 #   --serial              One process, no shards (same as --parallel 1)
 #   --explore             Run explore tests with full output (AI agent exploration)
 #   --lane                The FILTERED LANE: a run that may go beside a full
@@ -241,17 +242,15 @@ while [[ $# -gt 0 ]]; do
             echo "  --filter \"pattern\"    Only run tests/suites whose title contains pattern, OR"
             echo "                        name test files exactly to run just those files (~1s)"
             echo "  --gates               Run lint + every static check on a filtered run too"
-            echo "  --parallel N          Run N test shards in parallel. A full run (no --filter)"
-            echo "                        defaults to 4 shards; a filtered run to 1"
+            echo "  --parallel N          Run N test shards in parallel"
             echo "  --serial              One process, no shards (same as --parallel 1)"
             echo "  --shard i/N           Run shard i of a full N-shard run ALONE, same plan and order:"
             echo "                        the first step on a red full run (deterministic or load?)"
             echo "  --repeat N            Run the filtered files (or the --shard) N times, a fresh process each,"
             echo "                        over one bundle: \"3x alone\" in one call"
             echo "  --explore            Run explore tests with full output (AI agent exploration)"
-            echo "  --affected            The test files nearest this branch's changes against origin/main"
-            echo "                        (scripts/affected-tests.mjs), with the gates: what to run before the"
-            echo "                        gate instead of a full. --affected-base <ref> for another base"
+            echo "  --affected            Run static checks and tests selected from changes since origin/main"
+            echo "  --affected-base REF   Compare with another branch or commit"
             echo "  --lane                Filtered lane beside ANOTHER session's full suite: needs --filter <files>"
             echo "                        and --no-build; nice 10; refuses port/system-notification files."
             echo "                        In your own claimed slot, run plain --filter instead"
@@ -300,16 +299,17 @@ fi
 # (build.js --shards N), so the shard holds the same suites in the same order;
 # only the other shards are not running beside it. Like a filtered run it is
 # PARTIAL: it keeps no suite times, and the full-run-only guards stay off.
-# --affected: the test files nearest this branch's changes, the run before the
-# gate (fewer, smarter test runs; the gate's full is the proof).
-# scripts/affected-tests.mjs picks them; they run in file mode, in
-# shards when there are many and no --lane, plus every gate when anything
-# outside js/src and js/tests changed. Nothing to run: the gates alone.
+# The affected test selector imports packages from js/node_modules.
+ensure_js_deps() {
+    node "$SCRIPT_DIR/scripts/ensure-js-deps.mjs" || { red_reason setup "message=js/node_modules (scripts/ensure-js-deps.mjs)"; exit 1; }
+}
+
 if [ "$AFFECTED" = true ]; then
     if [ -n "$TEST_FILTER" ] || [ -n "$SHARD_ONE" ] || [ "$EXPLORE" = true ]; then
         echo -e "${RED}--affected picks the files itself: it takes no --filter, --shard or --explore.${NC}"
         exit 2
     fi
+    ensure_js_deps
     AFFECTED_OUT=$(node "$SCRIPT_DIR/scripts/affected-tests.mjs" --shell --base "$AFFECTED_BASE") || { echo -e "${RED}--affected: scripts/affected-tests.mjs failed (above).${NC}"; exit 2; }
     AFFECTED_MODE=$(sed -n 's/^AFFECTED_MODE=//p' <<< "$AFFECTED_OUT")
     AFFECTED_COUNT=$(sed -n 's/^AFFECTED_COUNT=//p' <<< "$AFFECTED_OUT")
@@ -317,11 +317,12 @@ if [ "$AFFECTED" = true ]; then
     if [ "$(sed -n 's/^AFFECTED_GATES=//p' <<< "$AFFECTED_OUT")" = 1 ]; then RUN_GATES=true; fi
     case "$AFFECTED_MODE" in
         all)
-            echo -e "${YELLOW}▸ --affected: the change reaches every test bundle (above): that is the gate's full, not a run before it.${NC}"
+            echo -e "${YELLOW}▸ This change needs the full test suite. Run ./test.sh${NC}"
             exit 3
             ;;
         none)
-            echo -e "${BLUE}▸ --affected: no test reaches these changes; the gates alone.${NC}"
+            echo -e "${BLUE}▸ No tests selected. Running static checks only.${NC}"
+            echo "No native code was built or tested. To check changes under src/, run ./test.sh"
             GATES_DIR="$BUILD_DIR/gates-affected"
             VERDICT_MODE=gates
             rm -rf "$GATES_DIR" && mkdir -p "$GATES_DIR"
@@ -469,8 +470,7 @@ if [ "$PARTIAL" = false ] && [ -e "$SCRIPT_DIR/js/tests/fixtures/kernel-parity/.
     exit 2
 fi
 
-# js/node_modules in step with js/package-lock.json (npm ci when not).
-node "$SCRIPT_DIR/scripts/ensure-js-deps.mjs" || { red_reason setup "message=js/node_modules (scripts/ensure-js-deps.mjs)"; exit 1; }
+if [ "$AFFECTED" = false ]; then ensure_js_deps; fi
 
 # Cleanup trap: remove temp files and kill background processes on exit
 TSC_PID=""
@@ -929,7 +929,7 @@ unset MAGERIE_TEST_AUDIO_MUTED MAGERIE_TEST_NO_TAP
 if [ "$(uname)" = "Darwin" ] && [ "${MAGERIE_TEST_AUDIBLE:-}" != "1" ] && ! "$SCRIPT_DIR/scripts/sched-band.sh" terminal $$; then
     # The tapped case (test-audio-silenced) reads why it is not in this run.
     export MAGERIE_TEST_NO_TAP="outside Terminal"
-    echo -e "${BLUE}▸ Test audio: not inside Terminal, so no muted tap (it would be denied and the sound heard): every audio start is silenced, and a file that plays sound fails and is listed for a rerun${NC}"
+    echo -e "${BLUE}▸ Sound disabled. Rerun any listed audio tests in Apple's Terminal app.${NC}"
 elif [ "$(uname)" = "Darwin" ] && [ "${MAGERIE_TEST_AUDIBLE:-}" != "1" ]; then
     TAP_BIN="$BUILD_DIR/app-audio-tap"
     TAP_SRC="$SCRIPT_DIR/scripts/app-audio-tap.m"

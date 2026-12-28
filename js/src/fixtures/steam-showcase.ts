@@ -1,6 +1,5 @@
 // The Steam store-page board: one real-looking project holding every scene of
 // the 10-shot list, as regions on one board so each capture is a viewport move.
-// Shot coordinates, order and per-shot prep: fixtures/steam-showcase-shots.md.
 // The painting is real brush dabs through the live StrokeCoordinator with the
 // shipped MAL brushes, not a procedural fill.
 //
@@ -18,8 +17,7 @@
 // What the fixture cannot embed: the video clips (Video Proxy references
 // files by path, never bytes: js/src/video/README.md) and the two in-app bakes
 // (Glass Loop's and the Flipbook's Render) that turn images into Timeline
-// clips. The shots doc covers both, and swapping a dropped animated GIF in for
-// the scripted ball.
+// clips. See README.md for the paths and format of the two external clips.
 
 import { FixtureBuilder } from "./helpers"
 import type { FixtureSpec } from "./runner"
@@ -38,13 +36,12 @@ const BALL = 768
 const FLIPBOOK_FPS = 8
 const GLASS = 1024
 
-/** Where the capture machine keeps the two clips. Absolute so the Video
- *  Proxy nodes resolve on open with no relink step. */
+/** Resolve both clip paths from the home directory when building the board. */
 const CLIP_DIR_REL = "Movies/Magerie Steam"
 const CLIP_A = "balloon-clip.mp4"
 const CLIP_B = "festival-clip.mp4"
 const CLIP_SECONDS = 5           // placed on the cut
-const CLIP_SOURCE_SECONDS = 8    // minimum length of a supplied clip (see shots doc)
+const CLIP_SOURCE_SECONDS = 8    // minimum length of a supplied clip
 
 /** Stable clip identities. The bake hooks REUSE a preset sourceGuid
  *  (`params.sourceGuid || generateGuid()`), so clips placed here resolve
@@ -96,7 +93,7 @@ function roundedRectPath(id: string, x: number, y: number, w: number, h: number,
     }
 }
 
-// Deterministic (n0NN-<type>): the embed step and the shots doc use them.
+// Stable node IDs let the embed step find each painted layer and shot group.
 export interface SteamShowcaseIds {
     hero: string
     study: string
@@ -355,7 +352,7 @@ export const steamShowcaseSpec: FixtureSpec = {
     },
 }
 
-/** Exposed for the shots doc + tests: node ids per shot group. */
+/** Node IDs for each shot group. */
 export function steamShowcaseIds(): SteamShowcaseIds {
     return buildSteamShowcase().ids
 }

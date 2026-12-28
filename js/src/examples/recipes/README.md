@@ -17,9 +17,9 @@ Copy-pasteable compositions for full UI surfaces. Unlike `examples/components/` 
 | `node-anatomy.tsx` | Nodes | `NodeSection`, `NodeParamRow` (label+control, toggle-style, label-less), `NodeControlLabel` (standalone with fixed width), `NodeSliderRow`, `NodeColorEditor` |
 | `node-list.tsx` | Node lists | `NodeListRow`, `NodeListRowToggle`, `NodeListRowLabel` in three compositions (layers-style, picker-style, marker-style) |
 | `toolbar-gallery.tsx` | Toolbars | `Toolbar` (row + column), `ToolbarButton` (sm/md/lg with fill and rail active styles), `ToolbarSeparator` |
-| `ui-audit-gallery.tsx` | All (audit sheet) | The UI Belief Audit: every standard component/pattern rendered with a caption stating the exact tokens Claude believes are correct (RULE = from docs, GUESS = instinct). Review surface for correcting the model's UI beliefs; corrected metrics get pinned in `ui-audit-gallery-content.tsx` + the paired test. |
+| `ui-audit-gallery.tsx` | All | Shows components with captions for the design tokens they use. See `ui-audit-gallery-content.tsx` and its test. |
 
-Paired tests: `js/tests/recipe-settings.test.tsx`, `recipe-node-anatomy.test.tsx`, `recipe-node-list.test.tsx`, `recipe-toolbar-gallery.test.tsx`, `ui-audit-ink.test.tsx`. A Chat recipe is still pending (surface contract in `docs/ui-chat.md`).
+Paired tests: `js/tests/recipe-settings.test.tsx`, `recipe-node-anatomy.test.tsx`, `recipe-node-list.test.tsx`, `recipe-toolbar-gallery.test.tsx`, `ui-audit-ink.test.tsx`.
 
 ## Why recipes exist
 

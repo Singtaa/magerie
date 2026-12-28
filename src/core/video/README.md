@@ -145,7 +145,7 @@ region's nodes, not their params, so a slider drag rebuilds nothing.
 usePipeline after a fed filter settles) re-asks each paused live-filtered
 session's frame where it stands, as a seek there would. A playing session
 asks every frame anyway; the clock override is left alone. Apple:
-`OwnedPlayback::RecomposeLive`. Windows: the default no-op until #1052 (c).
+`OwnedPlayback::RecomposeLive`. Windows uses `WindowsVideoEngine::RecomposeLive`. (#1052)
 Pinned in `js/tests/filters-on-video.test.tsx`.
 
 System sleep (#762, app policy on both platforms): `IVideoEngine::OnSystemSleep`
@@ -154,8 +154,7 @@ paused (no sound from a laptop the moment its lid opens); the output device is
 read afresh at the next play. The platform layer forwards the OS's own
 notifications through `App::OnSystemSleep` / `OnSystemWake`: NSWorkspace
 willSleep / didWake on macOS (`platform/apple/macos/Window.mm`);
-WM_POWERBROADCAST on Windows is still to come (the hook reads false there
-until it does, and the test skips). `magerie.video._postSystemSleepForTests` delivers
+`WM_POWERBROADCAST` on Windows (`WinMain.cpp`). `magerie.video._postSystemSleepForTests` delivers
 the real notification, so `js/tests/video-system-sleep.test.tsx` runs the
 shipped path.
 

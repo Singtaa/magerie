@@ -1,8 +1,6 @@
 # nodes/3d/skeleton/
 
-The Skeleton node (docs/design/3d-rigging-plan.md section 2,
-docs/design/3d-skeleton-wiring.md, docs/design/3d-skeleton-mesh-ports.md):
-the joints a character's meshes wear. They live in the native engine as a
+The Skeleton node holds the joints a character's meshes wear. They live in the native engine as a
 mesh by node id (`skeletonForNode`, js/src/mesh), edited by the joint ops
 (`addJoint`, `moveJoints`, `skeletonTemplate` ...) and saved as the node's
 mesh asset. That mesh may have faces too: the node's own mesh, made in the

@@ -1,8 +1,6 @@
 # Run-off Node
 
-Stains where water runs, from a height map (#1400). The design, the rule and
-the board trials behind the dials are
-docs/design/run-off.md.
+Stains where water runs, from a height map (#1400).
 
 - **Type:** `runOff`
 - **Category:** FILTERS (the Height & Normal family)

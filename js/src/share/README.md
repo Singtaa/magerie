@@ -1,9 +1,6 @@
 # share/
 
 Client-side half of the **magerie.com/share** publishing space (#566).
-Scope, phases, and the reasoning behind the gates: `docs/archive/design/sharing-space-design.md`.
-
-The server half is `api/src/routes/share.ts` + `api/src/lib/publications.ts`.
 
 ## Purpose
 
@@ -18,7 +15,7 @@ renames and republishes, so the Publish node can hand the link out once.
 | `types.ts` | Shape file. Publication kinds, visibilities, licenses, `PublishSource`, `PublishTarget`. |
 | `publishSource.ts` | What this document can publish: the provider bridge (`setPublishSourceProvider`, `listPublishSources`, `subscribePublishSources`, `notifyPublishSourcesChanged`), kind mapping (`kindFromAssetType`, `kindLabel`), select options (`buildSourceOptions`, `NO_SOURCE`), target resolution (`findPublishSource`, `resolvePublishTarget`), `nextAutofillTitle`, and `_resetPublishSourcesForTests`. |
 | `client.ts` | The `/v1/share` HTTP client: `uploadBlob` (check + PUT), `createPublication`, `normalizeTags`, and `publish` (cover + bundle + row in one call). Auth token via `setShareAuthToken` / `isShareAuthed`; tests swap the transport with `_setShareHttpForTests` (live network is refused under tests unless `_allowShareLiveNetworkForTests(true)`). |
-| `paused.ts` | `SHARE_PAUSED` (on at launch, docs/share-hidden-at-launch.md) and `SHARE_PAUSED_MESSAGE`. While paused, `publish` / `uploadBlob` / `createPublication` fail with `SHARE_PAUSED` before any request, and the Publish node is out of the menus. `_setSharePausedForTests` (via `testing.ts`) pins either state; a suite global restores it. The website and the api carry the same switch; `scripts/check-share-paused.mjs` keeps the three equal. |
+| `paused.ts` | `SHARE_PAUSED` (on at launch) and `SHARE_PAUSED_MESSAGE`. While paused, `publish` / `uploadBlob` / `createPublication` fail with `SHARE_PAUSED` before any request, and the Publish node is out of the menus. `_setSharePausedForTests` (via `testing.ts`) pins either state; a suite global restores it. |
 | `index.ts` | Re-exports only. Also re-exports `API_TARGET` / `API_BASE` / `isProductionApi` / `apiTargetLabel` from `js/src/api-target.ts` so publish consumers read the backend target from one place. |
 
 The bake itself (cover PNG at `BRUSH_COVER_SIZE`, NodePackage with textures
@@ -85,13 +82,9 @@ resolveOptions: (current) => buildSourceOptions(listPublishSources(), current)
 subscribeOptions: subscribePublishSources
 ```
 
-## Contract drift
+## Publication kinds
 
-`PUBLICATION_KINDS` and `ENABLED_PUBLICATION_KINDS` in `types.ts` mirror
-`PUBLICATION_KINDS` / `ENABLED_KINDS` in `api/src/lib/publications.ts`. They
-must move together, or the node offers a source the API rejects. Kinds outside
-the enabled set are filtered **out** of the picker rather than offered and
-refused: an option that always fails is worse than one that is not there yet.
+`types.ts` lists the publication kinds and the subset available in the picker.
 
 ## Dependencies
 

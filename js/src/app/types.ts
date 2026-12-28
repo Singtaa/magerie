@@ -1,5 +1,6 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react"
 import type { ClaudeRegistrationStatus, CodexConnectionStatus, MCPExtensions, OwnStepOutcome, RecoveryChoice } from "../mcp"
+import type { ConfirmDialogProps } from "../components"
 import type { FeedbackDesk } from "../feedback"
 import type { Graph, NodeGraphAction, GraphCommandBridge, ButtonPressOutcome } from "../node-graph"
 import type { Connection, GraphNode } from "../graph-model"
@@ -23,6 +24,19 @@ export interface DocumentModels {
     getOpenNodes: () => ReadonlyArray<string | undefined>
     /** Drops the pipeline's cached outputs of a freed node: a Mesh's hold its mesh. */
     dropNodeOutputs: (nodeId: string) => void
+}
+
+export interface RecoveryPromptOptions {
+    session: Pick<UseSessionResult, "crashInfo" | "crashStillLocked">
+    recover: () => Promise<void>
+    dismiss: () => Promise<void>
+}
+
+export interface RecoveryPrompt {
+    show: boolean
+    dialog: ConfirmDialogProps
+    /** Answers at once, for the dialog's last button and for an agent (#1254). */
+    answer: BlockingPrompt["answer"]
 }
 
 /** A dialog an agent's board edits wait on (#710): its title, and the
@@ -686,9 +700,13 @@ export interface UseDocumentOwnerResult {
     /** Before the app adopts `path`: claim its owner file, asking first when
      *  another window has it. False when the person cancels. */
     claimDocument: (path: string, ask: OwnerAsk) => Promise<boolean>
+    /** A crashed window's document, claimed while its restore is still asked:
+     *  another window that waited for the same crash then asks before it opens
+     *  the old file. */
+    claimForRestore: (path: string) => Promise<void>
     /** A claimed open or save that did not go through: its owner file goes,
-     *  unless it was this window's before the claim. */
-    abandonClaim: (path: string) => void
+     *  unless it was this window's before the claim. Done once it is gone. */
+    abandonClaim: (path: string) => Promise<void>
     prompt: OwnerPrompt | null
 }
 

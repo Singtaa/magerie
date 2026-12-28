@@ -20,7 +20,7 @@ double width = CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
 - Multi-line: the framesetter is used only to discover line count + baselines; box height still comes from font metrics (`capHeight + 2*symPad + (N-1)*(ascent+descent)`), so single- and multi-line callers share one geometry rule (`CoreTextEngine.mm` `Measure` comment block)
 - **A fallback run moves the line ascent, not the target.** `CTLineGetTypographicBounds` reports the LINE's ascent, the max over its runs, and CTLine draws the baseline there. A glyph SF Pro lacks (⌘ ⇧ ⌥, CJK, emoji) comes from a fallback font with a taller ascent. The cap-centered target is computed from the PRIMARY font, so the draw shift is `baselineTarget - lineAscent` (`GetHalfLeadingOffset(style, lineAscent)`). Subtracting the font's ascent instead dropped every such line by the difference, 2 pt at fs 13 ("⌘1" in the key pills, fixed 2026-09-23; pinned by `js/tests/keycap-ink.test.tsx`).
 - Texture padding must be accounted for in draw position offset
-- Minimal padding (1 pixel) for anti-aliasing safety
+- CoreText adds `ceil(2.0 * _contentScale)` physical pixels of padding.
 
 ### Per-segment background fills
 
@@ -28,8 +28,8 @@ double width = CTLineGetTypographicBounds(line, &ascent, &descent, &leading);
 
 **Two edge models** (`BackgroundEdge` in `TextElement.h`, picked per segment in `TextElement::Render`):
 
-- **`Extent`** (default): natural trim-none text paints the `ascent..descent` band (balanced around the letter body, descender contained; NOT the symPad-inflated layout box, which pooled its slack above the ascenders and read top-padded - ui-audit TB5). Explicit `lineHeight` paints the full line slot (row-rhythm pills); `capTrim` paints the cap box (descenders poke - chips only).
-- **`CapAlphabetic`**: cap line to baseline, positioned at the true cap-line Y via `GetSingleLineHalfLeadingOffset`. Hugs the visible letter mass; mirrors CSS `text-box-edge: cap alphabetic`. Use for chip-like inline highlights (`LinkPill`, mention chips). Descenders extend below by `descent` (~3px at fs 13); set `bgPaddingY` to match if the pill must contain them.
+- **`Extent`** (default): natural trim-none text paints the `ascent..descent` band (balanced around the letter body, descender contained; NOT the symPad-inflated layout box, which pooled its slack above the ascenders and read top-padded). Explicit `lineHeight` paints the full line slot (row-rhythm pills); `capTrim` paints the cap box (descenders poke - chips only).
+- **`CapAlphabetic`**: cap line to baseline, positioned at the true cap-line Y via `GetSingleLineHalfLeadingOffset`. Hugs the visible letter mass; mirrors CSS `text-box-edge: cap alphabetic`. Use for chip-like inline highlights. Descenders extend below by `descent` (~3px at fs 13); set `bgPaddingY` to match if the pill must contain them.
 
 The math mirrors the existing selection-highlight loop so multi-line segments produce one rect per line:
 
@@ -40,7 +40,7 @@ Backgrounds and the geometry knobs are paint-only: they do **not** affect Yoga m
 
 ### `getSegmentRects()`
 
-`TextElement::GetSegmentRects(size_t segIdx)` returns the same per-line rect set, in element-local coordinates with `_textBoxTrim` and the segment's `bgPaddingX`/`bgPaddingY` baked in, so the rect matches the *visible* pill, not the glyph-tight extent. Bound to JS as `magerie.findElementByTestId(id).getSegmentRects(idx) -> Array<{x, y, width, height}>`. Lets JS overlay an absolutely-positioned `Pressable` exactly on top of a styled run for hit-testing: no duplicate text node, no `paddingVertical: fontSize * X` cap-trim heuristic. Useful for search-match highlights, mention chips, and other styled-run overlays.
+`TextElement::GetSegmentRects` returns local rectangles including the segment's horizontal and vertical padding. Before padding, single-line text starts at y = 0 and uses cap height regardless of `_textBoxTrim`. Multiline rectangles use each line's origin and height. Painting also considers `bgEdge` and half-leading, so a painted highlight can differ from the rectangle returned by `getSegmentRects(idx)`.
 
 Caller pattern: query inside the Text's `onLayout` callback (so Yoga has run), cache rects in state, render absolute Pressables from cached rects. See [ui-capabilities.md](ui-capabilities.md#typography-textstyle) for the API row.
 
@@ -81,10 +81,8 @@ void DrawTexturedQuad(...) {
 }
 ```
 
-- The same regular -> SDF -> gradient flush must precede a textured batch-KEY change inside `AddTexturedQuadUV` (texture / luminance / filter); see [architecture.md](architecture.md#metal-renderer-batch-types) for the #619 field bug
-- Each flush creates render pass with `MTLLoadActionLoad` to preserve previous content
-- First flush uses `MTLLoadActionClear`
-- Track with `_frameCleared` flag
+- The same regular -> SDF -> gradient flush must precede a textured batch-KEY change inside `AddTexturedQuadUV` (texture / luminance / filter); see [architecture.md](architecture.md#metal-renderer-batch-types)
+- `AcquireRenderEncoder` reuses the open encoder while the target stays the same. `EndRenderEncoder` closes the pass. `_frameCleared` tells the next pass whether to clear or load existing pixels.
 
 ## Metal Compositing Layers (Group Opacity)
 
@@ -150,7 +148,8 @@ data->ctx = ctx;
 data->callback = callback;
 
 element->SetOnClick([data]() {
-    JS_Call(data->ctx, data->callback, JS_UNDEFINED, 0, nullptr);
+    ::JSValue result = SafeJSCall(data->ctx, data->callback, JS_UNDEFINED, 0, nullptr, "onClick");
+    JS_FreeValue(data->ctx, result);
 });
 ```
 
@@ -173,7 +172,7 @@ element->SetOnClick([data]() {
 JS_FreeValue(ctx, dup);
 ```
 
-Each call passes a name, `SafeJSCall(ctx, fn, JS_UNDEFINED, 1, &arg, "onClick")`: a throw is taken and logged under it (#1096), since an exception left pending is a root that can keep a whole runtime alive (#1092). `SafeJSCallPropagating` is the one variant that leaves it pending, for a binding that returns the throw to its own JS caller.
+Each call passes a name, `SafeJSCall(ctx, fn, JS_UNDEFINED, 1, &arg, "onClick")`: a throw is taken and logged under it, since an exception left pending is a root that can keep a whole runtime alive. `SafeJSCallPropagating` is the one variant that leaves it pending, for a binding that returns the throw to its own JS caller.
 
 `#include "scripting/JSCallSafe.h"` gives you the declaration; binding files inside `namespace magerie` resolve bare `SafeJSCall(...)` to it.
 
@@ -193,7 +192,7 @@ Each call passes a name, `SafeJSCall(ctx, fn, JS_UNDEFINED, 1, &arg, "onClick")`
 
 Image loading uses a decode/upload split to avoid blocking the main thread:
 
-1. **Worker thread**: `IRenderer::DecodeImageFromFile()` decodes the file to raw RGBA pixels (`DecodedImage`). This uses NSImage/CGBitmapContext (macOS) or WIC (Windows). Thread-safe: no GPU or JS calls.
+1. **Worker thread**. `IRenderer::DecodeImageFromFile()` fills a `DecodedImage`. macOS draws an `NSImage` into an `NSBitmapImageRep` with `NSGraphicsContext`. Windows uses WIC to decode premultiplied BGRA (`GUID_WICPixelFormat32bppPBGRA`).
 2. **Main thread**: `IRenderer::UploadTexture()` creates the GPU texture from raw pixels. Metal: `MTLTexture` + mipmap generation. D2D: `ID2D1Bitmap`.
 
 The `TaskQueue` manages worker threads and marshals completions back to the main thread via `ProcessCompletions()`, called each frame in `App::Update()`.

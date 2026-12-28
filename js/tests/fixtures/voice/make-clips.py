@@ -14,6 +14,7 @@ CLIPS = {
     # Mageery: the voice then stresses the second syllable. Spelt Magerie it stresses the first,
     # and the transcriber that knows the names misses it.
     "magerie-names": (0.9, 40, ["Can you make Mageery open faster?", 250, "The Mageery board looks wrong.", 250, "Put it in O J Play."], 100),
+    "magerie-first-syllable": (1.0, 40, ["Can you make Magerie open faster?", 350, "The Magerie board looks wrong."], 500),
 }
 
 home = sys.argv[1]

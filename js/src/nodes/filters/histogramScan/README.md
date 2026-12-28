@@ -1,6 +1,6 @@
 # Histogram Scan
 
-Isolates a brightness band as a mask. The Substance Designer primitive for "extract this brightness range," used to gate damage layers, build stone-vs-grout masks, isolate cracks, drive chip placement, and almost every other masked-effect step.
+Creates a mask that rises from black to white as brightness increases. Position sets the midpoint and Contrast controls the width of the transition.
 
 Tracking issue: #173 (Filter library SD-parity roadmap).
 
@@ -17,7 +17,7 @@ For each pixel: convert RGB to Rec.601 luma, then apply `smoothstep(position - h
 | Filter | Output | Use case |
 |--------|--------|----------|
 | **Levels** | Re-mapped image with adjustable black/white points + gamma | General tonal correction |
-| **Histogram Scan** (this) | Mask extracted around a brightness band | "Isolate this band as a mask" |
+| **Histogram Scan** (this) | Smooth threshold mask | Select brighter pixels |
 | **Histogram Range** | Re-mapped image with the band stretched to full 0..1 | "Stretch this band to normalize" |
 | **Threshold** | Hard 0/1 binary on a single cut-off | Simple binarization |
 

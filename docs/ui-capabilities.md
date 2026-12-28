@@ -10,21 +10,21 @@
 | Background gradient | Done | `backgroundGradient: "linear-gradient(135deg, #667eea, #764ba2)"` or object format. Linear + radial. |
 | Box shadow | Done | `boxShadow: "0 4px 8px rgba(0,0,0,0.3)"` or `{ offsetX, offsetY, blurRadius, spreadRadius, color }`. Single shadow only (no comma-separated multi-shadow). |
 | Glow | Done | `glow: { radius: 8, color: "#ff0000" }` |
-| Border | Done | `borderWidth`, `borderColor`, `borderRadius` + per-corner: `borderTopLeftRadius`, `borderTopRightRadius`, `borderBottomRightRadius`, `borderBottomLeftRadius`. `borderStyle: "solid" \| "dashed" \| "dotted"` (dashed/dotted on non-rounded rects only). `borderScreenSpace: true`: `borderWidth` is screen px at any zoom and the border paints just outside the box, read natively from the world transform each frame (no React render on a pinch); the outline of world-space content (a Frame's outline, member selection boxes, #1014). |
+| Border | Done | `borderWidth`, `borderColor`, `borderRadius` + per-corner: `borderTopLeftRadius`, `borderTopRightRadius`, `borderBottomRightRadius`, `borderBottomLeftRadius`. `borderStyle: "solid" \| "dashed" \| "dotted"` (dashed/dotted on non-rounded rects only). `borderScreenSpace: true`: `borderWidth` is screen px at any zoom and the border paints just outside the box, read natively from the world transform each frame (no React render on a pinch); the outline of world-space content (a Frame's outline, member selection boxes). |
 | Opacity | Done | `opacity: 0.5`: group compositing: parent with `opacity < 1` and children renders subtree to offscreen texture, preventing overlap artifacts |
 | Blur | Done | `blur: 10`: Gaussian blur on element and all children. Triggers compositing layer. Animatable. |
 | Backdrop blur | Done | `backdropBlur: 10`: Gaussian blur on backdrop behind element (frosted glass). Triggers compositing layer. Animatable. Clips to border-radius (uniform only: uses max radius for per-corner). D2D: CLSID_D2D1GaussianBlur, with frozen-backdrop cache. |
 | Backdrop blur freeze | Done | `backdropBlurFreeze: true`: Captures the blurred backdrop once and caches it. Subsequent frames reuse the cached texture (no MSAA resolve, blit, or blur). Use for static overlays where the background doesn't change. Must be used with `backdropBlur`. |
-| Blend mode | Done | `blendMode: "multiply"` - composites the View and its subtree against the backdrop with the sixteen CSS / canvas modes, via the same kernel as `gpu.blendTextures` (#642; Metal + D2D). Triggers compositing layer. The backdrop is whatever is painted underneath when the element draws, NOT CSS stacking-context rules. |
-| Layer mask | Done | `maskTexture: "tex_12"` - a premultiplied-coverage texture id (`rgb = a = coverage`) scales the alpha of the element and its subtree (#638). Build it with `buildMaskCoverage` (`js/src/vector`). See ui-layer-masks-design.md. |
+| Blend mode | Done | `blendMode: "multiply"` - composites the View and its subtree against the backdrop with the sixteen CSS / canvas modes, via the same kernel as `gpu.blendTextures` (Metal + D2D). Triggers compositing layer. The backdrop is whatever is painted underneath when the element draws, NOT CSS stacking-context rules. |
+| Layer mask | Done | `maskTexture: "tex_12"` - a premultiplied-coverage texture id (`rgb = a = coverage`) scales the alpha of the element and its subtree. Build it with `buildMaskCoverage` (`js/src/vector`). |
 | Overflow clipping | Done | `overflow: "hidden"` (only `"visible"` and `"hidden"`: no `"scroll"`) |
 | Transforms | Done | `transform: [{ translateX: 10 }, { scale: 1.5 }, { rotate: "45deg" }]` + `transformOrigin` |
 | CSS transitions | Done | `transition: "opacity 200ms ease-out"`: supports timing and spring. |
 | Hit slop | Done | `hitSlop: 10`: expands touch target beyond visual bounds |
-| Pointer events | Done | `pointerEvents: "none"` in `style`: the element itself is not a hit target; children with `"auto"` still are. `"box-none"` = element transparent, children hit-test normally (#630) |
+| Pointer events | Done | `pointerEvents: "none"` in `style`: the element itself is not a hit target; children with `"auto"` still are. `"box-none"` = element transparent, children hit-test normally |
 | z-index | Done | `zIndex: 5` on `View`: sibling stacking for paint and hit-testing; ties keep document order; layout unaffected; not animatable |
 | Viewport culling | Done | `<View viewportCull={margin}>` skips off-screen children; `<View inheritViewportCull>` on a zero-size wrapper keeps per-child culling inside it (node-graph slot wrappers) |
-| OS Text size exemption | Done | App chrome follows the OS text size (Mac content size category, Windows Accessibility Text size). `<View osTextScaleExempt>` keeps every Text and TextInput below it at its authored size, including ones mounted later; the board's `node-graph-world` sets it (#889). Measure such text with `magerie.measureText(s, { ..., osTextScale: false })` / `getFontMetrics` |
+| OS Text size exemption | Done | App chrome follows the OS text size (Mac content size category, Windows Accessibility Text size). `<View osTextScaleExempt>` keeps every Text and TextInput below it at its authored size, including ones mounted later; the board's `node-graph-world` sets it. Measure such text with `magerie.measureText(s, { ..., osTextScale: false })` / `getFontMetrics` |
 | Border layout | Gotcha | `borderWidth` is paint-only: it never insets children (no element feeds it into Yoga's border edges; the band paints over the content edge). Give bordered containers >= 2px padding on any side content can touch |
 
 ## Typography (TextStyle)
@@ -45,7 +45,7 @@
 | Text transform | Done | `textTransform: "uppercase"` / `"lowercase"` / `"capitalize"`. JS-only transform applied in reconciler. |
 | Rich text (weight/size/style per span) | Done | `TextSegment` supports per-span `fontWeight`, `fontSize`, `fontStyle` overrides via `has*` flags, and (native only, the spreadsheet grid's rich cells) `textDecoration` (underline, line-through in the span's colour) via `hasTextDecoration`. |
 | Text box trim | Done | `textBoxTrim: "cap"`: trims bounding box to cap height (baseline to cap line). Fixes visual centering of text alongside icons in flex rows. Descent overflows visually. |
-| Text alignment | Partial | `textAlign: "left" \| "center" \| "right"` on `<Text>` (single- and multi-line; selection + hit-testing are alignment-aware, `12f9abd6`) and single-line `<TextInput>` (falls back to left-aligned scroll when the text overflows). Only meaningful when the box has a width to align inside. Multiline `<TextInput>` stays left-aligned per line. |
+| Text alignment | Partial | `textAlign: "left" \| "center" \| "right"` on `<Text>` (single- and multi-line; selection + hit-testing are alignment-aware) and single-line `<TextInput>` (falls back to left-aligned scroll when the text overflows). Only meaningful when the box has a width to align inside. Multiline `<TextInput>` stays left-aligned per line. |
 | Per-segment background fill | Done | `<Text segments={[{..., backgroundColor: "..."}]}>`, or nested `<Text style={{ backgroundColor }}>`, or `<Text style={{ backgroundColor }}>` standalone. Painted as a rect behind the glyphs (one rect per visual line when text wraps). For inline highlights: hover pills, search matches, mention chips, error squiggles. NOT a block background; for that, wrap in a `View`. |
 | Per-segment bg radius + padding | Done | `backgroundRadius: 4` (rounded corners), `backgroundPaddingX: 3` / `backgroundPaddingY: 2` (inflate the bg around the glyph extent for a "pill" feel). Paint-only: no layout impact. Uses `FillRoundedRect` when radius > 0. |
 | Segment hit-rect query | Done | `magerie.findElementByTestId(id).getSegmentRects(segIdx)` returns one rect per line the segment occupies, in element-local coords (with `capTrim` and `bgPaddingX/Y` baked in, so the rect matches the visible pill). Use to size an overlay (e.g. a `Pressable` hit target) precisely on top of a styled run. |
@@ -87,7 +87,7 @@
 | Border radius | Done | `borderRadius: 8` on images |
 | GPU textures | Done | `<Image textureId={id} />` for GPU-generated content |
 | Noise generation | Done | `noise` prop for procedural noise textures |
-| Gradient generation | Done | `gradient` prop with type/angle/colors for GPU gradient textures. Multi-stop since #639: pass `stops` as a flat `[pos, r, g, b, a]` array (up to 16) instead of `startColor`/`endColor`. |
+| Gradient generation | Done | `gradient` prop with type/angle/colors for GPU gradient textures. Multi-stop: pass `stops` as a flat `[pos, r, g, b, a]` array (up to 16) instead of `startColor`/`endColor`. |
 
 ## Input & Events
 
@@ -137,11 +137,11 @@ Engine-level inventory only. Props and the full shared-component catalog (Popove
 | View | Done | Box element with full styling |
 | Text | Done | Platform-native text rendering; cap-trim by default. `BodyText` = `Text` with `textBoxTrim: "none"` for wrapping copy |
 | TextInput | Done | Editable text with selection, focus |
-| ScrollView | Done | Inertial scrolling, scroll events, programmatic scroll |
+| ScrollView | Done | JavaScript wrapper that translates content on scroll. `scrollEnabled` controls its handler. Use a native `View` with `contentSize` and `scrollEnabled` for `setScrollOffset()`. |
 | FlatList | Done | Virtualized list for large datasets |
 | Image | Done | File, texture, noise, gradient sources |
 | Path | Done | SVG-style vector paths with fill + stroke |
-| Svg | Done | SVG container element (path/group children only: no `<text>`/`<use>`/`<defs>`/`<clipPath>`) |
+| Svg | Done | Pass XML in `source`. Supports path, circle, rect, ellipse, line, polygon and polyline. Group styles do not cascade. |
 | Icon | Done | GPU-accelerated icon rendering from SVG |
 | Pressable | Done | Press states (hover, pressed) |
 | Tooltip | Done | `<Tooltip id="registry-key">` or inline `title`/`description`; needs `TooltipProvider` (lives in `js/src/tooltip`) |

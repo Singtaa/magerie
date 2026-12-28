@@ -57,7 +57,7 @@ Minimal Jest-style test framework for the QuickJS runtime. Everything is synchro
 The native settings singleton persists every mutating call straight to the user's real `~/.magerie/settings.json`. `settings-isolation.ts` (loaded by `index.ts` before any test) points the store at a per-run scratch file in tempDir, so `saveSettings()` / `magerie.settings.replace()` in tests are safe.
 
 - Tests that scope the store to their own path with `magerie.settings._setPathForTests(path)` must restore with `_setPathForTests(TEST_SETTINGS_PATH)`, **never `_setPathForTests("")`**: the empty string reverts to the PRODUCTION path for every test that runs afterwards.
-- `settings-isolation.test.tsx` pins that the suite ends still isolated. Keep it the last test import in `js/tests/index.tsx` (only `./bootstrap` after it).
+- `settings-isolation.test.tsx` covers the isolation check. The runner checks the store after every suite in every shard.
 
 ## Shell isolation (#1444)
 

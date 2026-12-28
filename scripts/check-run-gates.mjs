@@ -171,6 +171,8 @@ const git = (...args) => {
 try {
     for (const dir of [source, destination, join(root, "js/node_modules")]) mkdirSync(dir, { recursive: true })
     git("init", "-q")
+    // `made-by-test`: the machine's cleaner may delete this repo if a killed run leaves it.
+    writeFileSync(join(root, ".git", "made-by-test"), "")
     writeFileSync(join(root, ".gitignore"), "/before/\n/after/\n/js/node_modules/\n")
     const lock = "{}\n"
     writeFileSync(join(root, "js/package-lock.json"), lock)

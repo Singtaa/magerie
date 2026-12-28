@@ -1,7 +1,6 @@
 # timeline
 
-The shared timeline for the Scene editor and the Skeleton editor's clips
-(design: docs/design/shared-timeline.md).
+The shared timeline for the Scene editor and the Skeleton editor's clips.
 It holds no keys of its own: an adapter hands it rows and each track row's
 key arrays, and takes back plain-words actions it turns into its own ops.
 

@@ -46,7 +46,7 @@ float4 main()
     // Where this pixel is on the picture
 
     // Slow stripes, warm at the left
-    float3 stripe = mix(float3(0.9,0.4,0.1), float3(0.1,0.3,0.8), uv.x) * fract(uv.y*6.0+time);
+    float3 stripe = lerp(float3(0.9,0.4,0.1), float3(0.1,0.3,0.8), uv.x) * frac(uv.y*6.0+time);
 
     // Solid
     fragColor = float4(stripe,1.0);

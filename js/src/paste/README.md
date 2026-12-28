@@ -6,7 +6,6 @@ intent the paste matches, best first: a node package, files, a table, the
 image, URLs (a page, or media by extension), SVG markup, a colour, text. The
 board (`node-graph/hooks/usePasteNodes.ts`) acts on the first intent it has a
 handler for; the others are the alternatives a "Paste as" menu can offer.
-Design and rule list: `docs/proposals/smart-paste.md`.
 
 - `types.ts`: the shape (snapshot, intents, the spreadsheet hand-over).
 - `classify.ts`: the ranked rules, URL / colour / SVG / Lottie detection,

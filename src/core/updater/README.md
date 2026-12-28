@@ -45,11 +45,9 @@ feed, so it can't replace itself with ours. The lanes check the artifact.
   `SPUStandardUpdaterController` + observes delegate callbacks to drive
   the `Idle → Downloading → Ready` state machine.
 - Windows: `src/platform/windows/WindowsUpdater.{h,cpp}` wraps
-  `Velopack::UpdateManager` from vpkc (vendored at `vendor/vpkc/`,
-  linked statically; see `vendor/README.md`). The C++ side runs on a
-  dedicated worker thread because the vpkc API is synchronous. CMake
-  defines `MAGERIE_VELOPACK=1` only when the vendor dir is present;
-  otherwise the binding falls back to NullUpdater.
+  `Velopack::UpdateManager` from `vendor/vpkc/` on a worker thread. CMake
+  links the import library and copies `velopack_libc.dll` beside `Magerie.exe`.
+  Builds without Velopack use `NullUpdater`.
   See `docs/windows-notes.md` "Velopack and AAS release gotchas" for
   details. Shipping as of v0.1.15 (closes #216 + #222).
 

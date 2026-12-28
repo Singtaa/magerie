@@ -5,20 +5,16 @@ Recipe for adding a new node to the graph. For type changes to existing nodes, s
 ## Steps
 
 1. Create folder: `js/src/nodes/<category>/<nodeName>/`
-2. Create `definition.ts` implementing `NodeDefinition` from `../types`
+2. Create `definition.ts` implementing `NodeDefinition` from `../../types`
 3. Create `index.ts` barrel exporting the definition
 4. Register in category `index.ts`: `nodeRegistry.register(myNode)`
-5. Add the params interface to the matching `js/src/node-types/params*.ts` sibling
-   (`paramsFilters`, `paramsGenerators`, `paramsIO`, `paramsGraph`, `paramsBrush`, `paramsMisc`),
-   then add a row to `NodeParamsMap` in `js/src/node-types/types/index.ts`
-   - `NodeType` is derived automatically as `keyof NodeParamsMap`
-   - `js/src/document/nodeParams.ts` is a pure re-export shim; nothing to add there
-   - `types.ts` sits under an eslint `max-lines` ratchet that a new row can trip.
-     Extract a cohesive block into a sibling and tighten the cap in the same
-     commit; never raise it. See [`js/src/node-types/README.md`](../js/src/node-types/README.md).
-6. **Verify sizing**: if the node has a custom renderer, dynamic ports, or non-UI params, add a size case in `calculateNodeMinSize()` in `js/src/node-graph/nodeFactory.ts`: the default only counts static ports + visible UI params, producing a collapsed node otherwise. See the `image`, `brush`, `subgraph`, `vectorFrame` cases.
+5. Add the params interface to the matching `js/src/node-types/types/params*.ts`
+   file and a row to `NodeParamsMap` in `js/src/node-types/types/index.ts`.
+   `NodeType` is derived as `keyof NodeParamsMap`. See
+   [the node type guide](../js/src/node-types/README.md) for the file layout.
+6. **Verify sizing**. Check the node's minimum size in `calculateNodeMinSize()` in `js/src/node-graph/nodeSizing.ts`. A custom renderer or dynamic ports may need a size calculation of their own.
 7. **Native twin?** If the node gets a C++ executor (`src/core/pipeline/ExecutorRegistry.cpp`), the JS `execute()` only serves unit tests / CPU fallback. Every param must also be read natively in the same commit, pinned by an engine-level test (`js/tests/noise-native-executor.test.tsx` is the template).
-8. Run `./test.sh --affected` to verify registration and type safety: a new type also runs the quick tests that walk every node (`// @census nodes`). The slower walks (`omni-menu`, `node-body-audit`, `node-stored-height`) run nightly; for a node with a custom body, run those by name first
+8. Run `./test.sh --affected` to check registration and type safety. For a custom body, also run `./test.sh --filter omni-menu`, `./test.sh --filter node-body-audit` and `./test.sh --filter node-stored-height`.
 
 ## Where it sits (`category`, `family`)
 
@@ -70,7 +66,7 @@ export const myNode: NodeDefinition<"myNode"> = {
         heightFromParams: true,    // with userSized: width only; height = calculateNodeMinSize, never written by a body effect
         timeDependent: true,       // re-execute every playback tick
         hasOwnPreview: true,       // body fills its own preview area
-        inputHistogram: true,      // histogram strip of the INPUT above the params (#508)
+        inputHistogram: true,      // histogram strip of the INPUT above the params
     },
 }
 ```
@@ -116,7 +112,7 @@ capability (and you're tempted to grep for a node-type string list), that's
 a sign a new capability flag should be added rather than another scattered
 special case.
 
-## Drivable numeric params (`animatable: true`, #465 K0)
+## Drivable numeric params (`animatable: true`)
 
 Flag a `slider` / `number` param with `animatable: true` and the registry
 synthesizes an `in-param-<key>` numeric input port aligned with the param row
@@ -222,7 +218,7 @@ export const keyTable: NodeKeyTable = {
 
 A key on a chord the board already takes (N is the Path tool,
 `[` `]` the brush size) shadows it while the node is selected: the
-`key-overlaps` gate fails until `scripts/key-overlaps.json` says why
+`key-overlaps` check fails until `scripts/key-overlaps.json` says why
 (`node scripts/check-key-overlaps.mjs --list` shows each overlap).
 
 Each key is a command in the one registry, in the `node:<type>` scope: the
@@ -257,7 +253,7 @@ Example: Image node creates at 240×240, shrinks to 64×64.
 |------|---------|
 | `js/src/nodes/<category>/<nodeName>/definition.ts` | Node logic (execute, params, ports, **capabilities**) |
 | `js/src/nodes/<category>/index.ts` | Registration via `nodeRegistry.register()` |
-| `js/src/node-types/params*.ts` | The `XxxParams` interface for the node |
+| `js/src/node-types/types/params*.ts` | The `XxxParams` interface for the node |
 | `js/src/node-types/types/index.ts` | `NodeParamsMap` row (adds to `NodeType` union); line-capped |
 | `js/src/nodes/types.ts` | `NodeDefinition` + `NodeCapabilities` interfaces (shape file) |
 | `js/src/node-graph/portPosition.ts` | Shared port-position math: capability-aware |
@@ -280,7 +276,7 @@ on the port: `{ id: "in-strength", formerIds: ["in-amount"], ... }`. Then:
 A former id names one port forever: the registry refuses one that is any
 port's id now, or one that two ports claim. Labels (`name`) are free to change.
 A rename that native code reads (an executor's port literal) changes there in
-the same commit; the `nxp` gate (`scripts/check-native-executor-params.mjs`)
+the same commit; the native parameter check (`scripts/check-native-executor-params.mjs`)
 fails on a drift. Pinned by `js/tests/port-former-ids.test.tsx`.
 
 ## Folding a node into another (`formerTypes`)
@@ -330,6 +326,6 @@ migrateParams(fromVersion, params) {
 },
 ```
 
-Stored per-node in the `.mage` manifest. Missing/unset = version 1. Unknown node types are preserved with `_unknownType: true` and keep their stored ports, size and `paramsVersion` (#615), so a re-save loses no data.
+Stored per-node in the `.mage` manifest. Missing/unset = version 1. Unknown node types are preserved with `_unknownType: true` and keep their stored ports, size and `paramsVersion`, so a re-save loses no data.
 
-**The version itself must survive a build that lacks the type**, or "missing = version 1" turns a re-save into a corruption: the next build to open it re-runs the whole migration chain over already-current params, and the destructive early steps (brush v1 → v2 rewrites `sizeMin`/`sizeMax` from a field current params don't have) overwrite real values. Save therefore reads the registry first and the node's own stored version second: `graphToDocumentGraph` and `packageNode` both use that precedence, and the load side carries `paramsVersion` onto the runtime `GraphNode` only for types the registry can't resolve. Pinned by `js/tests/node-state-persistence.test.tsx` (#607).
+**The version itself must survive a build that lacks the type**, or "missing = version 1" turns a re-save into a corruption: the next build to open it re-runs the whole migration chain over already-current params, and the destructive early steps (brush v1 → v2 rewrites `sizeMin`/`sizeMax` from a field current params don't have) overwrite real values. Save therefore reads the registry first and the node's own stored version second: `graphToDocumentGraph` and `packageNode` both use that precedence, and the load side carries `paramsVersion` onto the runtime `GraphNode` only for types the registry can't resolve. Pinned by `js/tests/node-state-persistence.test.tsx`.

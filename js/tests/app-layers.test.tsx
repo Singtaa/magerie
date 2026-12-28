@@ -5,6 +5,7 @@
 
 import React from "react"
 import { View } from "magerie-react"
+import { API_BASE } from "../src/api-target"
 import { AppLayer } from "../src/components"
 import { describe, test, expect, afterEach, mountTestHarness, click, elementExists, expectElement, getRect, settle, stubNative } from "./framework"
 import { mountProductionApp } from "./test-helpers"
@@ -49,7 +50,7 @@ describe("AppLayer: the table decides, not JSX order (#1044)", () => {
 describe("app layers: a dialog's own feedback shows above its scrim (#1044)", () => {
     afterEach(() => {
         mountTestHarness(<></>)
-        saveSettingsKeys({ authToken: undefined, authEmail: undefined })
+        saveSettingsKeys({ authToken: undefined, authEmail: undefined, authApi: undefined })
         for (const e of magerie.progress.getSnapshot()) {
             magerie.progress.cancel(e.id)
             magerie.progress.clear(e.id)
@@ -57,14 +58,16 @@ describe("app layers: a dialog's own feedback shows above its scrim (#1044)", ()
     })
 
     test("About > Check for Updates: the toast paints above About's scrim", async () => {
-        // A signed-in direct build, so the button checks rather than sending the
-        // click to sign-in. Offline keeps the stored sign-in; the check is a no-op.
+        // A signed-in released build: one from source has no such button, and
+        // signed out it asks for sign-in instead of checking. Offline keeps
+        // the stored sign-in; the check is a no-op.
         stubNative(magerie, "buildFlavor", "direct")
+        stubNative(magerie, "isDevBuild", false)
         stubNative(magerie.http, "request", ((_opts: { url: string }, cb: (r: { ok: boolean; error?: string }) => void) => {
             cb({ ok: false, error: "offline in tests" })
         }) as typeof magerie.http.request)
         if (magerie.updater) stubNative(magerie.updater, "checkForUpdates", () => {})
-        mountProductionApp({ settings: { authToken: "tok_1", authEmail: "artist@example.com" } })
+        mountProductionApp({ settings: { authToken: "tok_1", authEmail: "artist@example.com", authApi: API_BASE } })
         click("titlebar-menu-button")
         click("titlebar-menu-item-about")
         click("about-dialog-check-updates")

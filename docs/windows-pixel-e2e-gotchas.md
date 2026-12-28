@@ -3,17 +3,11 @@
 Traps for a test that reads composited pixels back on Windows (video preview
 sessions, and `readPixel` on tall components).
 
-Three traps. The first two hit a test that reads composited **video** pixels back from a
-preview session (`magerie.video.createSession` → `seek` →
-`getStatus().textureId` → `gpu.readbackTexture`). Both cost a long debug
-loop on #448 L1b; the compositor was byte-correct the whole time (proven
-by native `fprintf` tracing). Both are Windows-only - the Mac engine
-hides them - so a Mac-authored pixel e2e can pass there and fail here. The
-third is not video-specific.
+For preview pixel tests, seek the session, wait for a new composite and read back its texture. Decoding can finish after the seek returns on both platforms.
 
 **1. Preview readback is a two-stage ASYNC pipeline - pump frames while
 polling.** The per-session decode thread composites the sought frame into
-a frame both D3D devices share (`WinVideoSession::frameShared`, #1052 b2;
+a frame both D3D devices share (`WinVideoSession::frameShared`;
 a CPU buffer, `frameBgra`, on the CPU compositor); a SEPARATE
 `App::Update` → `IVideoEngine::Tick()` step copies it into the D2D texture
 (one GPU copy, or `CopyFromMemory`). `seek` moves the paused clock instantly but the
@@ -22,31 +16,18 @@ sample a stale pre-seek frame. Fix in the test: call `advanceFrames(2)`
 (→ `magerie.advanceTime` → `App::Update` → video `Tick`) INSIDE the poll
 loop, then wait for the readback to stabilize. `ReadTextureData` itself is
 a direct synchronous staging-bitmap `Map` (no caching) - the staleness is
-purely upload timing. Mac's `seek` is synchronous, so this is a no-op
-there. Template: `sampleRedLRAt` in
+due to upload timing. macOS also queues decoding. See `sampleRedLRAt` in
 `js/tests/video-timeline-transform-keys.test.tsx`.
 
-The exact form (#646): read `getStatus(sid).composeCount` BEFORE the seek
-and wait for it to advance. A paused seek forces exactly one composite, so a
-moved counter proves the sampled frame is the one composed for `t`. Both
-engines report it (Mac since `26611f45`), and both count where the pixels
-land: on Windows that is Tick's upload, not the decode thread's composite.
-Until 2026-10-09 Windows counted the composite, so a read between the
-composite and the next Tick found the blank texture a session opens with
-(a once-under-load BLACK in `video-fresh-session.test.tsx`, which now pins
-the count by spinning on the status with no Tick). A settle loop that only compares
-consecutive readbacks cannot tell "settled" from "not started": the pre-seek
-frame is black, black equals black.
+Read `getStatus(sid).composeCount` before seeking. Wait for it to advance. Windows counts a frame when `Tick` uploads the pixels. Two identical readbacks alone can both show the blank texture from before the seek.
 
 **A brightness gate is sufficient only when every WRONG frame is dark.** A
 stale pre-seek frame is dark, so `if (r + g + b < 60) return false` catches
 it. A DEGRADED live-filter or custom-transition frame is not: when a preview
-serve misses its 66 ms realtime budget (#455) the compositor renders the
+serve misses its 66 ms realtime budget the compositor renders the
 clip unfiltered, which is bright by construction, and the gate accepts it
-(#680). And a paused session recomposites only on a new frame or seek, so
-after one miss nothing retries and a correct predicate waits out its whole
-cap (#671). For a graph-served frame: gate on the POSITIVE expected
-signature, and hold the preview to the export contract with
+even though it lacks the filter. `LiveRetryClock` allows up to two retries
+for a paused preview. Check for the expected filtered pixels. Allow more time with
 `magerie.video.setLivePreviewBudgetMs(5000)` (restore with `null` in a
 `finally`). Template: `waitForFrame` in `js/tests/video-live-filter-e2e.test.tsx`,
 whose expiry names the stage it stuck at.
@@ -59,10 +40,8 @@ that was never decoded. Bake the bundle with `.\test.ps1 -Filter <files>`,
 set the variable, then run `Start-Process -FilePath .\build\Release\Magerie.exe
 -ArgumentList "--test" -WorkingDirectory .\build\Release -Wait` and read
 `build\Release\magerie_test_output.txt`. Stdout redirection captures nothing
-here, and a `--test=<path>` that does not exist silently falls back to
-`Resources\test-bundle.js`. Remove the variable afterwards; it persists for
-the PowerShell session. Measured 2026-09-22: no green preview-pixel test on
-either platform.
+here. `TestConfig::Parse` reports a missing `--test=<path>` on stderr and
+exits with status 2. Remove the variable afterwards.
 
 **2. The H.264 decoder exposes MACROBLOCK-PADDED dimensions - author
 fixtures at multiples of 16.** A source authored at 64×36 decodes as
@@ -75,8 +54,7 @@ make BOTH fixture dims multiples of 16 (64×48) so decoded == authored and
 the clip fills the raster edge-to-edge on both engines. AVFoundation
 reports clean dimensions, so a Mac fixture at 36 passes there.
 
-**3. `setWindowSize` and the readback surface.** It resizes the real window
-on both platforms (`App::ResizeWindow`, #922 M16: `SizeMainWindowClient`
-on Windows, `setContentSize:` on the Mac, neither clamped to the screen), so
-`readPixel` reaches the whole grown layout; `test-viewport-parity.test.tsx`
-pins it.
+**3. `setWindowSize` resizes the real window.** Windows sizes the client
+area with `SizeMainWindowClient` and resizes the swap chain on `WM_SIZE`.
+macOS uses `setFrame:display:`. AppKit can limit the height to the screen.
+Check the actual size before choosing a pixel near the edge.

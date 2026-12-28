@@ -9,7 +9,7 @@ import { useSettings } from "../settings"
 import { recordModeRuns, TALK_DAYS, talksFolder } from "../record"
 import {
     askSpeechAddonName, getVoiceState, SPEECH_OFF, speechAddonName, subscribeVoiceGate, subscribeVoiceState, talkKey, TALK_KEYS, voiceAgentNames,
-    useVoiceNotesSwitch, voiceNotesHidden, voiceUnavailable,
+    useVoiceNotesSwitch, voiceNotesHidden, voiceUnavailable, voiceWindowUnavailable,
 } from "../voice"
 import { folderUrl } from "./folderUrl"
 
@@ -50,6 +50,15 @@ export function VoiceNotesSettingsRow() {
                     value={talkKey(settings.voiceTalkKey)}
                     options={TALK_KEYS.map((k) => ({ value: k.code, label: k.label }))}
                     onChange={(code) => updateSettings({ voiceTalkKey: code }, { immediate: true })}
+                />
+            )}
+            {settings.voiceNotes !== false && voiceWindowUnavailable() === "" && (
+                <SettingsToggle
+                    testID="settings-voice-any-app"
+                    label="Talk over other apps"
+                    description="Control-Option-V, in any app, records one window you pick while you talk, and sends it to your agent."
+                    value={settings.voiceAnyApp ?? false}
+                    onChange={(v) => updateSettings({ voiceAnyApp: v }, { immediate: true })}
                 />
             )}
             {settings.voiceNotes !== false && recordModeRuns() && (

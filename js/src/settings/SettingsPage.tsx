@@ -99,7 +99,7 @@ const SECTION_FIELDS: Record<string, (keyof AppSettings)[]> = {
     "pen-pressure": ["penPressureCalibration"],
     history: ["undoHistoryDepth", "scrubConfirmThreshold"],
     cache: ["cacheCapacity"],
-    integrations: ["agentServerEnabled", "registerWithClaudeCode", "registerWithCodex", "mcpServerPort", "voiceNotes", "voiceTalkKey", "voiceMic"],
+    integrations: ["agentServerEnabled", "registerWithClaudeCode", "registerWithCodex", "mcpServerPort", "voiceNotes", "voiceTalkKey", "voiceMic", "voiceAnyApp"],
     files: ["droppedVideos"],
 }
 

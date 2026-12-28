@@ -1,8 +1,6 @@
 # Architecture Notes
 
-## Clean architecture: the definition (2026-10-20)
-
-The review measured against it is reviews/clean-architecture-2026-10-20.md; fixes are tracked in #926.
+## Design principles
 
 ### Goal
 
@@ -19,7 +17,7 @@ The review measured against it is reviews/clean-architecture-2026-10-20.md; fixe
 
 **Callers:**
 - No pass-through layers that only forward calls.
-- Callers never need to know call order or repeat configuration. The module sequences itself and has sensible defaults: no "remember to call `dispose()` first", no "close it this other way" (see the agent test in the review).
+- A module sequences its own operations and supplies sensible defaults. Callers should be able to use it without knowing its internal setup order.
 
 **Placement:**
 - Organize by feature, not by technical layer.
@@ -44,62 +42,65 @@ The review measured against it is reviews/clean-architecture-2026-10-20.md; fixe
 | Shared code | `utils/`, `components/` (kit), `styles/`, `theme/` | layer 1 below |
 
 **Tests stay in `js/tests/`, named by feature.** This is a deliberate exception to "tests live with the feature":
-- The runner registers every file in one place (`js/tests/index.tsx`, about 1,530 lines of imports).
+- The runner registers every test file in `js/tests/index.tsx`.
 - The test bundle is separate from the app bundle.
-- The tests-tsc ratchet and the test-quality gate scan `js/tests/`.
+- Test type checks and code quality checks scan `js/tests/`.
 - Co-locating would need a globbing registry and an app-bundle exclusion, for little gain.
-- The real cost is different: tests import feature internals (270 allowlisted deep imports, `scripts/check-deep-imports.mjs`). That allowlist is the debt to shrink. A test drives the feature through its entry file unless it pins an internal on purpose.
+- Test through the feature's entry file. `scripts/check-deep-imports.mjs` checks exceptions for tests that need access to internals.
 
 **Layer tables:** features are the folders. The tables below do not group folders into technical layers; they only say which way a feature may depend.
 
 ### Dependency direction, native (`src/`)
 
-Lower never includes higher. Same-layer edges are allowed if acyclic. Gated by `scripts/check-native-layers.mjs`, which holds this table as code: a new folder fails until it has a layer.
+Lower never includes higher. Same-layer edges are allowed if acyclic. Gated by `scripts/check-native-layers.mjs`, which holds this table as code (`LAYERS`, the truth where the two differ): a new folder fails until it has a layer.
 
 | # | Layer | Folders | May include |
 |---|---|---|---|
-| 0 | Vendored | quickjs, yoga, sqlite, libtess2, libvterm, libdeflate | itself |
-| 1 | Foundation | `Types.h` (value types), `Style.h` (style vocabulary), json, crypto, path, imaging, lasso, async, fs (interface), power, progress, runtime (main loop, app-data dir, crash kill point, test config), os shim | 0 |
-| 2 | Boundaries | dialogs, clipboard, updater, websocket; and the `I*` headers in feature folders: IRenderer, ITextEngine, IVideoEngine, IPty (`terminal/Pty.h`) | 0-1 |
-| 3 | Features | elements, renderer (scene walk), input (hit testing), animation, canvas, stroke, pipeline, graph, actions, video, storage, session, settings, sheet, terminal, http, icon, inference | 0-2, never a platform SDK |
+| 0 | Vendored | quickjs, yoga, sqlite, libtess2, libvterm, libdeflate, TweetNaCl | itself |
+| 1 | Foundation | the shared headers at `src/core/` (`Types.h`, `Style.h`, `JsMath.h`, `MeshView.h` and its light, `MeshSprite*.h`), json, crypto, path, imaging, lasso, async, fs (interface), power, progress, runtime (main loop, app-data dir, crash kill point, test config), os shim | 0 |
+| 2 | Boundaries | dialogs, clipboard, updater, websocket, webpage, codexconfig, link; and the boundary headers in feature folders: IRenderer, ITextEngine, IVideoEngine and its test hooks, IPty (`terminal/Pty.h`), IWebVideoPlayer (`webvideo/WebVideoPlayer.h`) | 0-1 |
+| 3 | Features | elements, renderer (scene walk), input (hit testing), animation, canvas, stroke, pipeline, graph, actions, video, webvideo, mesh, scene, effect, record, voice, storage, session, settings, sheet, terminal, http, icon, inference | 0-2, never a platform SDK |
 | 4 | Bindings | `scripting/`, `scripting/bindings/` | 0-3 |
-| 5 | Composition root | `app/` (App), the platform entry points (WinMain, main.mm, HeadlessHost.mm: the app with no window) | everything |
-| P | Backends | `platform/apple/*`, `platform/windows/*` (their entry points are layer 5) | 0-3, implementing layer-2 interfaces; only backends and layer 5 include them |
+| 5 | Composition root | `app/` (App), the platform entry points (WinMain, main.mm; HeadlessHost.mm and WindowsHeadlessHost.cpp: the app with no window) | everything |
+| P | Backends | `platform/apple/*` (including Swift speech sources in `apple/speech/`), `platform/windows/*` (their entry points are layer 5) | 0-3, implementing layer-2 interfaces; only backends and layer 5 include them |
 
-- **Platform code** lives in `platform/`, behind a layer-2 interface. No `#if _WIN32` logic in layers 1-4 beyond one os shim header.
-- **Platform services** are provided one way: injected at `App::Initialize`. Not globals, singletons and link-time factories side by side.
+CMake also builds libwebp and links the Rust spreadsheet engine, `sheet_engine`.
+
+- **Platform code** lives in `platform/` or behind the OS interfaces in `src/core/os/`. `scripts/check-core-platform-if.mjs` lists the existing exceptions and rejects new platform conditionals in the core.
+- **Platform services** are provided one way: `InstallPlatformServices`, once, before any App (below). Not globals, singletons and link-time factories side by side.
 - **Bindings** get the services they use passed in (a `TextureRegistry&`, a `TaskQueue&`), not `App.h` as a service locator. Binding state belongs to the JS runtime. No new interface wraps App: that would be an adapter around internal code.
-- **How bindings reach App (#926 A6).** Binding state lives in the JS runtime (`JSRuntime::CreateState` / `FindState`; the creation list is `scripting/bindings/BindingStates.cpp`, destroyed in reverse). Services come from `BindingServices` through `JSRuntime::Services(ctx)`: App fills it and changes an owner and its field together (`App::Set` / `App::Release`); `js/tests/binding-services.test.tsx` catches a missed set and the golden path's quit check a missed clear. The five bindings files that still include `App.h` call App behaviour, not a service: Document (the save flow, document owners, the reload hand-off), Element and its internal header (window, cursor, menus, input dispatch), MCP (its endpoint port, input dispatch) and Video's two engine test hooks. `check-native-layers.mjs` holds `bindings -> app` at five: a new one fails.
-- **Include spelling (#926 A12).** One spelling per header, so grep finds every includer and no stray root decides what a name means: a core header from `src/core` (`"fs/FileSystem.h"`), a platform header from `src` (`"platform/windows/WindowsClipboard.h"`, also inside `platform/windows/`), never a bare same-folder name or `../`. Magerie's include roots are `src`, `src/core` and `src/core/layout` (for Yoga's own `<yoga/...>`); vendored libraries keep their own spelling (`"quickjs.h"`, `"vterm.h"`, `"sqlite3.h"`, `"tesselator.h"`). Gated by `check-include-spelling`.
-- **How platform services reach the core (#926 A13).** One way in. Each entry point (`main.mm`, `WinMain.cpp`) builds a `PlatformServices` (file system, updater, dialogs, inference runtime, clipboard, and the factories for each App's video and terminal engines) and calls `InstallPlatformServices` once, before any window or App; the services are never deleted, so they outlive every App, static destructor and atexit handler. Each has one spelling (`GetFileSystem()`, `GetUpdater()`, `GetDialogs()`, `GetInference()`, `GetClipboard()`, `CreateVideoEngine()`, `CreateTerminalEngine()`), and `Platform()` before install fails loudly. They are process-scoped, so they are not in `BindingServices` (App-scoped, all released at Shutdown). Per-window things (renderer, text engine, dialog parent) stay per App. A `Null` updater or inference runtime and the `--test` clipboard are the entry point's explicit choices. OS calls with no service (pid, sockets, spawn) are in `src/core/os/`, one body per platform picked by CMake. Gated by `check-platform-services` and `check-core-platform-if`.
+- **How bindings reach App.** Binding state lives in the JS runtime (`JSRuntime::CreateState` / `FindState`; the creation list is `scripting/bindings/BindingStates.cpp`, destroyed in reverse). Services come from `BindingServices` through `JSRuntime::Services(ctx)`: App fills it and changes an owner and its field together (`App::Set` / `App::Release`); `js/tests/binding-services.test.tsx` catches a missed set and the golden path's quit check a missed clear. The five bindings files that still include `App.h` call App behaviour, not a service: Document (the save flow, document owners, the reload hand-off), Element and its internal header (window, cursor, menus, input dispatch), MCP (its endpoint port, input dispatch) and Video's two engine test hooks. `check-native-layers.mjs` holds `bindings -> app` at five: a new one fails.
+- **Include spelling.** One spelling per header, so grep finds every includer and no stray root decides what a name means: a core header from `src/core` (`"fs/FileSystem.h"`), a platform header from `src` (`"platform/windows/WindowsClipboard.h"`, also inside `platform/windows/`), never a bare same-folder name or `../`. Magerie's include roots are `src`, `src/core` and `src/core/layout` (for Yoga's own `<yoga/...>`); vendored libraries keep their own spelling (`"quickjs.h"`, `"vterm.h"`, `"sqlite3.h"`, `"tesselator.h"`). Gated by `check-include-spelling`.
+- **How platform services reach the core.** One way in. Each entry point (`main.mm`, `WinMain.cpp`) builds a `PlatformServices` (file system, updater, dialogs, inference runtime, clipboard, webpage renderer, speech engine, voice window, whether the executable can run a background export, and the factories for each App's video and terminal engines) and calls `InstallPlatformServices` once, before any window or App; the services are never deleted, so they outlive every App, static destructor and atexit handler. Each has one spelling (`GetFileSystem()`, `GetUpdater()`, `GetDialogs()`, `GetInference()`, `GetClipboard()`, `CreateVideoEngine()`, `CreateTerminalEngine()`), and `Platform()` before install fails loudly. They are process-scoped, so they are not in `BindingServices` (App-scoped, all released at Shutdown). Per-window things (renderer, text engine, dialog parent) stay per App. A `Null` updater or inference runtime and the `--test` clipboard are the entry point's explicit choices. OS calls with no service (pid, sockets, spawn) are in `src/core/os/`, one body per platform picked by CMake. Gated by `check-platform-services` and `check-core-platform-if`.
 
 ### Dependency direction, JS (`js/src/`)
 
-Every edge counts: value, type, inline `import()`, `require`, and the alias. Lower never imports higher.
+Every edge counts: value, type, inline `import()`, `require`, and the alias. Lower never imports higher. Gated by `scripts/check-module-dag.mjs`, which holds this table as code (`TIERS`, the truth where the two differ).
 
 | # | Tier | Folders |
 |---|---|---|
 | 0 | Native contract | `magerie*.d.ts`, `globals.d.ts` |
-| 1 | Kernel | styles, utils, signal |
-| 2 | UI engine | reconciler, primitives, theme, number-drag |
+| 1 | Kernel | styles, utils, signal, live, fs, tokenizers, sl, distribution, determinism, `startup-timing.ts`, `api-target.ts` |
+| 2 | UI engine | reconciler, primitives, theme, animation, commands, keybindings, number-drag |
 | 3 | Data model | graph-model, node-types |
-| 4 | Execution | pipeline-core, pipeline, nodes; the domain engines video, vector, canvas2d, share, addons, brush-simple |
-| 5 | Document | document, assets, mal, canvas |
-| 6 | UI kit | components (kit only; app pages live in their features) |
-| 7 | Features | node-graph (core, then feature sub-folders: video, frame, paint), brush, lasso, mcp, panels, settings, ... |
-| 8 | App | app, `index.tsx` |
+| 4 | Execution | pipeline-core, pipeline, nodes, inference, image-array; the domain engines video, webvideo, vector, canvas2d, mesh, scene, effect, sheet, share, addons, brush-simple |
+| 5 | Document | document, assets, mal, canvas, actions, cloning, context, library, user-library, board |
+| 6 | UI kit | components (kit only; app pages live in their features), editor, keycap, notifications, progress, tooltip, spreadsheet, timeline |
+| 7 | Features | node-graph (core, then feature sub-folders: video, frame, mesh and others), brush, lasso, mcp, panels, settings, voice, record, mesh-editor, scene-editor, effect-editor, ... |
+| 8 | App | app, `index.tsx`, `magerie-react.ts` |
 
 - **Calling upward:** a lower tier that must call upward declares a provider in its own `types.ts`, and the higher tier installs it. Only at a genuine inversion, not to dodge an import.
 - **`magerie-react`** is a facade for the app tier only; nothing in tiers 1-6 imports it.
-- **Node domains** (video, brush, flipbook, frame) are separable feature folders, so non-core domains can lazy-load. Paint is not one: it is the board's own tool over every paintable body (Image, Flipbook, Brush preview), used from the slot, framing and the bodies, so it stays node-graph core (#926 A10 step 3). Inside node-graph each is a domain folder (`node-graph/video/` and so on, #926 A10) that the rest of node-graph reaches only through its `index.ts`, ideally only to register it (`registerNodeBody`). The layers gate holds this: `SUBMODULES` lists the domains, an import past a domain's index fails, and `CORE_TO_DOMAIN` counts core's imports of each, shrink-only. Its report also gives the names those imports take (the core's own, and the entry's re-exports apart), the measure a seam moves, and `DOMAIN_NAMES` holds both per domain, shrink-only too.
-- **Domain engines** (#926 A3): a domain's model and logic with no UI sits in Execution, beside the nodes that run it; its UI is a node-graph sub-folder at Features. They were listed under Features and Document, but none has a `.tsx` file or imports anything above Execution, so the table was wrong, not the code.
-  - **video:** the composition descriptor, timeline maths and audio reads. It imports signal, utils and pipeline-core.
+- **Node domains** are the video, brush, flipbook, frame, spreadsheet, mesh, scene and skeleton folders inside `node-graph`. Import each through its `index.ts`. Painting stays in the board core because it works across node types. `SUBMODULES` in `scripts/check-module-dag.mjs` defines these boundaries.
+- **Domain engines** contain the model and execution logic. Their UI lives in the feature tier.
+  - **video** handles composition descriptors, timeline calculations and audio reads. It imports signal, utils, pipeline-core, node-types, graph-model and determinism.
   - **vector:** path fitting and the vector algorithms, over graph-model's data shapes. It imports graph-model, utils and styles.
   - **canvas2d:** the Canvas2D surface that script and Renderer2D nodes draw through. It imports pipeline and utils.
   - **share:** the magerie.com/share client, the paused flag and the publish sources the Publish node lists. It imports api-target and utils.
   - **addons:** the on-device model registry, install lifecycle and manager the Addon nodes run on. It imports fs and utils; its UI and the `useAddons` hook are the Settings page's, in settings.
   - **brush-simple:** the Simple brush mode's categories and macro maths, which the Brush node's defaults start from. It imports node-types only; `createDefaultBrushDefinition` is node-types' too, data beside its `BrushDefinition` type.
-  - The gate's `ENGINES` set holds them there: an import of React, of the UI engine tier or of anything higher, or a `.tsx` file, fails the check.
+  - **webvideo, mesh, scene, effect, sheet:** each folder's README.
+  - The check's `ENGINES` set holds them there: an import of React, of the UI engine tier or of anything higher, or a `.tsx` file, fails the check.
 
 ### Contract files
 
@@ -117,7 +118,7 @@ Every edge counts: value, type, inline `import()`, `require`, and the alias. Low
 
 - **The agent test passes:** create it, call its main operation, and know who owns what and on which thread, from the contract files alone.
 - **No caller sequencing:** no call order to remember, no configuration to repeat.
-- **Edges point down**, and a gate checks it.
+- **Dependencies point down.** The checks below enforce this direction.
 - **The contract file changes** in the same commit as the behaviour it describes.
 
 ### Enforcement (today vs needed)
@@ -125,20 +126,20 @@ Every edge counts: value, type, inline `import()`, `require`, and the alias. Low
 **Today:**
 - `check-module-dag`: JS cycles, and the JS tier table counting every edge kind.
 - `check-native-layers`: the C++ include direction (the native table above), every include spelling resolved; today's upward includes and same-layer cycles a shrink-only baseline.
-- `check-core-platform-if`: platform `#if` lines in `src/core` outside `os/`, an exact per-file list, shrink only (#926 A13).
-- `check-deep-imports`: every js/src import into another module's internals, type-only and inline `import("...")` types included (#922 L7); js/tests value imports, a shrink-only allowlist.
-- `check-shape-files`: no code in a types.ts; the types an entry exports come from its types.ts (today's exceptions a by-name, shrink-only list); the unused-export ratchet.
+- `check-core-platform-if`: platform `#if` lines in `src/core` outside `os/`, an exact per-file list, shrink only.
+- `check-deep-imports`: every js/src import into another module's internals, type-only and inline `import("...")` types included; js/tests value imports, a shrink-only allowlist.
+- `check-shape-files`: no code in a types.ts; the types an entry exports come from its types.ts (today's exceptions a by-name, shrink-only list); a limit on unused exports.
 - `check-binding-decls`: names only, plus the js/src declaration files typecheck.
 - `check-js-boundary`.
-- `check-handle-ownership`: every handed-back texture, id, subscription or `*Handle` typed with `magerie-handles.d.ts` and tagged `@owns` / `@borrowed`; a binding that mints a texture through TextureRegistry must be declared so (#926 A4).
+- `check-single-consumer` keeps code used by only one module out of `js/src/utils/` and `js/src/components/`, with a shrinking list of exceptions.
+- `check-handle-ownership`: every handed-back texture, id, subscription or `*Handle` typed with `magerie-handles.d.ts` and tagged `@owns` / `@borrowed`; a binding that mints a texture through TextureRegistry must be declared so.
 
 **Needed:**
-- a binding signature check (argument counts, null returns);
-- a single-consumer check for `utils/` and the kit.
+- A binding signature check for argument counts and null returns.
 
 ## Code Sharing Breakdown
 
-Target platforms: macOS, Windows (iOS planned)
+Magerie builds for macOS and Windows.
 
 | Layer | macOS | Windows | Notes |
 |-------|-------|---------|-------|
@@ -151,10 +152,6 @@ Target platforms: macOS, Windows (iOS planned)
 | Metal + CoreText | Y | - | macOS only |
 | Direct2D + DirectWrite | - | Y | Windows only |
 | Windowing | Y | Y | Platform-specific |
-
-**Sharing percentages:**
-- macOS <-> iOS: ~95% (everything except windowing)
-- macOS <-> Windows: ~70% (core + scripting + JS, different GPU/text backends)
 
 ### Platform Directory Structure
 
@@ -169,27 +166,28 @@ src/
 └── platform/
     ├── apple/
     │   ├── macos/      # main.mm, AppDelegate, Window, MetalView
-    │   └── shared/     # Implementations shared between macOS and future iOS
+    │   ├── shared/     # renderer, text, video, file system and other platform services
+    │   └── speech/     # Optional Swift support for Voice Notes
     └── windows/        # WinMain.cpp + all Windows implementations
 ```
 
 ### Interface-to-Implementation Mapping
 
-| Interface | macOS/iOS Implementation | Windows Implementation |
+| Interface | macOS Implementation | Windows Implementation |
 |-----------|--------------------------|------------------------|
 | `IRenderer` (`core/renderer/IRenderer.h`) | `MetalRenderer` (`platform/apple/shared/MetalRenderer.mm`) | `D2DRenderer` (`platform/windows/D2DRenderer.cpp`) |
 | `ITextEngine` (`core/renderer/ITextEngine.h`) | `CoreTextEngine` (`platform/apple/shared/CoreTextEngine.mm`) | `DirectWriteEngine` (`platform/windows/DirectWriteEngine.cpp`) |
-| `FileSystem` (`core/fs/FileSystem.h`) | `AppleFileSystem` (`platform/apple/shared/AppleFileSystem.mm`) | `WindowsFileSystem` (`platform/windows/WindowsFileSystem.cpp`) |
+| `IFileSystem` (`core/fs/FileSystem.h`) | `AppleFileSystem` (`platform/apple/shared/AppleFileSystem.mm`) | `WindowsFileSystem` (`platform/windows/WindowsFileSystem.cpp`) |
 | `DialogProvider` (`core/dialogs/DialogProvider.h`) | `AppleDialogProvider` (`platform/apple/shared/AppleDialogProvider.mm`) | `WindowsDialogProvider` (`platform/windows/WindowsDialogProvider.cpp`) |
 
 ### Build System (CMake)
 
 Platform selection in `CMakeLists.txt`:
-- `if(APPLE)` → sets `MAGERIE_PLATFORM` to `"macos"` (or `"ios"`)
+- `if(APPLE)` sets `MAGERIE_PLATFORM` to `"macos"` for desktop builds. The `"ios"` branch has no corresponding app target in this tree.
 - `elseif(WIN32)` → sets `MAGERIE_PLATFORM` to `"windows"`
 - Platform sources, include paths, and link libraries are conditionally added based on `MAGERIE_PLATFORM`
 - macOS links Metal, MetalKit, Cocoa, CoreText, CoreGraphics, CoreServices, plus CoreML (on-device models) and AVFoundation / CoreMedia / CoreVideo (video)
-- Windows links d3d11, dxgi, d2d1, dwrite, windowscodecs, plus winhttp, IMM32, Media Foundation (`mfplat`/`mfreadwrite`) and the Velopack static lib
+- Windows links d3d11, dxgi, d2d1, dwrite, windowscodecs, winhttp, IMM32 and Media Foundation (`mfplat`/`mfreadwrite`). Builds with the updater also use the Velopack DLL.
 
 ## Architectural Gotchas
 
@@ -197,9 +195,9 @@ Platform selection in `CMakeLists.txt`:
 
 `App::OnPointerEvent` (captured moves), `OnScroll`, `OnMagnify`, `OnKeyboardEvent`, and hover-path transitions mark **`_renderDirty` only**. Layout changes from input flow through the reconciler (React commit → `SetDirty()`), and the two native-side consumers of input that bypass React are render-time anyway: scroll offsets are composed in `GetWorldTransform()` / `BoxElement::Render` (never in `UpdateLayoutRects`), and text selection is drawn from `TextInputElement` fields.
 
-The one exception: elements whose **native input handling can change their geometry** must opt into layout. Today that is text inputs (`Element::IsTextInput()`: native typing changes intrinsic size), checked for the captured element on drags and the focused element on key events.
+`AppInput.cpp` checks `IsTextInput()` on the captured element during drags and on the focused element for key events. `TextInputElement` returns true. `TerminalElement` returns true when it has a session.
 
-**If you add a native element that mutates layout-relevant state directly inside its input handlers** (not via React), it will render stale rects until the next unrelated layout. Either consume the state at render time (preferred: scroll offset is the model) or extend the opt-in check in `App.cpp`. History: the blanket `_layoutDirty` this replaced forced a whole-tree Yoga pass + rect walk per pointer/scroll/key event (audit B15/B16); issue #56 (TextInput drag-selection going stale) is the regression class to watch.
+If a native input handler changes geometry, make sure it schedules layout. For changes like scrolling, apply the offset at render time instead.
 
 ### Input Event Grace Period
 
@@ -270,7 +268,7 @@ Four separate batches:
 
 **Fix:** Flush other batch types before adding to a different batch, preserving z-ordering during tree traversal.
 
-**The same rule applies to a textured batch-KEY change.** `AddTexturedQuadUV` flushes the textured batch when the texture / luminance / filter key changes; it must flush regular, SDF and gradient FIRST (the `PushClip` / `PopClip` order), because anything pending there was submitted before the pending text. Field bug (2026-09-08, #619): a hierarchy row's label vanished after ten seconds of panning. The tooltip HUD's text had opened a second glyph-atlas page, the re-laid-out row's remove glyph was rasterized onto it, and the page switch mid-row flushed the label's quads while the row's rounded highlight was still pending in the SDF batch - the highlight then painted over the label. Only rows that re-laid-out after the page opened were affected, which is why it looked like "the selected row loses its text". Pinned by `js/tests/metal-batch-text-over-sdf.test.tsx` (tiny atlas pages force the switch inside one label; `readPixel` at both ends).
+**The same rule applies to a textured batch-KEY change.** `AddTexturedQuadUV` flushes the textured batch when the texture / luminance / filter key changes; it must flush regular, SDF and gradient FIRST (the `PushClip` / `PopClip` order), because anything pending there was submitted before the pending text. Field bug (2026-09-08): a hierarchy row's label vanished after ten seconds of panning. The tooltip HUD's text had opened a second glyph-atlas page, the re-laid-out row's remove glyph was rasterized onto it, and the page switch mid-row flushed the label's quads while the row's rounded highlight was still pending in the SDF batch - the highlight then painted over the label. Only rows that re-laid-out after the page opened were affected, which is why it looked like "the selected row loses its text". Pinned by `js/tests/metal-batch-text-over-sdf.test.tsx` (tiny atlas pages force the switch inside one label; `readPixel` at both ends).
 
 **Lesson:** When "data is correct but rendering is wrong," check GPU pipeline (batch ordering, draw order, stencil state).
 

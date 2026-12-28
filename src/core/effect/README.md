@@ -1,6 +1,6 @@
 # effect
 
-The Effect node's native core (docs/design/effect-node.md, E1): an effect's
+The Effect node's native core: an effect's
 model (emitters in draw order, a light), its deterministic simulation, the
 ops and the dump. One public header, `Effect.h`.
 

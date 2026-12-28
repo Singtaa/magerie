@@ -1,6 +1,6 @@
 # node-graph/scene/
 
-The Scene node's board side (docs/design/3d-scene-node.md): its body, the
+The Scene node's board side: its body, the
 scene drawn from the node's saved camera (`SceneNode.tsx`), and the note a
 .glb drop leaves on it, "Opened as a Scene. Open as one Mesh"
 (`sceneDropNote.ts`), shown in the title pill until taken or the scene

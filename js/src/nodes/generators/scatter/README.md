@@ -33,7 +33,7 @@ Stamps copies of an input image across the output. Inspired by Substance Designe
 - **`in-angle`** with **`rotationMode`** ("Rotation"): `random` (default, and what both other modes do with no Angle wired), `map` ("From Map": the map's luma at the copy's centre x `mapTurn` degrees, black upright, clockwise) or `along` ("Along Map": the angle of the map's contour through the centre, the stamp's up axis on the line; the gradient is a central difference over half the copy's size either side, at least a map texel, and a flat map, under 1/1024 a texel, adds nothing).
 - The map is read where the Mask is: the centre wrapped into the canvas, scaled to the map; its offsets wrap when Edges wraps.
 - With a map, Rotation Range spreads either side of the map's angle, `(rand - 0.5) x Range` (`rotationCentred` in `computeScatterPlacements`), the same draw, so a map never moves a copy.
-- Native: `gpu.applyScatter`'s trailing `{ angleId, angleMode, angleTurn }` runs a small pass before the composite (Metal `scatterResolveAngle`, D3D11 `csScatterResolveAngle`) that rewrites each copy's rotation in the call's own instance list; the composite kernel and its cull are unchanged. The CPU twin is `scatterMapAngle`. Design: docs/design/scatter-angle.md.
+- Native: `gpu.applyScatter`'s trailing `{ angleId, angleMode, angleTurn }` runs a small pass before the composite (Metal `scatterResolveAngle`, D3D11 `csScatterResolveAngle`) that rewrites each copy's rotation in the call's own instance list; the composite kernel and its cull are unchanged. The CPU twin is `scatterMapAngle`.
 
 ## Atlas
 

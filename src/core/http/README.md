@@ -18,7 +18,7 @@ Platform-agnostic HTTP client interface for making external API requests.
 
 A long request (a multi-hundred-MB addon-model download, or a slow MCP
 round-trip) parks its TaskQueue worker in the network wait. `App::Shutdown` joins workers before tearing down the JS context,
-so a parked request would hang the quit. `HTTPCancelRegistry` (one per App, on
+so a parked request would hang the quit. `HTTPCancelRegistry` (one per runtime, on
 `HTTPBindingState`) fixes this: each `PerformHTTPRequest` registers a hook that
 aborts its native request (`[task cancel]` on macOS, `WinHttpCloseHandle` on
 Windows) and unregisters when it returns. `App::Shutdown` calls
@@ -30,7 +30,7 @@ covering a request that starts mid-teardown. See #346.
 
 ## JS API
 
-Exposed as `magerie.http.request(options, callback)` and `magerie.http.download(options, callbacks)` (streaming-to-file with cancel, used by the addon manager) via `src/core/scripting/bindings/HTTPBindings.cpp`; both submit to `App::GetTaskQueue()`.
+Exposed as `magerie.http.request(options, callback)` and `magerie.http.download(options, callbacks)` (streaming-to-file with cancel, used by the addon manager) via `src/core/scripting/bindings/HTTPBindings.cpp`; both submit to the general task queue.
 
 ## HTTP Server
 
@@ -72,4 +72,4 @@ The socket calls are in `src/core/os/` (`Socket.h`, a POSIX and a Winsock body):
 
 ### Integration
 
-`App::Update()` calls `HTTPServer::ProcessPending()` each frame to drain the request queue. The server is owned by `MCPBindingState` (one per app instance) and stopped automatically on destruction.
+`App::Update` and `App::Service` call `MCPBindings::ProcessPending` to drain requests. `MCPBindingState` belongs to the JS runtime and stops its server on destruction.

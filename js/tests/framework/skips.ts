@@ -41,9 +41,10 @@ export function diagnostic(env: string, note?: string): SkipReason {
     return { key: `diagnostic: ${env}`, note }
 }
 
-/** A gitignored local fixture make-fixture.sh has not built here. */
+/** A local board the contributor can generate. */
 export function notBuilt(fixture: string): SkipReason {
-    return { key: `not built: ${fixture}`, note: `./make-fixture.sh ${fixture}` }
+    const command = magerie.platform === "windows" ? ".\\make-fixture.ps1" : "./make-fixture.sh"
+    return { key: `not built: ${fixture}`, note: `${command} ${fixture}` }
 }
 
 /** A known gap with an open issue. Name only an issue that exists. */

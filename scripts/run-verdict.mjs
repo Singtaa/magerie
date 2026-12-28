@@ -4,7 +4,7 @@
 // the human line stays. No file means no verdict: the run did not finish.
 //
 //   node scripts/run-verdict.mjs test --out <file> [--input <runner output>|-]
-//       [--mode full|filtered|shard] [--shard i/N] [--filter f] [--parallel N] [--repeat N]
+//       [--mode full|filtered|shard] [--shard i/N] [--filter f | --filter-file <file holding f>] [--parallel N] [--repeat N]
 //       [--instrument metal-api|metal-shader] ... [--static-gates skipped] [--pri <file>] [--reason <kind> [key=value ...]] ...
 //       [--timing judged=true|false load=<peak> max=<threshold> waited=<min>]
 //       [--waves N --wave shards=1/6,2/6,3/6 seconds=<s> build=<hash> [cut=2/6] ...]
@@ -216,12 +216,13 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
         const mustRun = mustRunTests(blocks)
         const staticGates = option(args, "--static-gates")
         const priFile = option(args, "--pri")
+        const filterFile = option(args, "--filter-file")
         let pri
         try { pri = priFile ? JSON.parse(readFileSync(priFile, "utf8")) : undefined } catch { pri = null }
         const counts = { passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped") }
         writeVerdict(out, {
             mode: mode === "shard" ? `shard ${option(args, "--shard")}` : mode,
-            ...(mode === "filtered" ? { filter: option(args, "--filter") ?? "" } : {}),
+            ...(mode === "filtered" ? { filter: filterFile ? readFileSync(filterFile, "utf8") : option(args, "--filter") ?? "" } : {}),
             parallel: Math.max(1, Number(option(args, "--parallel") ?? 1) || 1),
             repeat: Number(option(args, "--repeat") ?? 1),
             ...(instruments.length ? { instruments } : {}),

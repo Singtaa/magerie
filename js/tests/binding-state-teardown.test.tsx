@@ -23,7 +23,7 @@ import { describe, test, expect, settle } from "./framework"
 // App::TearDownJavaScript's order before A6, first destroyed first, and Voice
 // Notes' state, which came later (it stops the mic and deletes the read notes).
 const TODAY = [
-    "VoiceBindingState",
+    "VoiceBindingState", "VoiceLinkBindingState",
     "DialogBindingState", "WebSocketBindingState", "MCPBindingState", "WebVideoBindingState", "WebpageBindingState", "HTTPBindingState",
     "ProgressBindingState", "UpdaterBindingState", "DocumentBindingState", "FileSystemBindingState",
     "SettingsBindingState", "BlobStoreBindingState", "CanvasBindingState", "GraphBindingState",

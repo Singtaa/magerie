@@ -8,7 +8,7 @@ Fill / edge / background colors carry alpha: an 8-digit `#rrggbbaa` hex flows th
 
 ## Gotchas
 
-- `out-image`: RGBA8
+- `out-image` uses RGBA8 or RGBA32F according to `bitDepth`.
 - **Shape space** (#1213, paramsVersion 3): one isotropic space, the long side spanning -1..1, so a circle stays round and a corner radius is the same both ways on any canvas. Offset X / Y stay fractions of each side. A node saved before carries a hidden `stretch` flag that keeps the old per-axis space (each side -1..1); on a square canvas the two are the same.
 - `out-distance`: exact analytic SDF (#430 Part 3): signed distance in pixels, positive inside, R channel, RGBA16Float (RGB carry the same value); wire into Bevel's `in-distance` for a seed-noise-free bevel with no raster JFA; the GPU kernel writes `-d * (max(w,h)/2)` (shape-space `d` is negative-inside, 1 unit = max/2 px, exact both ways); the HLSL port (`GenerateSDFShapeTexture` in `D2DRenderer.cpp`, #162) is byte-exact with the Metal kernel
 

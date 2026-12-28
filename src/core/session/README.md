@@ -197,8 +197,13 @@ Secondary motivations:
 
 9. **`CheckForCrash` offers only dead instances, and claims them.** It
    takes the lock of every other instance dir it can. A dir it cannot
-   lock is alive (or claimed by another instance's open recovery prompt)
-   and is skipped. A locked dir with a readable session.json is offered and
+   lock is alive (or claimed by another instance's open recovery prompt,
+   whose pid is in the dir's `claimed` file) and is skipped. Windows frees a
+   killed process's locks some time after the process is gone (#1525), so a
+   dir whose owner is dead (the pid its name starts with), unclaimed and
+   with work to restore, is counted in `stillLocked`: `useSession` checks
+   again for up to a minute while the app already asks about the restore. A
+   locked dir with a readable session.json is offered and
    stays locked until `ClearCrashState` or this manager's end, so two
    instances never offer the same session. A dead dir with no readable
    session.json (never started) is removed. The pre-#734 flat layout at

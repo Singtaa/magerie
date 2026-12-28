@@ -1,22 +1,14 @@
 # nodes/3d/
 
-Node definitions for the 3D domain (design: `docs/design/3d-mesh.md`). Kept
-apart from the core nodes so the domain can lazy-load later.
+The entry point `index.ts` registers the 3D node definitions.
 
-- **mesh/**: the Mesh node, one 3D object (a polygon mesh), its one
-  `Material` input and its `mesh` output port. The output carries the
-  material wired in (`MeshMaterial`, docs/design/3d-pipeline.md 7.1), each
-  channel with a texture reference of its own.
-- **skeleton/**: the Skeleton node (docs/design/3d-skeleton-wiring.md): the
-  joints and the clips, in a rig-only engine mesh by node id; the Mesh
-  nodes that wear it wire into its Mesh inputs, and its Character output
-  (the rig and those meshes) wires into a Scene Object input.
-- **bake/**: the Bake node, a mesh in and maps of its surface in its UVs
-  out (Position, Normal, Occlusion, Island, Part), computed on the GPU.
-- **modify/**: the Modifiers family (docs/design/painted-textures.md): Bevel,
-  Subdivide, Displace, Damage, Decimate, UV Project and Normals, each a Mesh in and
-  a Mesh out through one native call.
+- **mesh/** supplies geometry and material slots.
+- **skeleton/** outputs a Skeleton with its rig and meshes, and a Mesh that combines the geometry.
+- **scene/** places wired objects in one scene.
+- **effect/** supplies effects for a scene.
+- **part/** contains optional body part definitions. The default list in `noBodyParts.ts` is empty.
+- **weapon/** defines the Weapon node.
+- **bake/** produces Position, Normal, Occlusion, Island, Part, Curvature and Height maps.
+- **modify/** registers Bevel, Subdivide, Displace, Damage, Decimate, UV Project, Normals and Set Material.
 - **terrain/**: the Terrain node, a height picture in and a landscape mesh
   out, rebuilt live on every change upstream, a Color picture draped on it.
-
-`index.ts` registers them.

@@ -2,11 +2,11 @@
 
 Native test bindings available on the global `magerie` object. Tests run in the same process as the app with direct C++ calls (no IPC), making them very fast (~5ms per test).
 
-## Test-only surface (#528)
+## Test-only surface
 
-Most of this page exists only when the binary was launched with `--test` (`./test.sh` / `.\test.ps1` / `--explore` do that) or `--dev-ui`. Each test-only binding registers through `SetTestOnlyProperty` (`TestOnlyBindings.h`), so a shipped build has no `injectClick`, `flushLayout`, `setWindowSize`, `forceRender`, `readPixel`, `captureScreenshot`, `hitTestAt`, `snapshotElementTree`, `getRenderStats`, `runGC`, any `*ForTests` hook, etc. The golden path proves it: a run without either flag finds none of those names under `magerie` (#922 M1). Production APIs that live in the same file stay: the clipboard family, `getenv`, `exitApp`, `setGlobalKeyHandler`, focus get/set, `advanceTime`, `injectPointerEvent` (ContextMenu re-dispatches through it). Rule: production code under `js/src/` (outside `examples/` and `frame-debugger/`) must not call a test-only binding; a new one registers through `SetTestOnlyProperty`.
+Most of this page exists only when the binary was launched with `--test` (`./test.sh` / `.\test.ps1` / `--explore` do that) or `--dev-ui`. Each test-only binding registers through `SetTestOnlyProperty` (`TestOnlyBindings.h`), so a shipped build has no `injectClick`, `flushLayout`, `setWindowSize`, `forceRender`, `readPixel`, `captureScreenshot`, `hitTestAt`, `snapshotElementTree`, `getRenderStats`, `runGC`, any `*ForTests` hook, etc. The golden path proves it: a run without either flag finds none of those names under `magerie`. Production APIs that live in the same file stay: the clipboard family, `getenv`, `exitApp`, `setGlobalKeyHandler`, focus get/set, `advanceTime`, `injectPointerEvent` (ContextMenu re-dispatches through it). Rule: production code under `js/src/` (outside `examples/` and `frame-debugger/`) must not call a test-only binding; a new one registers through `SetTestOnlyProperty`.
 
-Under `--test` the text clipboard is process-local (#590): `magerie.clipboardIsProcessLocal()` is true, so parallel shards never race on the system pasteboard.
+Under `--test` the text clipboard is process-local: `magerie.clipboardIsProcessLocal()` is true, so parallel shards never race on the system pasteboard.
 
 ## Input Injection
 
@@ -15,7 +15,7 @@ Under `--test` the text clipboard is process-local (#590): `magerie.clipboardIsP
 magerie.injectClickOnElement(testId, options?)
 magerie.injectHoverOnElement(testId, { modifiers? }?)
 magerie.injectDragOnElement(testId, deltaX, deltaY, options?)
-magerie.injectScrollOnElement(testId, deltaX, deltaY)
+magerie.injectScrollOnElement(testId, deltaX, deltaY, options?)  // { wheel? }
 magerie.injectFileDrop(testId, filePaths)   // Simulate file drop on element center
 magerie.injectFileDrop(null, filePaths, { x, y })   // ...or at a screen point
 
@@ -27,7 +27,7 @@ magerie.injectPointerEvent("down", x, y, options?)
 magerie.injectPointerEvent("up", x, y, options?)
 magerie.injectPointerEvent("move", x, y, options?)
 magerie.injectPointerEvent("cancel", x, y, options?)
-// options: { button?, buttons?, modifiers?, pointerType?, pressure?, tiltX?, tiltY?, twist?, eraser?, timestamp? }
+// options: { button?, buttons?, modifiers?, pointerType?, pressure?, tiltX?, tiltY?, twist?, eraser?, timestamp?, deferred? }
 // modifiers is a bitmask: Shift 1, Ctrl 2, Alt 4, Meta 8 (src/core/input/PointerEvent.h).
 // button 0 left, 1 middle, 2 right: a down or move holds it in `buttons` (left 1,
 // right 2, middle 4), an up holds none; `buttons` overrides ({ buttons: 0 } is a hover
@@ -39,7 +39,7 @@ magerie.injectModifierState(modifiers)      // Set held modifiers without a key 
 
 // Coordinate / no-element variants
 magerie.injectDrag(fromX, fromY, toX, toY, { steps?, button?, modifiers? }?)
-magerie.injectScroll(x, y, deltaX, deltaY)  // returns whether a handler CONSUMED it
+magerie.injectScroll(x, y, deltaX, deltaY, options?)  // { wheel?, deferred? }. Returns consumed, or posted when deferred.
 magerie.injectHover(x, y, { modifiers? }?)
 
 // Board zoom (pinch). See the caveats below: the arg is a DELTA.
@@ -48,15 +48,14 @@ magerie.injectMagnifyOnElement(testId, magnification)
 // Keyboard
 magerie.injectType(text)           // One key per code point into the focused element; US-layout code + Shift for ASCII ("!" is Shift+Digit1), "Unidentified" beyond
 magerie.injectKey(key, code, options?)  // Single key press; options: { modifiers?, repeat? } (repeat: held-key repeats before the up)
-magerie.injectKeyboardEvent("down"|"up", key, code, modifiers?, isComposing?)  // one half of a press; isComposing = IME
+magerie.injectKeyboardEvent("down"|"up", key, code, modifiers?, isComposing?, repeat?)  // one half of a press; isComposing = IME
 magerie.setFocusByTestId(testId)   // Focus an element
 ```
 
 **The app's Cmd is `primaryModifier()`** (`./framework`): `Meta` on the Mac, `Ctrl` on Windows.
 Inject it for every Cmd-click, Cmd-drag and Cmd+key. A bare `magerie.Modifier.Meta` is the Windows
 key on Windows: a Cmd-drag reads Ctrl there, so the test fails, and keybindings also take the
-Windows key, so a key test on Meta passes without ever pressing Ctrl (seven Cmd-drag tests went red
-on Windows this way, main d06cbd678). For a click option or a mock key event's flag, spread
+Windows key. A test using Meta can pass without pressing Ctrl. For a click option or a mock key event's flag, spread
 `primaryKeyFlag()`: `{ metaKey: true }` on the Mac, `{ ctrlKey: true }` on Windows. A macOS caret
 chord (Cmd+Arrow or Cmd+Backspace for the line) is not the Cmd of Windows, where Ctrl is the word
 key: its test runs only on macOS, in a `describeIf` with `{ platformGated: isWindowsPlatform() }`,
@@ -92,7 +91,7 @@ them as `event.x - screenRect.x`), while layout constants are not. Mapping one
 against the other works at zoom 1 and breaks everywhere else: capture the
 element's live `getScreenRect()` at pointer-down and map against that.
 
-**A gesture by hand: `gesture()`** (#922 M15; from `./framework`). A test that calls `magerie.injectPointerEvent` itself is ratcheted (`rawPointerEvents` in `scripts/test-quality-baseline.json`): it drops what a hand sends, the held button, the pen's fields, time between frames.
+**Use `gesture()` from `./framework`.** It models held buttons, pen fields and time between frames. The test quality check limits direct calls to `magerie.injectPointerEvent` (`rawPointerEvents` in `scripts/test-quality-baseline.json`).
 ```typescript
 const rect = getRect("port-node1-out")
 const x = rect.x + rect.width / 2
@@ -106,7 +105,7 @@ gesture({ button: 2, modifiers: magerie.Modifier.Shift }).down(x, y).moveTo(x + 
 gesture({ pointer: "pen" }).down(x, y, { pressure: 0.3 }).moveTo(x + 40, y, { steps: 8, pressure: 0.8, tiltX: 0.2 }).up().run()
 gesture({ frameMs: 16 }).down(x, y).moveTo(x + 40, y, { steps: 5 }).up().run()   // timers run inside
 ```
-Above 0: one frame of that many ms after each sample but the last, so timers run inside the gesture; `drag` and `paintStroke` use `FRAME_MS` (16) by default (#922 M15c). `0`: a flush after each, no time. Omitted or `null`: samples back to back, one flush at the end (a burst; pass `frameMs: null` to `drag` / `paintStroke` only when the test is about a burst). `run()` without `up()` leaves the pointer down for a mid-gesture assertion.
+Above 0: one frame of that many ms after each sample but the last, so timers run inside the gesture; `drag` and `paintStroke` use `FRAME_MS` (16) by default. `0`: a flush after each, no time. Omitted or `null`: samples back to back, one flush at the end (a burst; pass `frameMs: null` to `drag` / `paintStroke` only when the test is about a burst). `run()` without `up()` leaves the pointer down for a mid-gesture assertion.
 
 ## The OS Key Path
 
@@ -123,13 +122,13 @@ keyboard from the person at the computer.
 // the default), "down" or "up". modifiers: the Modifier bits held with it.
 // The characters come from a keyboard layout, as a real press's do. On the
 // Mac a test host types on U.S. (or the layout _setOSKeyLayoutForTests names),
-// never the input source selected at the Mac (#1112); --dev-ui types on the
+// never the input source selected at the Mac; --dev-ui types on the
 // current one. On Windows the window procedure translates the key with the
 // window's own layout. False if the platform could not build or send
 // it: never fall back to injectKey. deferred: post the key to the OS's main
 // queue and return at once (true = posted); it runs with no JS on the stack.
 // The dev UI's `magerie ui oskey` always defers: Cmd+Q's quit waits in a
-// nested loop for the JS prompt, and run inside the call it hung the app (#1067).
+// nested loop for the JS prompt, and run inside the call it hung the app.
 magerie._sendOSKeyForTests(code: string, modifiers?: number, type?: "press" | "down" | "up", deferred?: boolean): boolean
 
 // Mac: the layout the key path types on, by input source id, e.g.
@@ -145,7 +144,7 @@ magerie._sendOSFocusForTests(focused: boolean, modifiers?: number): boolean
 ```
 
 The focus call never reads the real keyboard: a key held by whoever sits at
-the machine would decide the test (#1097: an Option held at the desk turned the
+the machine would decide the test (an Option held at the desk turned the
 brush into the eyedropper in cursor-states C2). On Windows the key senders
 pin Shift, Ctrl, Alt and Win to what the tests hold, and while the message
 dispatches the key route reads them from that pin, not from GetKeyState:
@@ -155,12 +154,11 @@ app into the test thread's key state at the thread's next GetKeyState of it
 released there lost a test's Ctrl+/). Nor does the Mac's key path
 read the input source selected at the desk: with Pinyin selected there, its
 layout types 【 】 on the bracket keys, and two full runs lost the bare
-brackets at once (#1112).
+brackets at once.
 
 The Mac and Windows both have these, so a test on them asserts the call
 returned true and declares `mustRun` (`test(name, { mustRun: "..." }, fn)`): a
-broken sender then fails the test, and the merge refuses a skip, instead of
-the test skipping green.
+broken sender then fails the test.
 
 `code` is a `KeyboardEvent.code` (`"KeyA"`, `"KeyM"`, `"Space"`, `"Enter"`). Each
 platform maps it to its own key code and builds the event its OS sends:
@@ -179,27 +177,27 @@ menu's, as the view asks the menu), then the main menu's pass, then
 `sendEvent:` for `keyDown:`. A background app's menu finds no target for an
 item's action, so the sender's menu pass finds it through this window's
 responder chain, as AppKit does for a key window: a press the keybindings pass
-on reaches the menu bar's items here as in the active app (#1033). The main
+on reaches the menu bar's items here as in the active app. The main
 menu's first pass, the one `performKeyEquivalent:` makes before the
 keybindings, runs through the window the same way
 (`MetalView performMainMenuKeyEquivalent`, a test host or a dev-UI app only),
 so an item that closes the window (Close, Cmd+W) runs inside
-`performKeyEquivalent:` as it does for a person's key (golden step 10b).
+`performKeyEquivalent:` as it does for a person's key.
 
 From outside a test, a `--dev-ui` app takes the same two as `magerie ui oskey
 <code> [modifiers] [press|down|up]` and `magerie ui osfocus <on|off>` (the
 `ui_os_key` and `ui_os_focus` tools, `js/src/mcp/uiTools.ts`). `ui_os_key`
 answers `{ sent, deferred: true }` and runs the key after the call returns;
-its `cmd` is the platform's command key (Ctrl on Windows), `meta` the Meta key
-(#1067). `ui_os_focus` answers `{ sent: boolean }`.
+its `cmd` is the platform's command key (Ctrl on Windows), `meta` the Meta key.
+`ui_os_focus` answers `{ sent: boolean }`.
 
 ## State & Layout
 
 ```typescript
 magerie.flushLayout()              // Force synchronous layout recalculation
 magerie.advanceTime(ms)            // Advance animation time
-magerie.setAnimationClockMs(ms)    // Drive animations from a host clock (#676); null restores the wall clock
-magerie.setCaretClockMs(ms)        // Absolute caret-blink phase from a host clock (#675); null restores
+magerie.setAnimationClockMs(ms)    // Drive animations from a host clock; null restores the wall clock
+magerie.setCaretClockMs(ms)        // Absolute caret-blink phase from a host clock; null restores
 magerie.hasActiveAnimations()      // Check if animations are running
 magerie.findElementByTestId(testId) // Get native element reference
 magerie.getFocusedTestId()         // Get currently focused element's testID
@@ -276,7 +274,7 @@ magerie.snapshotElementTree(opts?)
 // opts: { depth?: number, testIdOnly?: boolean, colors?: boolean }
 // Returns: nested ElementSnapshot with type, testId, rect, opacity, visible, hovered, pressed,
 //          clipsChildren, scroll?, style, paintIndex, transform, text, colors?, children
-// style (#922 M20), colours "#rrggbbaa": a Box { bg, border: { width, color } | null, radius },
+// style, colours "#rrggbbaa": a Box { bg, border: { width, color } | null, radius },
 // a Text or TextInput { fg }. paintIndex: draw order, depth first, siblings by zIndex.
 
 // GPU pipeline stats for the last completed frame
@@ -287,9 +285,9 @@ magerie.getRenderStats()
 
 // Layout and render timing
 magerie.getFrameTiming()
-// Returns: { layoutUs, renderUs }
+// Returns { layoutUs, renderUs, walkUs }
 
-// Heap blocks the JS runtime has allocated since startup, cumulative (#684).
+// Heap blocks the JS runtime has allocated since startup, cumulative.
 // Frees never lower it, so the difference across a call counts what the call
 // allocated, short-lived blocks included. Deterministic under any load: use it
 // instead of a wall-clock budget to pin "this must not allocate per step".
@@ -322,7 +320,7 @@ magerie.readDevicePixel(px, py)  // Same at a PHYSICAL framebuffer pixel (resolv
 magerie.readScreenRegion(px, py, pw, ph)  // A device-pixel region, RGBA rows, in one call; RangeError past the frame
 ```
 
-In a test, read through `framework/pixels` rather than these bindings (#922 M16):
+In a test, read through `framework/pixels` rather than these bindings:
 
 ```typescript
 const box = readRegion("my-box")              // one pixel per point; { device: true } for every device pixel
@@ -422,7 +420,7 @@ describe("MyComponent", () => {
 
 **Framework functions:**
 - `describe(name, fn)` - Group related tests
-- `describeIf(cond, name, fn, { platformGated?: boolean })` - Run the block only when `cond` holds; `platformGated` reports the skip as deliberate so it does not trip the #437 capability under-coverage guard. It names the platform the skip is by design on, never a literal: a Windows suite closes with `{ platformGated: magerie.platform !== "windows" }`, a Mac one with `!== "macos"`, and a suite meant for both passes none. Then a suite that skips on its own platform (a seam missing or registered late, as #899's Mac suite did) counts as a missing capability, and that platform's full run goes red; `check-test-quality` fails a literal `true` or `false`. A `cond` that reads the platform (`isWindowsPlatform()`, `isMacOSPlatform()`, `magerie.platform`, or a const set from one) must pass it, as `{ platformGated: !WINDOWS }`: `check-test-quality` fails one that doesn't, because the other platform's full run would go red
+- `describeIf(cond, name, fn, { platformGated?: boolean })` - Run the block only when `cond` holds; `platformGated` reports the skip as deliberate so it does not trip the capability under-coverage guard. It names the platform the skip is by design on, never a literal: a Windows suite closes with `{ platformGated: magerie.platform !== "windows" }`, a Mac one with `!== "macos"`, and a suite meant for both passes none. Then a suite that skips on its own platform (a seam missing or registered late) counts as a missing capability, and that platform's full run goes red; `check-test-quality` fails a literal `true` or `false`. A `cond` that reads the platform (`isWindowsPlatform()`, `isMacOSPlatform()`, `magerie.platform`, or a const set from one) must pass it, as `{ platformGated: !WINDOWS }`: `check-test-quality` fails one that doesn't, because the other platform's full run would go red.
 - `test(name, fn)` or `test(name, { timeout: 5000 }, fn)` - Define a test case (with optional per-test timeout; `{ mustRun: "why" }` marks a test an instrumented run may skip but a normal full must pass, see the GPU validation paragraph; a test that runs on one platform only declares mustRun on that platform, `...(WINDOWS ? { mustRun: "why" } : {})`, since the other platform's full can never pass it); `it` is an alias, `test.only(...)` runs only the marked tests, `test.skip(name, fn)` skips
 - `expect(value, label?)` - Assertion (matchers below). Label leads the failure: "the save landed: Expected false to be true"
 - `expectRejects(promise, match?, label?)` - Promise must reject, message matching `match` (string or RegExp) if given; returns the error
@@ -430,7 +428,7 @@ describe("MyComponent", () => {
 - `mountTestHarness(<Component />)` - Mount React component (~5ms)
 - `releaseTestHarness(keep?)` - Unmount the harness and release every native canvas but `keep` (what `mountTestHarness` and the runner's per-suite teardown run)
 - `advanceFrames(n)` - Advance n animation frames
-- `settle(what, check, { budgetMs?, pump?, intervalMs?, diagnose? })` - The wait for a condition (`framework/settle.ts`); `check` may be async. A throwing check is "not yet" (no `try`/`catch` needed). Timeout throws `settle("what") timed out after N ms (pump wall) | stage snapshot: ... | counters over the wait: ... | last error: ...`; the counters (#961) say how far frames, timers, the task / eval / history lanes (submitted, ran, completed; queued, running, awaiting main) and the pipelines (epochs, slices, parked executors) moved, so a timeout says which side stopped. Pumps: `"wall"` (default; native frames, timers, workers run, then flush), `"frames"` (`forceRender` per check), `"clock"` (`advanceTime`; no wall time, blind to native threads), `"none"`. Wall budget (default 4000) x shard count, cut short at the running test's timeout, so a wait the test would outlive still names itself (`timed out after N ms, at the test's timeout (budget M ms)`, #901). No local `pollUntil`: ratcheted
+- `settle(what, check, { budgetMs?, pump?, intervalMs?, diagnose? })` - The wait for a condition (`framework/settle.ts`); `check` may be async. A throwing check is "not yet" (no `try`/`catch` needed). Timeout throws `settle("what") timed out after N ms (pump wall) | stage snapshot: ... | counters over the wait: ... | last error: ...`; the counters say how far frames, timers, the task / eval / history lanes (submitted, ran, completed; queued, running, awaiting main) and the pipelines (epochs, slices, parked executors) moved, so a timeout says which side stopped. Pumps: `"wall"` (default; native frames, timers, workers run, then flush), `"frames"` (`forceRender` per check), `"clock"` (`advanceTime`; no wall time, blind to native threads), `"none"`. Wall budget (default 4000) x shard count, cut short at the running test's timeout, so a wait the test would outlive still names itself (`timed out after N ms, at the test's timeout (budget M ms)`). Use `settle` instead of a local `pollUntil`.
 - `waitFor(condition, { timeout?, interval?, label? })` / `waitForAnimations(timeout?)` - `settle` on pump `"clock"`
 - `waitForStable(opts?)` - Animations idle and no rect, opacity, visibility, transform or text change across frames; timeout names the still-changing testIDs
 - `getElement(testId)` - Typed `Element`; throws if not found, with a "did you mean"
@@ -445,7 +443,7 @@ describe("MyComponent", () => {
 - `getTextReadability(testId, bgTestId?)` - WCAG contrast ratio and readability metrics
 - `getScrollState(testId)` - Scroll viewport, content size, visible children, progress
 - `expectResolved(promise)` - Await a promise, convert rejection to test failure
-- `watchSettle(what, diagnose?, slowAfterMs?)` - Stage diagnostics for a compound settle wait (#665): `tick(elapsed)` inside the poll, `throw watch.expired(elapsed, cap)` on give-up names the stuck stage (`settle-diagnostics.ts`)
+- `watchSettle(what, diagnose?, slowAfterMs?)` - Stage diagnostics for a compound settle wait: `tick(elapsed)` inside the poll, `throw watch.expired(elapsed, cap)` on give-up names the stuck stage (`settle-diagnostics.ts`)
 - `paintStroke(fromX, fromY, toX, toY, options?)` - Simulate brush stroke (from `node-graph-utils`)
 - `paintStrokeOnNode(nodeId, deltaX, deltaY, options?)` - Brush stroke across a node's center
 
@@ -472,16 +470,16 @@ describe("MyComponent", () => {
 | `flushAll()` / `flushAndRender()` | Flush React + native layout; the second also runs a real render pass (use before `readPixel` and in benches) |
 | `getText(testId)` | Text content of a Text / TextInput element |
 | `getPathBounds(testId)` / `getEffectiveRect(testId)` | A Path's painted bounds (the geometry grown by half the stroke and a 1 px fringe) in the element's LOCAL space, not on screen; a rect that falls back to those bounds for zero-size Path/Icon elements |
-| `pathScreenPoint(testId)` / `clickPath(testId, opts?)` / `dragPath(testId, dx, dy, opts?)` | Gestures on a Path (`framework/paths`, #922 L1): a screen point of the path's own shape that a press reaches, through every ancestor transform (board pan and zoom, a rotated parent); throws naming what is on top when nothing reaches it. `click(id)` / `drag(id)` aim at the layout rect, which is not a Path's shape |
+| `pathScreenPoint(testId)` / `clickPath(testId, opts?)` / `dragPath(testId, dx, dy, opts?)` | Gestures on a Path (`framework/paths`): a screen point of the path's own shape that a press reaches, through every ancestor transform (board pan and zoom, a rotated parent); throws naming what is on top when nothing reaches it. `click(id)` / `drag(id)` aim at the layout rect, which is not a Path's shape |
 | `getTextTruncation(testId)` | Structured result behind `toNotBeTruncated()` / the `truncated` audit |
 | `assertPixelColor(x, y, expected, tolerance?)` / `assertElementColor(testId, expected, tolerance?)` | Screen colour assertions (they render first); the message names the pixel and the channels that are off |
 | `readTexture(id)` / `readRegion(testId \| rect, { device? })` / `pixelAt(x, y)` | Pixel reads (`framework/pixels`): a `Pixels` (`.at(x, y)`, `.channel(k)`) or an `RGBA`; `expectPixel`, `inkBounds`, `diffPixels` / `diffTextures`, `diffCounts` (several tolerances, one pass), `maxAdjacentStep` work on them |
-| `readFloatImageFile(path)` | A picture file decoded to straight RGBA floats (a `FloatPixels`, `.row(y, k)`), for an EXR past 8 bits (#1250). macOS only: throws where the platform has no float decode |
+| `readFloatImageFile(path)` | A picture file decoded to straight RGBA floats (a `FloatPixels`, `.row(y, k)`), for an EXR past 8 bits. macOS only: throws where the platform has no float decode |
 | `assertGPUPixel(textureId, x, y, expected, tolerance?)` | One texel within a tolerance |
 | `assertKernelOutput(textureId, name, { tolerance?, maxFailingBytes? })` | Byte-diff a kernel's output against `js/tests/fixtures/kernel-parity/<name>` (record vs verify mode); import from `./framework/kernel-parity` |
 | `captureConsole()` / `expectNoConsoleErrors(captured)` | Intercept `console.warn/error` for a block and assert none fired |
 | `installMockTimers()` / `uninstallMockTimers()` / `withMockTimers(fn)` / `flushTimers()` | Deterministic `setTimeout` mock (`pending`, `fireNext()`, `fireAll()`); install in `beforeEach`, uninstall in `afterEach` |
-| `wallSleep(ms)` | Wait until `ms` of wall time has passed, on `magerie.setRealTimeout`. A `setTimeout` sleep runs on the timer clock: `advanceTime` moves it (it ends early, #671) and a take's `setTimerClockMs` freezes it (it never ends, #708). Use it when a test lets real time pass for vsyncs, native threads, decode or audio |
+| `wallSleep(ms)` | Wait until `ms` of wall time has passed, on `magerie.setRealTimeout`. A `setTimeout` sleep runs on the timer clock: `advanceTime` moves it (it ends early) and a take's `setTimerClockMs` freezes it (it never ends). Use it when a test lets real time pass for vsyncs, native threads, decode or audio |
 | `repoPath(rel)` | Repo-relative path from any binary cwd (`build/` on the Mac, `build\Release` on Windows). Throws when the root is not found, so a tracked fixture never skips |
 | `scratchFolder(label)` / `removeScratchFolder(dir)` | A fresh folder path the MCP path policy accepts on both platforms (`build/test-output/scratch-folders`), for a test that writes a `.json`, `.mage` or video where `magerie.fs.tempDir` will not do (Windows' temp is under AppData). Never the real home: a run that leaves a new entry there is red `home-entries`. `removeScratchFolder` throws when the folder survives, naming what is left |
 | `stubNative(obj, key, value)` | Replace a native binding for the test (`stubNative(magerie.dialog, "showAlert", fake)`); the runner puts it back after afterEach, also when the test throws. Returns an early restore, for teardown that needs the real binding first |
@@ -490,7 +488,7 @@ describe("MyComponent", () => {
 | `TEST_SETTINGS_PATH` | Per-run scratch settings file the framework redirects the native settings store to (never the real `~/.magerie/settings.json`) |
 | `getNodeGraphDebugState()`, `connectPorts`, `selectNode`, `boxSelect`, `openOmni`, ... | NodeGraph drivers in `js/tests/node-graph-utils.ts` (see that file's exports) |
 
-**Process-global state is reset between suites** by the runner, not by you (#922 M14). The module that owns a global registers it at module scope with `registerSuiteGlobal(name, { capture, restore, describe? })` (`js/src/utils`); the native knobs with no JS owner register in `js/tests/framework/suite-globals.ts`. The runner captures every global before any test, restores each before every suite, and after each suite fails it for any global its restore does not bring back (`(runner) leaves every process-wide global restorable`, naming the global with its startup and current value). What each suite changed is recorded in `TestOutput.suiteGlobalChanges` (`suiteGlobalChanges()`). Registered today: window size, the node clipboard, cursor claims, the custom cursor, the share-HTTP stub, auth token and live-network opt-in, publish sources, the root graph shadow's content, the agent server mode, the text raster scale (a zoomed board sets it 500 ms after the zoom stops and it outlives the board; since #737 it only changes how glyphs rasterize, not what a Text measures), the canvas history and timelapse knobs, the blobstore delays, the stroke engine switches, and the node registry. A global nobody registered is invisible to all of this: add a new one's registration beside it. The root GraphCore handle and the mirrored child GraphCores are deliberately NOT on that list: `NativePipelineEngine` binds to `getRootGraphHandle()`, and releasing it between suites hung a serial run; the suites that own those handles reset them in their own `beforeEach`. The runner also tears down after every suite what its tests left: the harness the last test mounted, and every canvas the suite made and never released (`releaseTestHarness`, the teardown `mountTestHarness` runs before each mount; canvases made at import time stay), as it disposes the pipeline engines a suite made. Each canvas keeps its history in tiers all canvases share, so a leftover one skews the next suite's byte counts (pinned by `suite-globals-harness.test.tsx`). Anything else a suite sets on `magerie.*` and forgets leaks into whichever suite the shard order puts next; serial runs hide it, `--parallel` exposes it. Video e2e polls scale their patience with the shard count (`js/tests/framework/utils.ts`), and the serial-run budget in `test.sh` is 600s (`MAGERIE_TEST_TIMEOUT`).
+**Process-global state is reset between suites** by the runner, not by you. The module that owns a global registers it at module scope with `registerSuiteGlobal(name, { capture, restore, describe? })` (`js/src/utils`); the native knobs with no JS owner register in `js/tests/framework/suite-globals.ts`. The runner captures every global before any test, restores each before every suite, and after each suite fails it for any global its restore does not bring back (`(runner) leaves every process-wide global restorable`, naming the global with its startup and current value). What each suite changed is recorded in `TestOutput.suiteGlobalChanges` (`suiteGlobalChanges()`). Registered today: window size, the node clipboard, cursor claims, the custom cursor, the share-HTTP stub, auth token and live-network opt-in, publish sources, the root graph shadow's content, the agent server mode, the text raster scale (a zoomed board sets it 500 ms after the zoom stops and it outlives the board; it only changes how glyphs rasterize, not what a Text measures), the canvas history and timelapse knobs, the blobstore delays, the stroke engine switches, and the node registry. A global nobody registered is invisible to all of this: add a new one's registration beside it. The root GraphCore handle and the mirrored child GraphCores are deliberately NOT on that list: `NativePipelineEngine` binds to `getRootGraphHandle()`, and releasing it between suites hung a serial run; the suites that own those handles reset them in their own `beforeEach`. The runner also tears down after every suite what its tests left: the harness the last test mounted, and every canvas the suite made and never released (`releaseTestHarness`, the teardown `mountTestHarness` runs before each mount; canvases made at import time stay), as it disposes the pipeline engines a suite made. Each canvas keeps its history in tiers all canvases share, so a leftover one skews the next suite's byte counts (pinned by `suite-globals-harness.test.tsx`). Anything else a suite sets on `magerie.*` and forgets leaks into whichever suite the shard order puts next; serial runs hide it, `--parallel` exposes it. Video e2e polls scale their patience with the shard count (`js/tests/framework/utils.ts`), and the serial-run budget in `test.sh` is 600s (`MAGERIE_TEST_TIMEOUT`).
 
 **Assertion matchers** (`expect(value).matcher()`):
 
@@ -536,32 +534,25 @@ spy.reset()     // Clear call history
 spy.callCount   // 0
 ```
 
-## Full suite: serial vs `--parallel 4`
+## Running tests in parallel
 
-Measured 2026-09-23 on one sha (`817221ca`), Mac, runs alternated. Wall time is the whole `./test.sh`, build and gates included.
-
-| Mode | Wall time, 3 runs | Totals |
-|------|-------------------|--------|
-| `./test.sh` | 406s, 403s, 361s | 10817 passed / 164 skipped each; run 1 also failed one timing ratio (base64 "scales linearly", 6.74 vs < 6) |
-| `./test.sh --parallel 4` | 109s, 105s, 82s | 10817 passed / 0 failed / 164 skipped each |
-
-Both modes ran the same 10,981 tests with the same statuses (diffed per test name from the results JSON) and the same 14 gates. The Mac was shared: headless Chrome's GPU helper sat at 400-680% CPU through the first pair, Unity briefly during the third, and parallel stayed about 4x faster throughout. The shards wait on the GPU and timers more than they compute, so four overlap well.
+`scripts/run-gates.mjs` lists the static checks for each platform. Use its `report` command with the run directory to read each result.
 
 `--repeat N` (Windows `-Repeat N`) runs a filtered run N times, each a fresh process over the one bundle, and prints each run's counts before the summary adds them up: "3x alone" in one call, without N bundle builds and N tsc runs (about 3 s each on the Mac, 8 s on Windows). On the Mac it also repeats a `--shard i/N`.
 
-So a full `./test.sh` (no `--filter`) now runs 4 shards by default; `--serial` (or `--parallel 1`) runs the whole suite in one process, and a filtered run stays one process. A red sharded run falls through to the same summary a serial one prints: the totals line, the `Failed tests:` block with every `Error:` line, all the gate lines, and `SUITE RED` naming each reason. Until that fix, a failing test took an early exit that printed the failures but no totals and no gate lines. Only a shard that emits no results (a crash, an abort, a timeout) still stops early, with that shard's last 30 lines and, on a timeout, the last test it started.
+A full `./test.sh` run defaults to four shards. Use `--serial` or `--parallel 1` for one process. A filtered run uses one process.
 
-Every run, early stops included, also writes its verdict as data: `build/test-verdict.json`, named at the end of the SUITE line (`scripts/run-verdict.mjs`; the merge reads it, not the line).
+`build/test-verdict.json` records the result. See `scripts/run-verdict.mjs`.
 
-A red run keeps its log past the next run (#964): `build/test-logs/red/<time>/`, named on the line above `SUITE RED`, holds what the summary read (every `--repeat` run and every shard, stderr included; on Windows the merged `magerie_test_output.txt`), a timed-out run's dump and the verdict. The newest 20 stay.
+A red run keeps its log past the next run: `build/test-logs/red/<time>/`, named on the line above `SUITE RED`, holds what the summary read (every `--repeat` run and every shard, stderr included; on Windows the merged `magerie_test_output.txt`), a timed-out run's dump and the verdict. The newest 20 stay.
 
-GPU validation (#934). `./test.sh --metal-debug` runs every test process under Metal's API validation (errors logged, warnings off; about free on a full). API validation sees, at dispatch, a buffer bound shorter than the kernel's argument (a short `setBytes`), a missing binding, and read-only bytes on a writable argument; Metal logs each as a `Compute Function(<kernel>): ...` line. It is red (`metal-debug`) on any validation error, or on a process that did not print `[metal-debug] Metal validation api=on` (with `shader=on` under `--shader-validation`; MetalRenderer reads it off the device's layer chain). `--shader-validation` adds Metal's shader validation, which sees what dispatch cannot: a load or store out of bounds inside a kernel (`Invalid device load at offset N`). It costs about 1.2x a full. A test whose claim is wall time skips under it with `skip(runState("shader validation", ...))` and declares `test(name, { mustRun: "why" }, fn)`. The verdict lists every mustRun test with its status, and the merge refuses an instrumented run's skip unless a normal full of the same tree passed that test. Windows: `.\test.ps1 -D3DDebug`.
+GPU validation. `./test.sh --metal-debug` runs every test process under Metal's API validation (errors logged, warnings off; about free on a full). API validation sees, at dispatch, a buffer bound shorter than the kernel's argument (a short `setBytes`), a missing binding, and read-only bytes on a writable argument; Metal logs each as a `Compute Function(<kernel>): ...` line. It is red (`metal-debug`) on any validation error, or on a process that did not print `[metal-debug] Metal validation api=on` (with `shader=on` under `--shader-validation`; MetalRenderer reads it off the device's layer chain). `--shader-validation` adds Metal's shader validation, which sees what dispatch cannot: a load or store out of bounds inside a kernel (`Invalid device load at offset N`). It costs about 1.2x a full. A test whose claim is wall time skips under it with `skip(runState("shader validation", ...))` and declares `test(name, { mustRun: "why" }, fn)`. The verdict lists every mustRun test with its status. On Windows use `.\test.ps1 -D3DDebug`.
 
 
 
 ## Timing and advanceFrames
 
-**A click's time is the test clock's** (#1202). Under `--test`, `click()`, `doubleClick()`, `clickAt()` and the native `injectClick` / `injectClickOnElement` stamp each press from a clock that moves 50 ms a click and by `magerie.advanceTime`, never by wall time, so a double press is judged the same however loaded the machine is. Two clicks are a double click unless the test puts `advanceTime` past the window between them. A pointer event injected by hand (`injectPointerEvent`, `pointerSequence`) carries only the `timestamp` it is given; give one to a hand-made double tap. Pinned by `js/tests/click-clock.test.tsx`.
+**A click's time is the test clock's**. Under `--test`, `click()`, `doubleClick()`, `clickAt()` and the native `injectClick` / `injectClickOnElement` stamp each press from a clock that moves 50 ms a click and by `magerie.advanceTime`, never by wall time, so a double press is judged the same however loaded the machine is. Two clicks are a double click unless the test puts `advanceTime` past the window between them. A pointer event injected by hand (`injectPointerEvent`, `pointerSequence`) carries only the `timestamp` it is given; give one to a hand-made double tap. Pinned by `js/tests/click-clock.test.tsx`.
 
 The `advanceFrames(n)` function advances animation time and flushes all pending updates. Understanding when to use it is crucial for reliable tests.
 
@@ -638,11 +629,12 @@ test("dragging from port to port creates connection", () => {
     const endX = toPort.x + toPort.width / 2
     const endY = toPort.y + toPort.height / 2
 
-    magerie.injectPointerEvent("down", startX, startY)
-    magerie.injectPointerEvent("move", startX + 10, startY)  // Cross threshold
-    magerie.injectPointerEvent("move", endX, endY)
-    magerie.injectPointerEvent("up", endX, endY)
-    magerie.flushLayout()
+    pointerSequence([
+        { type: "down", x: startX, y: startY },
+        { type: "move", x: startX + 10, y: startY },
+        { type: "move", x: endX, y: endY },
+        { type: "up", x: endX, y: endY },
+    ])
 
     // Verify connection was created
     expect(getElement("connection-source-target")).toBeTruthy()
@@ -705,7 +697,7 @@ test("scrolling to item and clicking selects it", () => {
     mountTestHarness(<VirtualList items={items} />)
 
     // Scroll to bring item into view
-    scroll("list-container", 0, 500)  // Scroll down 500px
+    scroll("list-container", 0, -500)  // Scroll down 500px
     advanceFrames(1)
 
     // Now click the item
@@ -717,7 +709,7 @@ test("scrolling to item and clicking selects it", () => {
 
 ### Testing Native Dialogs
 
-Under `--test` no native dialog is shown: an alert is answered with its default button, an Open or Save panel as cancelled. A test that raises one says so first with `expectDialog` (#922 M22):
+Under `--test` no native dialog is shown: an alert is answered with its default button, an Open or Save panel as cancelled. A test that raises one says so first with `expectDialog`:
 
 ```typescript
 expectDialog({ kind: "alert", title: "Export failed", answer: 1 })   // press button 1
@@ -754,13 +746,13 @@ texture lifecycle audits, sprinkle `fprintf(stderr, ...)` in C++ or
 
 | Source | Flows where | Visible via |
 |--------|-------------|-------------|
-| C++ `fprintf(stderr, ...)` | binary stderr | run binary directly (see below) |
-| C++ `printf(...)` | binary stdout | run binary directly |
-| JS `console.log(...)` | binary stdout | run binary directly |
+| C++ `fprintf(stderr, ...)` | binary stderr | `build/test-output/last-run.log` |
+| C++ `printf(...)` | binary stdout | same log |
+| JS `console.log(...)` | binary stdout | same log |
 | JS `console.warn/error(...)` | captured per-test by `console-capture.ts` | shown in fail summary |
 | `throw new Error("…")` in a test | shown in fail summary verbatim | `./test.sh` output |
 
-**`./test.sh` filters output** (the summary `grep -E "^(  ✓|  ✗|  ○|  ⚡|    Error:|…)"` near the end of `test.sh`). Custom diagnostic lines that don't match those prefixes are dropped from the displayed summary, even though they reach the captured temp file. That result stream is also cut at 200 lines, so on a full run most failures land past the cut; the `Failed tests:` block after the summary line is the uncapped record: every failed test with its `Error:` block (up to 20 continuation lines each), same in `test.ps1`. The temp file itself is deleted when the run ends. Two ways to see the dropped lines:
+`test.sh` and `test.ps1` filter the terminal summary. They keep the full output in `build/test-output/last-run.log`. Two more ways to inspect a failure follow.
 
 1. **Force-fail with the trace inline.** Bake the diagnostic into the thrown error: failed tests print `Error: <message>` verbatim. Works for ad-hoc dumps:
    ```typescript
@@ -775,14 +767,14 @@ texture lifecycle audits, sprinkle `fprintf(stderr, ...)` in C++ or
    # macOS
    build/Magerie-harness.app/Contents/MacOS/Magerie --test 2>&1 | grep "MY-DIAG"
    # Windows (PowerShell): do NOT pipe. Test mode dups stdout and stderr onto
-   # <exeDir>\magerie_test_output.txt (#663), so `2>&1 |` is empty. Run, then read the log.
+   # <exeDir>\magerie_test_output.txt, so `2>&1 |` is empty. Run, then read the log.
    build\Release\Magerie.exe --test
    Select-String "MY-DIAG" build\Release\magerie_test_output.txt
    ```
-   A direct run has no muted audio tap, so its sound is silenced and a test that plays sound fails the run (#1004); `MAGERIE_TEST_AUDIBLE=1` to hear it on purpose.
+   A direct run has no muted audio tap, so its sound is silenced and a test that plays sound fails the run; `MAGERIE_TEST_AUDIBLE=1` to hear it on purpose.
    Run from the repo root (it loads js/dist/test-bundle.js). To narrow to one test, bake a filtered bundle first (`./test.sh --no-build --filter "pattern"`), then run the binary. Do NOT pass a test name as a bare arg (`--test my-test`) - it is parsed as the bundle PATH, so tests never load.
 
-   This is the same mechanism used during the snapshotTextureId bug hunt: temporary `fprintf(stderr, "[DIAG-RET-CPP] ...")` in `TextureRegistry::RetainTexture` + `ReleaseTexture` made the refcount imbalance visible in 5 minutes once we knew where to look.
+   For texture lifetime problems, trace matching retain and release calls in `TextureRegistry`.
 
 **Always strip the diagnostics before committing**: they're noisy and add overhead to a hot path. A `git grep "DIAG-"` sweep before committing catches leftovers.
 
@@ -830,11 +822,11 @@ const result = getVisibility("my-element")
 
 ### getTextReadability(testId, bgTestId?)
 
-Computes WCAG contrast ratio and readability metrics. If `bgTestId` is omitted, walks up the tree to find the nearest ancestor with `backgroundColor`.
+Without `bgTestId`, `getTextReadability` uses `snapshotElementTree({ colors: true })` and composites colors in paint order.
 
 ```typescript
 const result = getTextReadability("label", "container")
-// result.contrastRatio: WCAG ratio (1.0 to 21.0)
+// result.contrastRatio is 1 to 21, or 0 for an unknown background, invisible text or an inactive control.
 // result.meetsAA      : true if >= 4.5:1 (or 3:1 for large text)
 // result.meetsAAA     : true if >= 7:1 (or 4.5:1 for large text)
 // result.isLargeText  : >= 18pt or >= 14pt bold
@@ -971,14 +963,14 @@ Crawls the element tree and returns all layout issues found. Catches entire cate
 **Checks performed:**
 - **collapsed** (error): Elements with testID that have zero width or height (Path/Icon elements excluded: they use SVG coordinates)
 - **offscreen** (warning): Elements positioned entirely outside the viewport
-- **contrast** (error): Text elements with testID failing WCAG contrast requirements
+- **contrast** checks visible non-empty Text elements, including those without a testID.
 - **overflow** (warning): Text extending beyond container bounds
 - **truncated** (warning): Single-line text (numberOfLines:1) ellipsized/clipped because its container is too narrow: invisible to the overflow check (the rendered rect stays inside the container). Use `expectElement(id).toNotBeTruncated()` to gate it as a hard failure.
 - **captrim** (warning): Wrapped multi-line Text still in default cap-trim mode: the last line's descender paints below the layout box. Use `BodyText` for multi-line copy.
-- **border-clearance** (warning): Text ink within 2px of a bordered ancestor's bottom border (#485). `borderWidth` is paint-only (never insets children) and trim-none boxes have zero slack below the descender on macOS, so the descender renders under the border. Fix: vertical padding on the bordered wrapper. Only bordered ancestors WITH testIDs participate (style lookup needs a testID).
-- **clipped** (error, opt-in with `checkClipped`, #922 M19): an element with a testID cut off by an `overflow: "hidden"` ancestor that does not scroll. The message names the ancestor and how much shows.
+- **border-clearance** (warning): Text ink within 2px of a bordered ancestor's bottom border. `borderWidth` is paint-only (never insets children) and trim-none boxes have zero slack below the descender on macOS, so the descender renders under the border. Fix: vertical padding on the bordered wrapper. Only bordered ancestors WITH testIDs participate (style lookup needs a testID).
+- **clipped** (error, opt-in with `checkClipped`): an element with a testID cut off by an `overflow: "hidden"` ancestor that does not scroll. The message names the ancestor and how much shows.
 - **unreachable** (error, opt-in with `checkClipped`): an element past the end of its nearest scroller's content (`contentSize`, or the viewport when none is set), so no scroll brings all of it into view. Content below a scroller's viewport but inside its content is fine. What clips the scroller itself is the scroller's own check.
-- **audit-error** (error, always): a check threw for that element, so it did not run there. The message names the check and the error. Before #922 M19 these were swallowed.
+- **audit-error** (error, always): a check threw for that element, so it did not run there. The message names the check and the error.
 
 **Behavior:** Throws if `rootTestId` is provided but not found in the tree (catches typos). Returns `[]` for a clean tree.
 
@@ -1015,7 +1007,7 @@ auditLayout("root", {
 })
 ```
 
-**Window sizes:** `forEachWindowSize(sizes, fn)` runs `fn(width, height)` at each size with the layout settled, then puts the window back, also when `fn` throws (the error then names the size). On Windows the window grows for layout and hit-testing only; `readPixel` still stops at 800 px.
+`forEachWindowSize(sizes, fn)` settles layout at each size and restores the original size even if `fn` throws. On Windows `WM_SIZE` resizes the swap chain too, so `readPixel` can sample the resized surface.
 ```typescript
 forEachWindowSize([[1024, 640], [1280, 800], [1600, 1000]], () => {
     expect(auditLayout("panel", { checkClipped: true }).filter(i => i.severity === "error")).toHaveLength(0)
@@ -1050,17 +1042,17 @@ expect(unexpected).toHaveLength(0)
 
 3. **Use spies for callbacks.** When testing that an `onAction` fires, use `createSpy()` and assert with `toHaveBeenCalledWith()` instead of tracking state manually.
 
-4. **No silent skips.** Never use a bare `if (!magerie.gpu) return` to leave a test when a capability is unavailable: the runner counts that as PASSED with zero assertions. Wrap the suite in `describeIf(cond, ...)`, or inside the test write `return skip(missing("gpu"))` (`skip` and the reason kinds from `./framework`) so it is reported as skipped with the reason. `scripts/check-test-quality.mjs` fails a bare environmental return in a test body. For a behavioural null, use `expect(result).not.toBeNull()` to fail explicitly. A failed read, write or `createDocument` is the test failing, not a missing capability: throw with its error (`if (!r.ok) throw new Error(...)`), never `return skip(...)` (ratcheted per file: `resultSkips`).
+4. **No silent skips.** Never use a bare `if (!magerie.gpu) return` to leave a test when a capability is unavailable: the runner counts that as PASSED with zero assertions. Wrap the suite in `describeIf(cond, ...)`, or inside the test write `return skip(missing("gpu"))` (`skip` and the reason kinds from `./framework`) so it is reported as skipped with the reason. `scripts/check-test-quality.mjs` fails a bare environmental return in a test body. For a behavioural null, use `expect(result).not.toBeNull()` to fail explicitly. A failed read, write or `createDocument` is the test failing, not a missing capability: throw with its error (`if (!r.ok) throw new Error(...)`), never `return skip(...)` (limited per file: `resultSkips`).
 
-5. **An absence needs a liveness gate.** A test that performs an interaction and then has exactly one negative expect (`.not.`, `toBeNull`, `toHaveLength(0)`, ...) passes for free when the interaction never fired. Assert the trigger happened first (an `await settle(...)` after the interaction counts), then the absence. `scripts/check-test-quality.mjs` ratchets the per-file count (78 pre-existing on 2026-09-10); a file may not gain any.
+5. **Check the trigger before checking absence.** A negative assertion can pass when the interaction never fired. Assert the trigger happened first or wait for its effect with `settle`. The test quality check limits unguarded negative assertions per file.
 
-6. **Shared mock builders and scaffolding.** `createMockContext` / `createMockGPU` from `./test-helpers`, not a local `makeContext` / `createMockGpu` (ratchet, 37 pre-existing files). Same for `testGraph()`, `pipelineSyncTestOptions(...)` and the framework's `repoPath(rel)`: local `makeGraph` / `makeImageNode` / `connect` / `sameBytes` (`toEqual` compares typed arrays by kind and element; `deepEqual` from `./framework` is its boolean), repo-root probes (a `"", "../"` prefix list or a `"../"`-relative repo path) and hand-built options blocks are ratcheted (`localScaffolding` in `scripts/test-quality-baseline.json`). An assignment to a `magerie` binding is a hand-written stub whose restore never ran when the test threw first: use `stubNative` (ratchet `nativeStubs`, per file). A `.type === "..."` filter over a loosely typed log (`Array<{ type: string }>`) compiles a misspelt type and matches nothing: `actionLog<NodeGraphAction>()` from `./test-helpers` and `.ofType("...")` (ratchet `looseLogs`, per file).
+6. **Shared mock builders and scaffolding.** `createMockContext` / `createMockGPU` from `./test-helpers`, not a local `makeContext` / `createMockGpu`. Same for `testGraph()`, `pipelineSyncTestOptions(...)` and the framework's `repoPath(rel)`: local `makeGraph` / `makeImageNode` / `connect` / `sameBytes` (`toEqual` compares typed arrays by kind and element; `deepEqual` from `./framework` is its boolean), repo-root probes (a `"", "../"` prefix list or a `"../"`-relative repo path) and hand-built options blocks are limited per file (`localScaffolding` in `scripts/test-quality-baseline.json`). An assignment to a `magerie` binding is a hand-written stub whose restore never ran when the test threw first: use `stubNative` (`nativeStubs`, per file). A `.type === "..."` filter over a loosely typed log (`Array<{ type: string }>`) compiles a misspelt type and matches nothing: `actionLog<NodeGraphAction>()` from `./test-helpers` and `.ofType("...")` (`looseLogs`, per file).
 
-7. **Wait with `settle` and `wallSleep`.** A local `pollUntil` returns false on a timeout ("Expected false to be true", or a later failure on the wrong line); a setTimeout sleep can end early (#671). Ratcheted: files with a local wait, and ignored `await pollUntil(...)` statements per file (`scripts/test-quality-baseline.json`).
+7. **Wait with `settle` and `wallSleep`.** A local `pollUntil` returns false on a timeout ("Expected false to be true", or a later failure on the wrong line); a setTimeout sleep can end early. Ratcheted: files with a local wait, and ignored `await pollUntil(...)` statements per file (`scripts/test-quality-baseline.json`).
 
 8. **Console errors fail tests.** The runner auto-captures `console.error` during each test. If your test intentionally triggers console errors (e.g., testing error boundaries), wrap the error-producing code in its own `captureConsole()` to intercept before the runner sees it.
 
-9. **Read pixels through `framework/pixels`.** `readTexture`, `readRegion` and `pixelAt` throw on a missed read where a local reader returned null (and a `>` check or an `if` passed it), and name the frame's size for a read past the window. Use `expectPixel`, `inkBounds`, `diffPixels` / `diffTextures` and `maxAdjacentStep` rather than a copy. `scripts/check-test-quality.mjs` rule 17 ratchets the files that still define their own reader (`localPixelReaders`); a file may not gain one.
+9. **Read pixels through `framework/pixels`.** `readTexture`, `readRegion` and `pixelAt` throw on a missed read where a local reader returned null (and a `>` check or an `if` passed it), and name the frame's size for a read past the window. Use `expectPixel`, `inkBounds`, `diffPixels` / `diffTextures` and `maxAdjacentStep` rather than a copy. `scripts/check-test-quality.mjs` limits local readers per file (`localPixelReaders`).
 
 ## Troubleshooting
 
@@ -1122,7 +1114,7 @@ expect(getElement("spinner").getStyle("rotation")).toBeGreaterThan(0)
 **When to skip a test:**
 
 1. **Blocked by missing feature** - Feature not implemented yet
-2. **Blocked by framework limitation** - e.g., async tests in QuickJS
+2. **Blocked by a missing framework capability**. Document which capability is missing. The runner supports async tests returning `Promise<void>`.
 3. **Temporarily broken by refactor** - With plan to fix
 
 **Runtime skips (capability missing on this box):**
@@ -1163,24 +1155,17 @@ test.skip("keyboard nav works", () => {
 **Reviewing skipped tests:**
 Skipped tests should be reviewed periodically. If a feature is implemented but tests remain skipped, update the tests. If a test has been skipped for >3 months with no progress, consider removing it or converting to a TODO comment.
 
-## Test Fixtures
+## Responsive layout
 
-Shared test constants are in `js/tests/fixtures/`:
+Import production dimensions from the feature that owns them.
+`js/src/panels/titlebarSize.ts` defines the 56-point title bar height.
+Use the framework to exercise the mounted interface at several sizes.
 
 ```typescript
-import { TITLEBAR_HEIGHT, TRAFFIC_LIGHT_WIDTH, VIEWPORT } from "./fixtures"
+import { TITLEBAR_HEIGHT } from "../src/panels"
+import { forEachWindowSize, getRect } from "./framework"
 
-// Use constants instead of magic numbers
-expect(titlebar.height).toBe(TITLEBAR_HEIGHT)
-mountTestHarness(
-    <View style={{ width: VIEWPORT.medium.width, height: VIEWPORT.medium.height }}>
-        ...
-    </View>
-)
+forEachWindowSize([[1024, 640], [1280, 800]], () => {
+    expect(getRect("titlebar").height).toBe(TITLEBAR_HEIGHT)
+})
 ```
-
-Available constants:
-- `TITLEBAR_HEIGHT` (40) - Mock titlebar row for the titlebar-tabs layout test (matches `TABS_BAR_HEIGHT`). The production titlebar is 56; import `TITLEBAR_HEIGHT` from `panels/TitleBar.tsx` when asserting on the real one
-- `TRAFFIC_LIGHT_WIDTH` (70) - macOS window controls width
-- `VIEWPORT.small` (800x600), `VIEWPORT.medium` (1200x800), `VIEWPORT.large` (1920x1080)
-- `TAB_MIN_WIDTH` (50), `TAB_MAX_WIDTH` (180) - Tab size constraints

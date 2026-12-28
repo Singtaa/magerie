@@ -1,6 +1,5 @@
-// The fourth round of ways a continuous talk could mislead an agent (docs/
-// design/voice-notes.md section 10.2h): words, marks and a single note when
-// another board opens in the middle. As voice-talk-breaks.test.tsx: no mic.
+// Check which board owns the words and marks in a note when another
+// board opens mid-sentence. These tests run without a microphone.
 
 import {
     setVoiceHost, startVoiceNote, getVoiceState, closeVoicePanel, openVoicePanel, resetVoiceDelivery,

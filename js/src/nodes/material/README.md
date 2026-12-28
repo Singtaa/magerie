@@ -35,7 +35,7 @@ When only one side has a normal map, the missing side is treated as flat-up (0, 
 
 **Mask input** is the **red channel** of the connected image (the SD convention for grayscale masks rendered with R=G=B). With a mask connected, the per-pixel blend factor becomes `opacity * mask.r`.
 
-**Resolution policy:** per channel, the reference size is the LARGER of A's and B's real textures (ties go to A); the other operand is `gpu.resizeTexture`d to match and an unconnected side becomes a flat 1x1 default (`blendGrayChannel` in `materialBlend/definition.ts`).
+`mixOutputSize` takes the first input larger than one pixel in port order for each channel. A sets the size unless it is missing or 1×1. The other input is resized to fit. Two constants stay 1×1.
 
 ## Port type: `material`
 

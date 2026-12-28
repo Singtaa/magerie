@@ -94,6 +94,7 @@ struct CrashCheckResult {
     std::optional<SessionState>  previousSession;
     std::vector<SessionDocument> recoverableDocuments;  // subset with backup file present
     int                          othersToRecover = 0;   // crashed windows left for another window (#955)
+    int                          stillLocked = 0;       // with none offered: crashed sessions whose lock the OS has not freed yet, so check again (#1525)
 };
 
 // Options for `Create`. Mirrors `SessionManagerOptions` in JS minus

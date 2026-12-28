@@ -42,37 +42,15 @@ The full-screen overlay typography scale-up is described in [`docs/ui-guidelines
 
 A nav id usually renders one `SettingsSection`, but it is fine - and often the right move - to render **multiple sections under one nav id** when each section is too thin to deserve its own sidebar entry. Wrap them in a fragment; each section gets its own `onReset` scoped to its own field group.
 
-```tsx
-{activeSection === "node-graph" && (
-    <>
-        <SettingsSection
-            title="Grid & Snapping"
-            description="Snap behavior and grid spacing"
-            onReset={() => handleResetSection("grid")}
-        >
-            {/* rows for gridSnapEnabled, gridSize, gridMajorEvery */}
-        </SettingsSection>
-        <SettingsSection
-            title="Canvas Defaults"
-            description="Default size for new image and generator nodes"
-            onReset={() => handleResetSection("canvas")}
-        >
-            {/* rows for defaultCanvasWidth, defaultCanvasHeight */}
-        </SettingsSection>
-        <SettingsSection title="View" onReset={() => handleResetSection("view")}>
-            {/* animateTransitions: one toggle, no section description */}
-        </SettingsSection>
-    </>
-)}
-```
+`SECTION_FIELDS` in `js/src/settings/SettingsPage.tsx` maps each reset key to its settings. Node Graph has four keys, `grid`, `canvas`, `view` and `nudge`. View resets rulers, pixel grid, transition animation, glide style, glide fit and glide duration.
 
-The reset-scope map (`SECTION_FIELDS`) is keyed by a per-section reset key, **not** by nav id. So `node-graph` (one nav id) maps to three reset keys (`grid`, `canvas` and `view`) in `SECTION_FIELDS`. Pick this shape when:
+Group sections under a single navigation entry when the following apply.
 
 - Two related groups would each be a 1-3 row page in their own right (sidebar gets noisy)
 - A user is likely to tweak both on the same trip into Settings
 - The groups share a higher-level concept (e.g. "Node Graph", "Performance")
 
-The current `js/src/settings/SettingsPage.tsx` uses this pattern for the **Node Graph** page (Grid + Canvas Defaults + View), the **Painting** page (Pen and Pressure + Painting + QuickShape) and the **Performance** page (History + Cache). Nav ids today: `account` (only when the host supplies one), `general`, `node-graph`, `painting`, `3d` (Skeleton: Overlay Size), `performance`, `integrations` (MCP server), `models` (Addons), `shortcuts`.
+General contains General and Files. Painting groups pen pressure and painting settings. Performance has History and Cache. The 3D page includes Overlay Size and Overlay Scale. Integrations covers the Agent Server, Claude Code and Codex registration, the port and Extensions.
 
 ### Flat sidebar (no group headers)
 

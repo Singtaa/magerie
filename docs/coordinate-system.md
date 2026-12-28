@@ -144,15 +144,15 @@ const localPoint = container.convertPointFromScreen(screenX, screenY)
 
 ### Rendering (BoxElement.cpp, etc.)
 
-The renderer's transform stack mirrors `GetWorldTransform()`. Each element pushes its own transform, then (if scrolling) a `(-scrollOffsetX, -scrollOffsetY)` translation in parent-child-local space, before recursing into children. `BoxElement::Render` also opens a compositing layer when `opacity < 1` with children, or when `blur`/`backdropBlur` is set.
+The renderer's transform stack mirrors `GetWorldTransform()`. Each element pushes its own transform, then (if scrolling) a `(-scrollOffsetX, -scrollOffsetY)` translation in parent-child-local space, before recursing into children. `BoxElement::Render` also opens a compositing layer when `opacity < 1` with children, or when `blur`, `backdropBlur`, `maskTexture` or a `blendMode` is set.
 
 ### Hit Testing (HitTesting.cpp)
 
-`HitTesting::HitTestWithClip` walks the tree top-down with an accumulated `Mat3` transform (parent world × parent scroll × this local). Children invert the transform to convert the screen-space `(x, y)` query into element-local space, test against `_layoutRect`, and recurse. `pointerEvents: "none"` is honored at each level: the element itself is skipped and its children inherit the transparency unless one sets `"auto"` (CSS spec). `"box-none"` (#630) skips the element only; children are walked with no inherited transparency.
+`HitTesting::HitTestWithClip` walks the tree top-down with an accumulated `Mat3` transform (parent world × parent scroll × this local). Children invert the transform to convert the screen-space `(x, y)` query into element-local space, test against `_layoutRect`, and recurse. `pointerEvents: "none"` is honored at each level: the element itself is skipped and its children inherit the transparency unless one sets `"auto"` (CSS spec). `"box-none"` skips the element only; children are walked with no inherited transparency.
 
-### Pointer Events (src/core/app/App.cpp)
+### Pointer Events (src/core/app/AppInput.cpp)
 
-`App::OnPointerEvent` receives `event.x, event.y` in screen coordinates, calls `HitTesting::HitTest` to find the target element (or uses the captured element for move/up events during a drag), and computes `event.offsetX/offsetY` as `event.x - target->GetLayoutRect().x` (the target's Yoga rect, not its screen rect). JS handlers also receive `event.containerX/containerY` (relative to the handler element, recalculated at each bubble step) and `event.scrollX/scrollY` (cumulative ancestor scroll offset; `contentY = containerY + scrollY`). Field definitions: `src/core/input/PointerEvent.h`. See [drag-patterns.md](drag-patterns.md).
+`App::OnPointerEvent` receives `event.x, event.y` in screen coordinates, calls `HitTesting::HitTest` to find the target element (or uses the captured element for move/up events during a drag), and computes `event.offsetX/offsetY` as `event.x - target->GetLayoutRect().x` (the target's Yoga rect, not its screen rect). JS handlers also receive `event.containerX/containerY` (relative to the handler element, recalculated at each bubble step) and `event.scrollX/scrollY` (sum of scroll offsets on descendants the event has already passed during bubbling). Field definitions: `src/core/input/PointerEvent.h`. See [drag-patterns.md](drag-patterns.md).
 
 ## Common Pitfalls
 
@@ -193,7 +193,7 @@ When testing hit testing or pointer events with scroll:
 test("hit testing with scroll offset", () => {
     // 1. Mount scrollable container with items
     // 2. Scroll by some amount (deltaX, deltaY); injectScroll(x, y, dx, dy) takes screen coords instead
-    magerie.injectScrollOnElement(testId, 0, 100)  // Scroll down 100px
+    magerie.injectScrollOnElement(testId, 0, -100)  // Scroll down 100px
     magerie.flushLayout()
 
     // 3. Click and verify correct element is hit
@@ -211,5 +211,5 @@ Signatures: `js/src/magerie-testing.d.ts`; full list in [testing-api.md](testing
 - `src/core/elements/Element.cpp` - GetWorldTransform(), GetScreenRect(), UpdateLayoutRects()
 - `src/core/input/HitTesting.cpp` - Hit testing with coordinate transforms
 - `src/core/input/PointerEvent.h` - x/y, offsetX/Y, containerX/Y, scrollX/Y
-- `src/core/app/App.cpp` - OnPointerEvent, capture, offset calculation
+- `src/core/app/AppInput.cpp` - OnPointerEvent, capture, offset calculation
 - `src/core/elements/BoxElement.cpp` - Rendering with scroll transforms

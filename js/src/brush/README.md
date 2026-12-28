@@ -65,7 +65,7 @@ This pressure-to-size mapping IS the brush's natural taper: as the pen eases off
 
 Every `Dab` carries `velocity`: the smoothed stroke speed (world units/sec) at that dab. `StrokeCoordinator` computes it per input sample in `strokeTo` (distance / dt between consecutive smoothed points, EMA-smoothed) and carries it to each dab emitted for that segment. `dt` uses the same time source as the 1-Euro filter: the optional `time` arg when supplied (deterministic replay), else the wall clock.
 
-The velocity signal is **not** used to modulate size or opacity by default. An always-on velocity taper (speed to size / opacity) was tried as the lead-in / lift-off mechanism, but a direct on-device comparison vs Procreate (#248) disproved it: Procreate keeps a fast flick at full width, so the taper is **pressure-driven** (see Pressure Dynamics), not speed-driven. A speed taper also worsened the end-taper snap by filling the tail on a slow lift. See `docs/archive/reviews/procreate-taper-research-248.md` for the full investigation.
+By default, pressure controls taper (#248). Velocity changes neither size nor opacity.
 
 What the velocity signal still drives: the **end-taper velocity gate** (a fast lift tapers the tail toward a point, a paused lift stays blunt). In live painting the end taper is the **width catch-up** (`tickCatchup`/`freezeCatchup`); the geometric re-stamp twin (`renderResolved` in `StrokeCoordinator`) only runs when catch-up is off, i.e. for replay and auto-preview. It is not on the live path. `emitDab` also normalizes speed to brush diameters/sec against `VELOCITY_REFERENCE_DIAM_PER_SEC` and exposes it as the `velocity` dynamics **source**, so a future per-brush velocity dynamic can be added through `s.dynamics` like the pressure rows. There are no default velocity rows.
 
@@ -109,7 +109,7 @@ coordinator.beginStroke(x, y, p, settings, "stroke-abc123")  // explicit ID
 coordinator.beginStroke(x, y, p, settings)                   // auto-generated via generateStrokeId()
 ```
 
-The wet stroke itself (`pull > 0` or `wetMixBlur > 0`) runs natively: a 16F `wetBase` copy of the layer, a dab-sized `wetPickup` buffer, one `BrushStampWet` / `csBrushStampWet` dispatch per dab. Native contract: `src/core/canvas/README.md` § Wet path; design record and status: `docs/archive/design/wet-mix-design.md`.
+The wet stroke itself (`pull > 0` or `wetMixBlur > 0`) runs natively: a 16F `wetBase` copy of the layer, a dab-sized `wetPickup` buffer, one `BrushStampWet` / `csBrushStampWet` dispatch per dab. Native contract: `src/core/canvas/README.md` § Wet path.
 
 `resolveWetMix` / `applyWetMix` take a required `Rng` parameter - pass the per-stroke instance. They draw from it only when a jitter is set, so brushes without Wetness / Blur Jitter keep their sequence.
 

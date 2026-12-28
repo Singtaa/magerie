@@ -13,6 +13,8 @@ bump a version here, copy the new version's licence text there too and update
 
 ## Sparkle.framework (Mac auto-updater)
 
+You can build and test without Sparkle. The release packaging scripts are outside this repository.
+
 Sparkle 2 provides automatic updates for macOS apps with EdDSA signatures
 and a native update UI.
 
@@ -27,9 +29,7 @@ mkdir -p vendor
 tar -xf /tmp/Sparkle.tar.xz -C vendor/
 ```
 
-The release refuses a vendored Sparkle that is not this version. Bump both
-when refreshing Sparkle: check [the releases page](https://github.com/sparkle-project/Sparkle/releases)
-for the latest 2.x stable.
+The run and test scripts disable updates even if you install Sparkle.
 
 After extraction you should have:
 
@@ -67,17 +67,14 @@ This:
 > # Then move that file to 1Password / a vault. Delete the local copy.
 > ```
 
-## Generating the appcast
+## Appcast
 
-`scripts/release-mac.sh` calls `vendor/bin/generate_appcast` automatically
-against the local R2-mirror directory; you should not need to invoke it
-by hand.
-
-The appcast format itself: see `vendor/SampleAppcast.xml` (extracted with
-the framework), or the live one at `SUFeedURL`
-(`https://dl.magerie.com/paid/mac/appcast.xml`, set in `CMakeLists.txt`).
+`vendor/bin/generate_appcast` comes with Sparkle. The public build scripts
+do not publish an update feed.
 
 ## vpkc (Windows auto-updater C library)
+
+You can build and test without `vpkc`. The release packaging scripts are outside this repository.
 
 Velopack provides a Rust-implemented C library (`vpkc`) that the C++ app
 links against to drive the check / download / apply flow. Same role as

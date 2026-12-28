@@ -30,6 +30,9 @@ export interface NativeCrashCheckResult {
     /** Other crashed windows with work to restore, left for another window
      *  to offer (#955). */
     othersToRecover: number;
+    /** With none offered: crashed sessions whose lock the system has not let
+     *  go of yet (#1525). Check again shortly. */
+    stillLocked: number;
 }
 
 export interface NativeSessionManagerOptions {

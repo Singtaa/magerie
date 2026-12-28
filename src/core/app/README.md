@@ -5,7 +5,7 @@ Application controller that ties together rendering, layout, and input.
 ## Files
 
 ### `App.h` / `App.cpp` / `AppInput.cpp` / `AppServices.cpp` / `AppCursor.cpp` / `AppRecord.cpp` / `AppFrameCheck.cpp` / `AppHostedElements.cpp` / `AppSceneService.cpp` / `AppDocument.cpp`
-Main application class. Also owns every native registry (`TextureRegistry`, `CanvasRegistry`, `LassoState`, `GraphRegistry`, `ActionLogRegistry`, `SessionManagerRegistry`, `PipelineRegistry`, `ExecutorRegistry`, `AnimatedValueRegistry`), the general `TaskQueue` plus a single-worker `_evalLane` queue, and the per-app binding states (HTTP, MCP, Settings). App owns their lifetimes; JS gets opaque handles.
+`App` owns the native registries and three task queues for general work, pipeline evaluation and history. `JSRuntime` owns the binding states, including HTTP, MCP and settings.
 
 **Responsibilities**:
 - The pen-to-screen delay's stamps (`SetPointerArrivalClock`, `TakePointerArrivals`; off until a platform sets the clock) and its numbers and `[pen-lat]` line: `runtime/PenLatencyStats.{h,cpp}` (`MAGERIE_PEN_LATENCY`; the Mac follows the frames, `platform/apple/shared/PenLatency.mm`)

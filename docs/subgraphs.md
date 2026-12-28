@@ -1,8 +1,6 @@
 # Subgraphs: one rule at every level
 
-Dev-facing (2026-10-18, the #894 sweep). How a Subgraph's inside runs, and
-the one rule every feature that reads or syncs the graph follows. The user
-side is the Handbook page `website/content/docs/subgraphs.md`.
+Each subgraph has its own graph. Features that read or synchronize nodes need to account for every level.
 
 ## How levels run
 
@@ -31,10 +29,7 @@ call names another starting level.
 
 **Anything that reads or syncs the graph walks every level by path, not the
 level on screen.** A feature written against `graphRef.current.nodes` works
-on the board and fails silently inside a Subgraph. The #894 sweep found that
-class ten times: an Image instance showing white, a Timeline with no still,
-a JavaScript node re-running its setup on every undo, an Audio Level whose
-channel never filled, a moved video source nobody reported, and more.
+on the board and fails silently inside a Subgraph.
 
 1. **Walk with the shared walkers**, never a hand-rolled recursion:
    `forEachLevel(graph, (level, path) => ...)` when you need where a level
@@ -81,7 +76,7 @@ channel never filled, a moved video source nobody reported, and more.
 | Audio envelope | an Audio Level kept its empty channel | rules 1, 3 in `useTimelineSignalGraphs` |
 | Missing Media | not reported; a relink wrote nothing | rules 1, 6: `scanMissingMedia`, the App's relink |
 
-Earlier fixes of the same sweep, on #894: the layer-filter and signal
+Also check the layer-filter and signal
 mirrors for every inside, MCP `read_output` and document trust at every
 level, and paste (references, a Subgraph's paint, Flipbook frames, a copy
 pasted into another document).

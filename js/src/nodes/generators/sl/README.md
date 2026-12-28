@@ -1,7 +1,6 @@
 # Shader node (type `sl`)
 
-A program in SL, the OneJS shader language, drawn as an image. The design is
-docs/archive/design/sl-node-design.md; the compiler
+A program in SL, the OneJS shader language, drawn as an image. The compiler
 comes from the `onejs-sl` package through [`js/src/sl`](../../../sl/README.md),
 the only folder that imports it.
 
@@ -26,7 +25,7 @@ the only folder that imports it.
 - **Data inputs are read as stored:** a texture whose Data switch is on (the
   gear panel; `inputValues[name]` `[1]`) skips the decode, the clamp and the
   unpremultiply, so a Bake Position or Normal map reaches the program as
-  numbers, negatives kept (docs/design/painted-textures.md). Its mip chain is the
+  numbers, negatives kept. Its mip chain is the
   picture as stored too.
 - **A Data output is stored as written** (#1394): Output as Data
   (`params.dataOut`) runs the program raw into RGBA16F (linear, straight

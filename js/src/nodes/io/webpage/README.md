@@ -23,5 +23,4 @@ contacted; the file's author is not.
 `fullPage` (P2) renders the whole page, its height capped at 16384 device px
 (the render's `capped`). The node keeps its size and shows the top; a height
 change alone does not re-render. Off by default: at the cap a render is
-5-15 MB of PNG in the document (docs/proposals/webpage-node.md section 5). Design, measurements and security: `docs/proposals/webpage-node.md`;
-the engine: `src/core/webpage/README.md`.
+5-15 MB of PNG in the document. See `src/core/webpage/README.md`.

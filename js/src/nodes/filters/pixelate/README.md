@@ -9,7 +9,7 @@ Mosaic / pixel-art effect. Samples the bilinear-filtered input at each block cen
 
 - `out-image`: same size as the input
 - `blockSize`: in source pixels
-- GPU path: `compileAndRunShader` with `PIXELATE_KERNEL` (single-source `defineFilterKernel`); CPU fallback (unit tests) follows the same block-center sampling
+- The GPU kernel samples the block center. The CPU fallback for tests averages each block.
 
 ## Files
 

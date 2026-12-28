@@ -1,8 +1,6 @@
 # scene-editor/
 
-The Scene editor: a Scene node opened over the board, phase 1 of
-`docs/design/3d-scene-node.md` (sections 8.1 and 12): open a place and look
-around. Tier 7, a feature.
+The Scene editor opens a Scene node over the board.
 
 - **Imports:** components, keybindings, commands, theme, tooltip, panels
   (the title bar's content type), actions (the journal), the scene engine's
@@ -99,8 +97,7 @@ around. Tier 7, a feature.
 
 - **Timeline:** when the scene has anything in time (keys, clips, a fired
   effect or events), or while a mesh or an effect is picked (so a first block has a
-  row to land on), `SceneTimelineDock.tsx` docks the shared Timeline (`timeline`,
-  docs/design/shared-timeline.md, phase 3) at the foot of the views.
+  row to land on), `SceneTimelineDock.tsx` docks the shared Timeline (`timeline`) at the foot of the views.
   `sceneTimeline.ts` is the adapter: each mesh or effect object with keys
   or clip blocks, or picked, a group (a scene of a hundred props lists the
   few in time and the one in hand),

@@ -3,7 +3,7 @@
 YouTube and Vimeo links on the board: recognise one, show its poster, and
 build the page its official embedded player plays in. No UI and no native
 code here; the Webpage node's video card and the native player service use
-it. Design and the terms it follows: docs/proposals/webpage-video.md.
+it.
 
 | File | What |
 |---|---|

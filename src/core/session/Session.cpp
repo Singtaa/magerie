@@ -35,6 +35,7 @@ constexpr const char* kBackupsDirName   = "backups";
 constexpr const char* kDraftsDirName    = "drafts";
 constexpr const char* kSessionFile      = "session.json";
 constexpr const char* kLockFile         = "session.lock";
+constexpr const char* kClaimFile        = "claimed";   // the pid of the instance whose prompt offers this dir
 
 // Path helpers
 
@@ -487,6 +488,7 @@ public:
         CrashCheckResult result;
         if (_instancesDir.empty()) return result;
         std::vector<Found> found;
+        _stillLocked = 0;
         FindSessionsIn(_rootDir, found);
         if (!_oldRootDir.empty()) FindSessionsIn(_oldRootDir, found);   // an older version's (#956)
         std::stable_sort(found.begin(), found.end(), [](const Found& a, const Found& b) {
@@ -505,7 +507,9 @@ public:
                 result.othersToRecover++;   // its lock goes with `found`
             }
         }
+        (_claimedRecoverable ? result.othersToRecover : result.stillLocked) += _stillLocked;
         for (const auto& c : _claimed) {
+            if (!c.legacy) FsWrite(Join2(c.dir, kClaimFile), std::to_string(static_cast<long long>(os::CurrentProcessId())));
             SessionState parsed;
             if (!ReadSessionState(c.dir, parsed)) continue;
             result.crashed = true;
@@ -1051,6 +1055,23 @@ private:
         return ParseSessionStateString(content, out);
     }
 
+    // A crashed session with work to restore whose lock is still taken: no
+    // running instance owns or offers it. Windows frees a killed process's
+    // locks some time after the process is gone, so a Magerie started right
+    // after a crash found the lock taken and offered no Restore (#1525): up to
+    // 17 s on a PC at full load. Only says to look again; the lock still decides. The
+    // dir's name starts with its owner's pid (NewInstanceId).
+    bool IsCrashedButLocked(const std::string& dir) const {
+        const size_t slash = dir.find_last_of("/\\");
+        const long owner = std::strtol(dir.c_str() + (slash == std::string::npos ? 0 : slash + 1), nullptr, 10);
+        if (owner <= 0 || os::IsProcessAlive(owner)) return false;
+        std::string claimer;
+        if (FsRead(Join2(dir, kClaimFile), claimer) && os::IsProcessAlive(std::strtol(claimer.c_str(), nullptr, 10))) return false;
+        SessionState state;
+        return ReadSessionState(dir, state) && HasRecoverable(state)
+            && !(_options.headless && state.kind != kHeadlessSessionKind);
+    }
+
     // The pre-#734 flat layout at the root: one old instance, old rule
     // (lock + session.json = crashed; a lock alone is an orphan). An old
     // version takes no OS lock, so one still running is offered once, as it
@@ -1065,7 +1086,10 @@ private:
         for (const auto& e : *entries) {
             if (!e.isDirectory || e.path == _sessionDir || IsClaimed(e.path)) continue;
             auto lock = GetFileSystem().TryLockFile(Join2(e.path, kLockFile));
-            if (!lock) continue;   // its instance is alive, or another instance claimed it
+            if (!lock) {   // its instance is alive, or another instance claimed it, or
+                if (IsCrashedButLocked(e.path)) _stillLocked++;
+                continue;
+            }
             SessionState parsed;
             if (!ReadSessionState(e.path, parsed)) {
                 // Never started (no session.json), or unreadable: nothing to
@@ -1226,6 +1250,7 @@ private:
     std::unordered_map<SessionDocId, BackupName> _lastBackupName;
     int64_t               _pinnedBackupClockMs = 0;   // PinBackupClockForTests
     std::function<void()> _lockReleasedHookForTests;  // SetLockReleasedHookForTests
+    int                   _stillLocked = 0;           // this check's IsCrashedButLocked dirs
     SessionManager::OnChangeCallback _onChange;
 
     // Autosave timer (S2). Worker thread sleeps `autoSaveIntervalMs`

@@ -1,13 +1,15 @@
 // SpeechNames.swift: the person's names into the transcript (docs/design/voice-notes.md section 6.3).
 //
 // Apple's SpeechTranscriber hears ordinary speech best but takes no word list (its AnalysisContext's
-// contextual strings change nothing, measured 17 Dec 2026): "Magerie" comes out "major", "magiri" or
+// contextual strings change nothing, measured): "Magerie" comes out "major", "magiri" or
 // "magi reboard". The DictationTranscriber, run on the same audio, takes the list and hears the names,
 // but hears ordinary words worse ("make this one brighter" came out "make this bright brighter"). So the
 // words are SpeechTranscriber's, and a listed name replaces them only where the dictation heard that
 // name at that time and the words there sound like it. A real "major" stays: there the dictation heard
-// no listed name.
+// no listed name. The dictation misses a name too ("Magerie" with its first syllable stressed), so a
+// word that is no word at all ("Madgerie") becomes the name it sounds like without it.
 import Foundation
+import NaturalLanguage
 
 struct SpokenWord: Equatable {
     var w: String
@@ -21,7 +23,7 @@ enum SpeechNames {
         String(s.lowercased().filter { $0.isLetter || $0.isNumber })
     }
 
-    /// The consonants as they sound: a soft g is a j, c a k or an s, ph an f; vowels, h, w and y
+    /// The consonants as they sound: a soft g is a j (dg too), c a k or an s, ph an f; vowels, h, w and y
     /// dropped after the first letter. "major", "magiri" and "Magerie" are all "mjr".
     static func sound(_ s: String) -> String {
         let a = Array(letters(s))
@@ -33,6 +35,7 @@ enum SpeechNames {
             var k: Character? = c
             switch c {
             case "a", "e", "i", "o", "u", "y", "h", "w": k = i == 0 ? c : nil
+            case "d" where next == "g" && i + 2 < a.count && "eiy".contains(a[i + 2]): k = "j"; i += 1
             case "g": k = next == "e" || next == "i" || next == "y" ? "j" : "g"
             case "c": k = next == "e" || next == "i" || next == "y" ? "s" : "k"
             case "q": k = "k"
@@ -92,13 +95,14 @@ enum SpeechNames {
 
     /// The speech words with each listed name the dictation heard put in. `names` as the person wrote
     /// them ("OJPlay", "Red Kite"); `heard` the dictation's words, on the same clock.
-    static func merge(_ speech: [SpokenWord], heard: [SpokenWord], names: [String]) -> [SpokenWord] {
+    /// `known`: whether a word is one of the language's own.
+    static func merge(_ speech: [SpokenWord], heard: [SpokenWord], names: [String], known: (String) -> Bool) -> [SpokenWord] {
         let keys = Dictionary(names.map { (letters($0), $0) }, uniquingKeysWith: { a, _ in a })
         let said = heard.filter { !letters($0.w).isEmpty }
         var out = speech
         var i = 0
         while i < said.count {
-            // A name the dictation heard: up to three of its words, joined ("Black" "Sphere").
+            // A name the dictation heard: up to three of its words, joined ("Red" "Kite").
             var found: (name: String, from: Int, to: Int)?
             for n in stride(from: min(3, said.count - i), through: 1, by: -1) {
                 let key = said[i..<(i + n)].map { letters($0.w) }.joined()
@@ -117,10 +121,14 @@ enum SpeechNames {
                 for q in p...hi {
                     let s0 = out[p].t0, s1 = out[q].t1
                     // A word the dictation heard, mostly inside the run: a word half outside it is its
-                    // neighbour's, which stays as the speech heard it.
+                    // neighbour's, which stays as the speech heard it. So is one that is the very word
+                    // beside the run, timed a little early or late: "Magerie board" is one board.
+                    let before = p > 0 ? letters(out[p - 1].w) : "", after = q + 1 < out.count ? letters(out[q + 1].w) : ""
                     let inside = said.indices.filter {
+                        if $0 >= hit.from && $0 <= hit.to { return true }
                         let w = said[$0], len = max(w.t1 - w.t0, 1)
-                        return (min(w.t1, s1) - max(w.t0, s0)) / len >= 0.6 || ($0 >= hit.from && $0 <= hit.to)
+                        if letters(w.w) == ($0 < hit.from ? before : after) { return false }
+                        return (min(w.t1, s1) - max(w.t0, s0)) / len >= 0.6
                     }
                     guard inside.contains(hit.from), inside.contains(hit.to) else { continue }
                     var put: [SpokenWord] = []
@@ -135,6 +143,13 @@ enum SpeechNames {
                 }
             }
             guard var run = best else { continue }
+            // The two transcribers time a word a little differently: what is put in stays within the
+            // time of the words it replaces, so no word starts before the one ahead of it.
+            let from = out[run.p].t0, to = max(out[run.q].t1, from)
+            for k in run.words.indices {
+                run.words[k].t0 = min(max(run.words[k].t0, from), to)
+                run.words[k].t1 = min(max(run.words[k].t1, from), to)
+            }
             // The speech's own punctuation and capital stay: "OJ Play." becomes "OJPlay.".
             let last = out[run.q].w
             let tail = String(last.reversed().prefix { !$0.isLetter && !$0.isNumber }.reversed())
@@ -144,7 +159,43 @@ enum SpeechNames {
             }
             out.replaceSubrange(run.p...run.q, with: run.words)
         }
-        return spelled(out, keys: keys)
+        return sounded(spelled(out, keys: keys), names: names, known: known)
+    }
+
+    /// How alike the letters of a word that is no word must be to a name: one it sounds like, and one
+    /// only a hard g keeps it from ("magrie", a letter off "Magerie").
+    static let near = 0.7, nearest = 0.83
+
+    /// A word that is no word of the language and spelt nearly like a listed one-word name becomes the
+    /// name, spelt nearer when only the g sounds different: "Madgerie" is "Magerie". One with a sound more
+    /// or less stays: people's names are not in the list either ("Margery"). A real word stays, however close:
+    /// "major", and "amber" beside "Ember".
+    static func sounded(_ words: [SpokenWord], names: [String], known: (String) -> Bool) -> [SpokenWord] {
+        // One last sound, many spellings: "Madgery", "Madgerie", "Madgeri".
+        func spelt(_ s: String) -> String {
+            let l = letters(s)
+            for end in ["ie", "ee", "ey", "y"] where l.hasSuffix(end) { return l.dropLast(end.count) + "i" }
+            return l
+        }
+        func anyG(_ sound: String) -> String { sound.replacingOccurrences(of: "g", with: "j") }
+        let single = names.filter { !$0.contains(" ") }.map { (name: $0, letters: spelt($0), sound: sound($0)) }
+        return words.map { word in
+            let said = spelt(word.w), heard = sound(word.w)
+            if single.contains(where: { word.w.contains($0.name) }) { return word }
+            func like(_ name: String) -> Double { 1 - Double(distance(said, name)) / Double(max(said.count, name.count, 1)) }
+            guard let best = single.filter({ anyG($0.sound) == anyG(heard) && like($0.letters) >= ($0.sound == heard ? near : nearest) }).max(by: { like($0.letters) < like($1.letters) }),
+                  !known(word.w.lowercased().trimmingCharacters(in: .punctuationCharacters)) else { return word }
+            let head = String(word.w.prefix { !$0.isLetter && !$0.isNumber })
+            let tail = String(word.w.reversed().prefix { !$0.isLetter && !$0.isNumber }.reversed())
+            return SpokenWord(w: head + best.name + tail, t0: word.t0, t1: word.t1)
+        }
+    }
+
+    /// The words of `locale`'s language, by Apple's own list; all of them where there is none, so
+    /// nothing is taken for a name there.
+    static func vocabulary(_ locale: Locale) -> (String) -> Bool {
+        guard let code = locale.language.languageCode?.identifier, let list = NLEmbedding.wordEmbedding(for: NLLanguage(rawValue: code)) else { return { _ in true } }
+        return { list.contains($0) }
     }
 
     /// Words that spell a listed name between them become it: "OJ Play." is "OJPlay.", "Tiny Harbor"

@@ -14,7 +14,7 @@ NSDocumentController (default, not subclassed)
 ## Files
 
 ### `HeadlessHost.h` / `HeadlessHost.mm`
-The app with no window (docs/design/headless.md):
+The app with no window:
 the same App, MetalRenderer (no view: it draws each frame into a texture it
 owns) and CoreTextEngine a window builds, and MetalView's timer-clock pump
 (Update at 60 Hz while something wants frames, a dirty frame at most every
@@ -102,6 +102,9 @@ MagerieWindow, an NSWindow subclass and NSWindowDelegate.
 ### `MagerieCursorImages.h` / `MagerieCursorImages.mm`
 The OS cursor for a cursor style, and that cursor as an image. The window shows it; an export draws it into its frames, from a window or headless (`SetCursorImages`).
 
+### `AppleVoiceWindow.h` / `AppleVoiceWindow.mm`
+Voice Notes over another app's window (`voice/VoiceWindow.h`), macOS 15.2+, off until its switch in Settings: ScreenCaptureKit's own picker set to one window, Control-Option-V as a Carbon hot key (press and release, no permission), a small non-activating pill in the window's corner while the person talks, SCRecordingOutput for the window's video and SCScreenshotManager for a still per laser release. It never moves, focuses or opens another app's window, and captures nothing but the window picked.
+
 ### `MagerieExternalDrag.h` / `MagerieExternalDrag.mm`
 The drag destination MetalView and MagerieWindow share: the operation for a drag's pasteboard (Copy for file URLs), the drag as `ExternalDrag` (pointer in top-left points, the count, on enter each item's image from its image components, else its file's icon, at most 8), the dropped files, and the red count badge the export draws. Test only: `MagerieInjectExternalDrag` runs a view's own destination methods with a fake `NSDraggingInfo` on a pasteboard of its own (`magerie.injectExternalDrag`).
 
@@ -151,7 +154,6 @@ A MetalView category: an NSEvent as the app's `KeyboardEvent` (its key's name, i
 ### Build inputs
 - `Info.plist.in`: CMake-configured plist (bundle name and id, Sparkle feed keys).
 - `Magerie.icns`: the app icon.
-- `Magerie-dmg.DS_Store`: the DMG window layout `scripts/create-dmg.sh` puts on the volume (icon view, the app and the Applications link side by side). Finder wrote it for the 0.1.34 DMG; the release lane never asks Finder (`scripts/check-dmg-layout.mjs`). To change the layout, arrange a DMG window by hand, copy its `.DS_Store` here, and run that check.
 
 ## Lifecycle
 

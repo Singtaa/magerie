@@ -30,7 +30,8 @@ src/fixtures/dirt-texture.ts   →  npm run build:fixture -- dirt-texture
                                   →  Magerie --test=fixtures-bundle.js --headless
                                        index.ts dispatches via fixtureRegistry
                                        runner.runFixture(spec):
-                                         createDocument → updateGraph → save → exit
+                                         build → createDocument → optional embedAssets
+                                         → updateGraph → save → close → exit
                                   ←  fixtures/dirt-texture.mage on disk
 
 Tests run on every ./test.sh run (no CI by design)
@@ -61,7 +62,9 @@ On Windows, use `.\make-fixture.ps1 <name>`: a sibling of `make-fixture.sh` with
 
 ## Embedding assets
 
-`build()` stays pure (graph only). A fixture that needs embedded pixels implements the optional `FixtureSpec.embedAssets?(handle: DocumentHandle)` hook (`runner.ts`); the runner calls it after `updateGraph` and before `save`, and the hook calls `handle.writeAsset(...)`. `painted-image-stress` (12 embedded PNGs) and `steam-showcase` (headless-painted layers via `headlessPainter.ts`) are the worked examples. The round-trip test still only exercises `build()`.
+The runner calls `build()` to get the initial graph, then creates the document. If the fixture defines `embedAssets(handle)`, the runner waits for it to finish. The hook can write assets with `handle.writeAsset(...)` and return a replacement graph. If it returns nothing, the runner keeps the original graph. It then calls `handle.updateGraph(graph)` and saves the document.
+
+See `painted-image-stress` for embedded PNGs and `cast-scene` for a hook that returns a graph. The round-trip test uses only `build()`.
 
 ## What fixtures can't do
 
@@ -74,7 +77,7 @@ On Windows, use `.\make-fixture.ps1 <name>`: a sibling of `make-fixture.sh` with
 |---------|---------|
 | Unit tests (`js/tests/*.test.tsx`) | Individual function / component behavior. |
 | Integration tests | Multi-component flows (paint stroke → layer compositing → save). |
-| Round-trip schema test (`fixtures-roundtrip.test.tsx`) | Every registered fixture survives save → load with no structural or param drift. |
+| Round-trip schema test (`fixtures-roundtrip.test.tsx`) | Saves and reloads the specs listed in `REGISTERED` in the test. Add a spec there to cover it. |
 | Visual fixture in app | User / agent opens `fixtures/<name>.mage` and judges the rendered result. |
 | Benchmarks (`bench.sh`) | Performance gating. |
 
@@ -84,4 +87,3 @@ Fixtures sit between integration tests (which assert behavior) and benchmarks (w
 
 - [`js/src/fixtures/README.md`](../js/src/fixtures/README.md): subsystem layout and recipe for adding a fixture.
 - [`js/src/document/README.md`](../js/src/document/README.md): `.mage` format and `DocumentHandle` API.
-- #146 (closed 2026-07-06): Material SD-parity tracker; the first fixture (`dirt-texture`) was its validation artifact. #173: filter-library phases each fixture validates.

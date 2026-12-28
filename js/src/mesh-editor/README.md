@@ -1,9 +1,6 @@
 # mesh-editor/
 
-The 3D editor: a Mesh node opened over the board (design:
-`docs/design/3d-mesh.md` sections 9 to 11 and 14), and the Skeleton editor,
-a Skeleton node opened the same way (`docs/design/3d-rigging-plan.md`
-section 2). Tier 7, a feature.
+Open a Mesh or Skeleton node to edit it over the board.
 
 - **Imports:** components, keybindings, commands, theme, tooltip, the mesh
   engine's directory (`mesh`) and node-graph's `meshStep`.
@@ -22,7 +19,7 @@ section 2). Tier 7, a feature.
   (`editorShell.ts`: the backdrop, the stage, growing from the node's
   `skeleton-preview-<id>` and shrinking back), so the way in, Done and
   Escape are the Mesh editor's. Its title bar reads Model | Build |
-  Animate (`SkeletonView`, docs/design/3d-skeleton-mesh-ports.md 5): Model
+  Animate (`SkeletonView`): Model
   is `OpenEditor` itself on the node's own mesh (`skeletonForNode`, the
   engine mesh that holds the joints), every mode and tool a Mesh node has,
   and its menu's Add Shape (Model only: a primitive beside what is
@@ -103,7 +100,7 @@ section 2). Tier 7, a feature.
   runs the board's history (`onUndo`, `onRedo`), after the mesh's own
   selection steps: each selection and mode switch is a step there, in
   order with the edits, never on the board, the mode coming back with it
-  (docs/design/3d-selection-undo.md). The viewport takes focus
+ . The viewport takes focus
   on opening, so a held X, V or C reaches it. V is also the board's pointer
   key: while a gizmo is up it goes on to the viewport, which tells a tap
   (Select) from a hold (the snap) on the release (`usePointerKey`).
@@ -130,8 +127,8 @@ section 2). Tier 7, a feature.
   (`uvMenuItems`) offers Unwrap, Pack and Add Layout to Picture. It shows
   one picture with the islands of every slot on it; `UVEditorPane.tsx`
   picks which (a selected face's, or the chip's list) and `uvPictures.ts`
-  groups the slots (docs/design/3d-material-slots.md section 6). The 3D
-  menu's UV submenu (`UV_ROWS`, with Mark Seam and Clear Seam in Edge Mode)
+  groups the slots. The 3D
+  menu's UV submenu (`UV`, with Mark Seam and Clear Seam in Edge Mode)
   runs the same ops.
 - **Add Layout to Picture** (`uvLayout.ts`): finds the Image node wired into
   the Mesh node's Material's Albedo, draws the outlines at its size
@@ -144,7 +141,7 @@ section 2). Tier 7, a feature.
   it looked in and says what to wire.
 - **Voice Notes:** `voiceSurface.ts` names what a laser stroke or a click in the
   editors is on: faces, part and material, the place on the picture, joints
-  (docs/design/voice-notes.md 10.2i; `editor3d/`'s `useVoiceSurface` has the rest).
+  (see `useVoiceSurface` in `editor3d/`).
 - **Laser:** G (the board's laser key) sets the controller's `laser`; the
   board's `LaserPointerOverlay` (from node-graph) then draws in screen space
   over the viewport and takes the drags, with the board's Alt hold and
@@ -268,7 +265,7 @@ section 2). Tier 7, a feature.
   and Symmetry Tolerance... (`MeshSymmetryPanel.tsx`: the pairing
   tolerance, Auto from the mesh's size, about 1 mm on a 1.3 m body; every
   Symmetry row passes it as runOp's params). Check > Check Body...
-  (`MeshCheckBodyPanel.tsx`, docs/design/check-body.md; each kind by its plain name from `checkBodyLabels.ts`, a kind this build lacks greyed) measures the mesh
+  (`MeshCheckBodyPanel.tsx`; each kind by its plain name from `checkBodyLabels.ts`, a kind this build lacks greyed) measures the mesh
   against a profile, a standard written as data: a row a rule, pass, fail
   or not checked, measured again on every mesh change. The profile is the
   last one opened (the `lastCheckBodyProfile` setting), else the shipped
@@ -305,7 +302,7 @@ section 2). Tier 7, a feature.
   model, the Paint tool), Cmd+digit keeps the tool in hand. While a number is
   typed into a live op the digits are the op's. The bar rises on a rest at
   the window's bottom edge, empty or not, as on the board.
-  Up in an editor under 1000 pt (`CROWDED_WIDTH`) it reaches the low left:
+  When the bar comes within `LOW_LEFT_WIDTH` (92 pt) of the editor's left edge,
   the triangle count hides under it, and the view chip and the joint card
   sit above it (`lowLeftFloor`).
 - **The View and Shading menus** (`viewMenuItems` from `editor3d`, `meshShadingItems` in
@@ -340,7 +337,7 @@ section 2). Tier 7, a feature.
   vertex's weight on the selected joints through the native ramp (MeshView.h
   `kMeshWeightRampDefault`): a dark neutral at none, then cyan, green, yellow,
   red at full; the view chip names it. The **Weights** tool (the title bar's
-  Brush slot, with Paint; docs/design/3d-weight-brush.md) shows the weights
+  Brush slot, with Paint) shows the weights
   and the joints: a click picks a joint, a drag paints it, natively in the
   view, one undo step a stroke; Symmetry paints the twin. Its card
   (`MeshWeightBrushCard.tsx`, low left; the triangle count steps aside) holds

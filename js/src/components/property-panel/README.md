@@ -1,9 +1,7 @@
 # Property panel
 
 The properties column of an editor: a rounded card holding an object's name
-and kind, then its fields, every one the same row shape. Built from the
-Scene editor's mock (`js/src/examples/recipes/scene-editor-mock-content.tsx`,
-pictures in `docs/design/img/3d-scene-model/`), with its rounded look. The
+and kind, then its fields, each with the same row layout. The
 Scene editor is its first user. The 3D editor's floating panels (Soft Select,
 Image Planes, Symmetry Tolerance, Tris to Quads) lay out with it too, inside
 their Popover. The node inspector does not use it yet: that is undecided.

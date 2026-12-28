@@ -224,6 +224,9 @@ Headless Magerie: a board of your own, no window, nothing on the screen:
                                     Ask note N's track (every cursor and laser point, each playhead):
                                     what was under the pointer at a time (1:02.50, 62.5s or ms), the
                                     spans on a node; --track writes all of it as JSON for a script
+  magerie voice --read N --frame <time> [--out F]
+                                    A note made over another app's window: that window at a time, a PNG
+                                    (beside the note, or F); prints its path
 A bare command never picks a headless Magerie while a window runs: name it.
 
   magerie claude [args...]          Claude Code with the target attached over MCP
@@ -1350,7 +1353,7 @@ case "${1-}" in
         # --listen stopped by a signal leaves on its way out, as the app never
         # hears its shell go.
         shift
-        listen="" leave="" t=45 name="" readn="" plain="" track="" at="" over=""
+        listen="" leave="" t=45 name="" readn="" plain="" track="" at="" over="" frame="" fout="" feed="" fed=""
         while [ $# -gt 0 ]; do
             case "$1" in
                 --listen) listen=1; shift ;;
@@ -1359,6 +1362,9 @@ case "${1-}" in
                     case "${2-}" in ''|*[!0-9,]*|,*|*,|*,,*) fail "--read needs a note's number, or several (3,4,5), not '${2-}'" 2 ;; esac
                     readn="$2"; shift 2 ;;
                 --plain) plain=1; shift ;;
+                --frame) [ -n "${2-}" ] || fail "--frame needs a time: --read N --frame 1:02.50" 2; frame="$2"; shift 2 ;;
+                --out) [ -n "${2-}" ] || fail "--out needs a file" 2; fout="$2"; shift 2 ;;
+                --feed) fed=1; feed="${2-}"; [ $# -ge 2 ] && shift 2 || shift ;;
                 --track) [ -n "${2-}" ] || fail "--track needs a file (or - for the screen)" 2; track="$2"; shift 2 ;;
                 --at) need_number --at "${2-}"; readn="${2%%.*}"; [ -n "${3-}" ] || fail "--at needs a note and a time: --at N 1:02.50" 2; at="$3"; shift 3 ;;
                 --over) need_number --over "${2-}"; readn="${2%%.*}"; [ -n "${3-}" ] || fail "--over needs a note and a node: --over N <node id or label>" 2; over="$3"; shift 3 ;;
@@ -1366,14 +1372,23 @@ case "${1-}" in
                 --timeout) need_number --timeout "${2-}"
                     t="${2%%.*}"; [ "${t:-0}" -gt 45 ] && { printf 'magerie: voice waits at most 45 s a call; --listen keeps waiting.\n' >&2; t=45; }
                     shift 2 ;;
-                *) fail "voice: unknown option $1 (--listen, --leave, --read N[,N] [--plain] [--track F], --at N T, --over N NODE, --name N, --timeout S)" 2 ;;
+                *) fail "voice: unknown option $1 (--listen, --leave, --read N[,N] [--plain] [--track F] [--frame T [--out F]], --at N T, --over N NODE, --name N, --timeout S)" 2 ;;
             esac
         done
+        if [ -n "$fed" ]; then
+            # A development build: an act over the picked window, as if the
+            # person made it (docs/design/voice-notes-any-app.md); none: the state.
+            MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"feed\":\"$(json_str "$feed")\"}"
+            exit $?
+        fi
         if [ -n "$readn" ]; then
             # The note a poke named, kept in the app, off the board; or its
             # track: a moment (--at), a node (--over), or all of it as JSON
             # into a file (--track), so it never lands in an agent's context.
-            if [ -n "$at" ]; then
+            if [ -n "$frame" ]; then
+                case "$fout" in ''|/*) ;; *) fout="$PWD/$fout" ;; esac
+                MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\",\"frame\":\"$(json_str "$frame")\",\"out\":\"$(json_str "$fout")\"}"
+            elif [ -n "$at" ]; then
                 MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\",\"at\":\"$(json_str "$at")\"}"
             elif [ -n "$over" ]; then
                 MAGERIE_QUIET=1 cli "{\"op\":\"voice\",\"read\":\"$readn\",\"over\":\"$(json_str "$over")\"}"

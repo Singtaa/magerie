@@ -83,14 +83,30 @@ function drop(n: number): void {
     if (cached?.n === n) cached = null
 }
 
-/** How an agent asks a note's track; `n`: its number, or "<note>" for several. */
-function trackLines(target: string, n: number | string): string {
+/** How an agent asks a note's track; `n`: its number, or "<note>" for several.
+ *  `over`: how many of them were made over another app's window. */
+function trackLines(target: string, n: number | string, over: "none" | "some" | "all"): string {
     const cli = `magerie voice${target ? ` --target ${target}` : ""}`
+    const see = `See ${over === "some" ? "a window a note was made over" : "it"}: ${cli} --read ${n} --frame <m:ss.ss> writes the window as it was then, a PNG.`
+    if (over === "all") {
+        return [
+            "Track: every cursor sample and laser point, timed, as places on the window (x y 0 to 1 from its top left), kept out of this note.",
+            `Ask it: ${cli} --at ${n} <m:ss.ss> (where the cursor and the laser were, and what an app over the window said then).`,
+            see,
+            `Script it: ${cli} --read ${n} --track track.json writes it as JSON; read it with a script, not whole.`,
+        ].join("\n")
+    }
     return [
         "Track: every cursor sample and laser point and each clip's playhead, timed, kept out of this note.",
         `Ask it: ${cli} --at ${n} <m:ss.ss> (what was under the cursor and the laser, every playhead), ${cli} --over ${n} <node id> (the spans on a node).`,
         `Script it: ${cli} --read ${n} --track track.json writes it as JSON; read it with a script, not whole.`,
+        ...(over === "some" ? [see] : []),
     ].join("\n")
+}
+
+/** Made over another app's window: its first line says so (noteWrite.ts), also a note left from before. */
+function overWindow(k: Kept): boolean {
+    return /^Voice note \d+, over the window /.test(k.text)
 }
 
 /** Its board is the one in `b`. */
@@ -149,6 +165,15 @@ export function keepVoiceNote(b: Omit<Kept, "text" | "plain" | "dir">, make: (n:
     return n
 }
 
+/** A folder for one talk over another app's window (window.ts), until its note
+ *  has its files: beside the notes, and gone with the window as they are. */
+export function takeFolder(target: string): string {
+    const dir = magerie.fs.join(folder(), `take-${Math.random().toString(36).slice(2, 10)}`)
+    magerie.fs.mkdir(dir, true)
+    ownNote(dir, target)
+    return dir
+}
+
 /** Note `n` is handed on: from now `--read n` prints it. */
 export function deliverVoiceNote(n: number): void {
     if (kept.has(n)) delivered.add(n)
@@ -161,7 +186,7 @@ export function readVoiceNote(n: number, plain = false): string | null {
     const k = delivered.has(n) ? kept.get(n) : undefined
     if (!k) return null
     wasRead(n, k)
-    return `${elsewhere(k)}${plain ? k.plain : k.text}\n\n${trackLines(k.target, n)}`
+    return `${elsewhere(k)}${plain ? k.plain : k.text}\n\n${trackLines(k.target, n, overWindow(k) ? "all" : "none")}`
 }
 
 function wasRead(n: number, k: Kept): void {
@@ -181,6 +206,7 @@ export function readVoiceNotes(asked: readonly number[], plain = false): string 
     const missing: number[] = []
     let size = 0
     let target = ""
+    let windows = 0
     for (const n of asked) {
         const k = delivered.has(n) ? kept.get(n) : undefined
         const body = k ? `${elsewhere(k)}${plain ? k.plain : k.text}` : ""
@@ -191,11 +217,13 @@ export function readVoiceNotes(asked: readonly number[], plain = false): string 
             out.push(body)
             size += body.length + NEXT_NOTE.length
             target = k.target
+            if (overWindow(k)) windows++
         }
     }
     if (out.length === 0) return null
+    const over = !windows ? "none" : windows === out.length ? "all" : "some"
     if (missing.length) out.push(noVoiceNotes(missing).replace(/^./, (c) => c.toUpperCase()))
-    out.push(trackLines(target, "<note>"))
+    out.push(trackLines(target, "<note>", over))
     if (rest.length) out.push(`${rest.length} more, in order. Read them now, before you act: magerie voice ${target ? `--target ${target} ` : ""}--read ${rest.join(",")}${plain ? " --plain" : ""}`)
     return out.join(NEXT_NOTE)
 }

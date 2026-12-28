@@ -130,6 +130,7 @@ static ::JSValue CrashCheckResultToJS(JSContext* ctx, const CrashCheckResult& r)
     }
     JS_SetPropertyStr(ctx, obj, "recoverableDocuments", arr);
     JS_SetPropertyStr(ctx, obj, "othersToRecover", JS_NewInt32(ctx, r.othersToRecover));
+    JS_SetPropertyStr(ctx, obj, "stillLocked", JS_NewInt32(ctx, r.stillLocked));
     return obj;
 }
 

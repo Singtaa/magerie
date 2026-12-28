@@ -1,6 +1,6 @@
 # voice/: Voice Notes' speech engine
 
-The speech engine behind Voice Notes (docs/design/voice-notes.md): audio in,
+The speech engine behind Voice Notes: audio in,
 timed words out, one per process.
 
 ## Dependencies
@@ -46,11 +46,22 @@ platform entry points, which install an engine.
 - The audio is never stored. The join of words to board acts is JS's
   (`js/src/voice/`): the acts are UI facts JS resolves.
 
+- `VoiceWindow.h` defines `IVoiceWindow` for Voice Notes over another app's window.
+  It provides the system's window picker, the
+  laser window over the window picked, the talk key, the pill, the window's
+  video and stills, `GetVoiceWindow()` and `MakeNullVoiceWindow(why)`. The
+  Mac's is `platform/apple/macos/AppleVoiceWindow.mm`; Windows installs the
+  null one. The guards live there: only the window picked, never a window
+  moved, focused or opened, no system sound.
+
 ## Dev seam
 
 A dev build reads `MAGERIE_VOICE_WAV` (a 16 kHz wav) at real-time pace in
 place of the mic when `start` names no wav (`VoiceBindings.cpp`): it drives
-the real app from a shell. Release builds ignore it.
+the real app from a shell. Release builds ignore it. `magerie.voice.window.feed`
+(`magerie voice --feed`) feeds the acts over another app's window (a pick by
+window number, the talk key, a press on the pill) as if the person made them;
+nothing in a release build.
 
 ## Test voice
 

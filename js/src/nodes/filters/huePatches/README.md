@@ -13,7 +13,7 @@ Put it after the colour is set (a Gradient Map onto the palette), before the lig
 ## Gotchas
 
 - **The value stays:** each tint goes in as a Color blend (W3C: the tint's hue and saturation at the picture's own luminosity, 0.3 / 0.59 / 0.11), so a value-matched picture keeps its numbers. A grey tint desaturates.
-- **Where each tint shows:** Tint A where the noise is low, Tint B where it is high, and neither through the middle third, so some of the picture stays as it was.
+- Tint A fades out between noise values 0.3 and 0.5. Tint B fades in from 0.5 to 0.7. At 0.5 both weights are zero.
 - **Tiling:** the noise tiles over the picture (a whole number of cells across and down), so a tiling input stays tiling (`keepsTiles`). Scale rounds to whole cells, and down the picture it is scaled by the picture's shape.
 - **Alpha:** works on the straight colour and keeps the input's alpha.
 - **Two copies of the tinting:** one kernel serves MSL and HLSL from one source (`core.ts` `HUE_PATCHES_BODY`, `_paintNoise.ts` `PAINT_NOISE_PRELUDE`), and `huePatchesCPU` is its CPU twin, which the tests hold the GPU to. Change both together.

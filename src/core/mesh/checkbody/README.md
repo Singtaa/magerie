@@ -1,6 +1,6 @@
 # mesh/checkbody/
 
-Check Body (docs/design/check-body.md): a mesh measured against a profile, a
+Check Body: a mesh measured against a profile, a
 standard written as data. No code here knows a studio's part, joint or region
 names or its numbers; every one comes from the profile.
 

@@ -1,6 +1,6 @@
 # node-graph/mesh/
 
-The Mesh node's body (design: `docs/design/3d-mesh.md` section 8).
+The Mesh node's body.
 `MeshNode.tsx` shows the node's mesh rendered by the GPU mesh pass
 (`magerie.mesh.render`) into a texture the body owns, with the title pill,
 the primitive chip and the resize handle (user-sized, a floor like Image).

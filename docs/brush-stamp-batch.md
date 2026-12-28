@@ -1,4 +1,4 @@
-# Brush stamp batch: the fused kernel (#767 finding 11)
+# Brush stamp batch: the fused kernel
 
 The shared spec for `IRenderer::BrushStampBatch` and `BrushStampTexturedBatch`
 on Metal (`MetalRenderer.mm`) and D3D11 (`D2DRenderer.cpp`). Both platforms
@@ -13,7 +13,7 @@ dispatch over the dab's square, a texture barrier between dabs. Nothing caps
 the dabs a frame stamps, and spacing is a fraction of the diameter, so a small
 brush moving fast over a large canvas stamps hundreds of dabs a frame.
 
-Measured on Windows (RTX 3080, 59 Hz; #767 comment 8082): Airbrush size 10 on
+Measured on Windows (RTX 3080, 59 Hz): Airbrush size 10 on
 4096², a 1 kHz mouse, 290-513 dabs a frame, about 40-60 µs of GPU per dab:
 frames of 21-43 ms in the bench and up to 147 ms in the app. The CPU side of
 the batch is 0.13-0.5 ms; the cost is per dispatch, not per pixel. Size 200
@@ -51,7 +51,7 @@ One dispatch per batch:
    For each bin, the indices of the dabs whose region intersects the bin, in
    batch order. Uploaded as two buffers: per-tile `(offset, count)` and the
    flat index list. The per-dab inputs go up once as a compact array (x, y,
-   radius, opacity, buildup, plus rotation for textured dabs); the batch-wide
+   radius, opacity, buildup, plus rotation and roundness for textured dabs); the batch-wide
    inputs ride in the single-dab params block, followed by the region size,
    the bins across and the bin edge.
 3. **Per pixel (GPU).** A thread reads the target pixel once, then for each dab
@@ -124,9 +124,9 @@ One dispatch per batch:
      target's format.
    - A batch of one dab also keeps the single-dab dispatch.
 5. **Per-dab inputs.** Everything the single-dab kernel reads per dab comes
-   from the dab's entry: position, radius, opacity, buildup, rotation (textured)
+   from the dab's entry: position, radius, opacity, buildup, rotation and roundness (textured)
    and the per-dab hash seeds (`hash01(.., params.x, params.y)`). Batch-level
-   inputs (colour, hardness, grain, mask, rendering mode, roundness, flip) are
+   inputs (colour, hardness, grain, mask, rendering mode, flip) are
    shared, as in the per-dab path today.
 6. **Per-dab constants, once per group (textured).** What the textured math
    derives from the dab alone (`cos`/`sin` of the rotation, the shape mip
@@ -167,8 +167,8 @@ two threadgroup barriers per staged chunk only guard the shared dab list.
 - **Cross-platform.** The single-dab fixtures keep their recorded baselines; the
   batch inherits them through equality.
 - **Mode property.** Every `BlendMode` declares whether its dabs read their
-  neighbours, and the build fails if one does not (`Canvas.cpp`,
-  `kModeReadsNeighbours` + `static_assert`).
+  neighbours. `src/core/canvas/StrokeModes.h` checks the order and completeness
+  of `kModeDabAccess` with a `static_assert`.
 - **Cost.** `js/tests/bench/paint-frame-cost.bench.tsx`: Airbrush size 10 at
   176 px/frame, 16 events a frame, on 4096². Windows before: 21/23/27 ms,
   90/90 frames over 16.7 ms. The fix is done when that case drops no frames.
@@ -177,10 +177,7 @@ two threadgroup barriers per staged chunk only guard the shared dab list.
   after; size 200 at 176 px 15/20/23, 19/90 before, 13/17/19, 13/90 after
   (size 200 is dab AREA, which fusing does not shrink).
 
-## Not in scope
+## Stroke end
 
-The commit at stroke end was a full-canvas composite plus snapshot (the GPU
-stayed busy 140-152 ms after each stroke on Windows, before #767's kernel
-work). It now writes the stroke's padded bounds and refreshes the composite
-there (review 2026-10-11 finding A; `./bench.sh --filter paint-commit`
-measures both paths). The full-canvas copies at BeginStroke remain (finding B).
+The commit writes the stroke's padded bounds and refreshes the composite there.
+Use `./bench.sh --filter paint-commit` to measure the cost.

@@ -1,6 +1,5 @@
-// The second round of ways a continuous talk could mislead an agent (docs/
-// design/voice-notes.md section 10.2h): notes that outlive their window, and
-// boards that look alike. As voice-talk-breaks.test.tsx: no window, no mic.
+// Check which notes can start an agent after a board is saved or reopened.
+// These tests run without a window or microphone.
 
 import {
     setVoiceHost, startVoiceNote, stopVoiceNote, closeVoicePanel, openVoicePanel, resetVoiceDelivery,

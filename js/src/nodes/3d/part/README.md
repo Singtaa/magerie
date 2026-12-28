@@ -1,6 +1,6 @@
 # nodes/3d/part/
 
-What a part node shares (design: `docs/design/3d-body-parts.md`): the Weapon
+What a part node shares: the Weapon
 and, in a build that has them, the Creature body parts.
 
 - `alone.ts` (`buildAlone`): builds a part whole by the native `bodyPart` op

@@ -50,7 +50,7 @@ Assets are stored by SHA-256 hash. Two assets holding identical bytes share a si
 
 ```typescript
 interface MagerieDocument {
-    schemaVersion: SchemaVersion  // CURRENT_SCHEMA_VERSION, "2.8.0"
+    schemaVersion: SchemaVersion  // CURRENT_SCHEMA_VERSION, "2.11.0"
     meta: DocumentMeta            // name, author, timestamps; picturesStoredOnce (store-once compaction ran)
     graph: DocumentGraph          // nodes and connections
     assets: AssetReference[]      // reconstituted from the assets table on load
@@ -59,7 +59,7 @@ interface MagerieDocument {
 
 interface AssetReference {
     id: string               // stable identifier, used as the key for read/write
-    type: AssetType          // "canvasData" | "importedImage" | "layerData" | "thumbnail" | "timelapse" | "timelapseSegment" | "canvasDataRef" | "timelapseRef" (autosave archives only, #778)
+    type: AssetType          // See the full union in types.ts, including spreadsheet, mesh, scene, effect and stagedRef. See #778 for recovery references.
     hash: string             // SHA-256 hex: identical bytes share a hash
     size: number             // byte size of the blob
     originalPath?: string    // reimport hint: the file a person chose; absent for a file Magerie wrote (a render or bake, a proxy, a pasted image)

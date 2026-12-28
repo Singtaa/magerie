@@ -33,7 +33,7 @@ Two tokens, and the split is about whether anything is drawn ON the colour.
 
 White on the identity accent (#3fc7eb) measures **1.98:1** - below even the 3:1
 large-text floor - so a label or knob on `accent` is a legibility bug, not a
-style choice (#517). `accentFill` is the same hue, darkened until white clears
+style choice. `accentFill` is the same hue, darkened until white clears
 WCAG AA in every state (fill 5.09:1, hover 4.58:1, pressed 6.63:1); hover has to
 be only slightly lighter, because the obvious lighter hover lands at 3.77:1.
 
@@ -44,8 +44,8 @@ The slider row has one exception, and it comes from asking the same question
 rather than from taste. `Slider` defaults to `accentFill` because the value text
 normally sits on the fill, but a slider given `formatValue={() => ""}` and no
 `showThumb` draws nothing there, so it is an indicator and passes
-`fillColor={colors.accent}`. The Video Monitor's scrub and volume bars are the
-only two in the app; pinned by
+`fillColor={colors.accent}`. Examples include Video Monitor's scrub and volume sliders, Video Proxy's scrub slider and the Mesh editor's clip scrub slider.
+Pinned by
 [`js/tests/video-monitor-transport-accent.test.tsx`](../js/tests/video-monitor-transport-accent.test.tsx).
 
 **Content on an accent fill is white**, plus `effects.onAccentTextShadow` (a hard
@@ -66,7 +66,7 @@ When building a complete UI surface, reach for the surface shell first. The shel
 | Nodes | [ui-nodes.md](ui-nodes.md) | `js/src/components/nodes/` |
 | Toolbar | [ui-toolbar.md](ui-toolbar.md) | `js/src/components/toolbar/` |
 
-For everything else (dialogs, popovers, menus, lists, empty states) start from the **surface routing table** in [ui-components.md](ui-components.md): it maps each situation to the right component and lists the known gaps so you don't hand-roll something that exists (or is tracked in #421).
+For everything else (dialogs, popovers, menus, lists, empty states) start from the **surface routing table** in [ui-components.md](ui-components.md): it maps each situation to the right component and lists the known gaps so you don't hand-roll something that exists.
 
 ## Control Selection
 
@@ -105,7 +105,7 @@ All heights in px. Use these consistently for new controls. The recurring contro
 | **Slider hit area** | 18 | Invisible expanded target |
 | **Slider handle** | 18 x 10 | Pill shape (width x height) |
 | **Tab** | 32 | `sizing.tabHeight` |
-| **Titlebar** | 56 | `TITLEBAR_HEIGHT` from `panels/TitleBar` (`sizing.titlebarHeight` token also exists at 56) |
+| **Titlebar** | 56 | `TITLEBAR_HEIGHT` from `panels` (defined in `panels/titlebarSize.ts`) (`sizing.titlebarHeight` token also exists at 56) |
 | **Status bar** | 24 | `sizing.statusBarHeight` |
 | **Toolbar button** | 44 | PaintToolbar tool buttons |
 | **Toolbar slot** | 38 | Brush preset thumbnails |
@@ -123,11 +123,11 @@ Use tokens from `useSizing()`. Do not hardcode.
 | `radiusLg` | 8 | Nodes (`nodeBorderRadius`), dialogs, modals, popovers (`Popover`) |
 | `radiusFull` | 9999 | Pills, circular buttons, slider handles |
 
-**Exception:** `omniBorderRadius` (14) lives on `useOverlay()`, used for OmniMenu only.
+**Exceptions**, all on `useOverlay()`: `omniBorderRadius` (14), OmniMenu only; `toolbarGlassRadius` (12) and `titlebarGlassRadius` (10), the floating glass pills (`GlassPill`).
 
-**Rule:** If you're reaching for a number, use the nearest token. No 3, 5, 10, 12: those don't exist in the scale.
+Use the nearest token. For large toolbar buttons, `TOOLBAR_BUTTON_SIZES.lg.radius` is 10. Reserve 10 and 12 for components with those named sizes.
 
-Corner radii clamp to `min(width, height) / 2` at draw time on both renderers, so `radiusFull` pills just work: no need for hand-computed `height / 2` radii. History: Metal clamps since #487; D2D's built-in clamp is per-axis (`radiusX → w/2`, `radiusY → h/2`), which rendered every `radiusFull` pill as an ELLIPSE on Windows until the explicit `ClampedCornerRadius` landed in `D2DRenderer` (2026-08-15). Cross-platform pin: `js/tests/rounded-rect-pill.test.tsx`.
+Corner radii clamp to `min(width, height) / 2` at draw time on both renderers, so `radiusFull` pills just work: no need for hand-computed `height / 2` radii.
 
 ## Icon Sizes
 
@@ -225,7 +225,7 @@ Surface shells already bake this in: `SettingsRow` and `SettingsSection` set `te
 
 ### Text metrics cheat sheet
 
-Actual measured SF Pro metrics, for reasoning about vertical space. Numbers are **Mac / CoreText**; **Windows / DirectWrite (Segoe UI) runs ~10-12% taller on natural line height** (with slightly shorter caps), plus the OS font-scale factor on large-text systems: treat these as the floor, not a cross-platform constant. (The old "1.5-2x" figure here was a DPI double-scaling bug, fixed in `48eb0379`; #561 W5.) Derive at runtime with `magerie.getFontMetrics({ fontSize })` rather than baking any number below into layout.
+Actual measured SF Pro metrics, for reasoning about vertical space. Numbers are **Mac / CoreText**; **Windows / DirectWrite (Segoe UI) runs ~10-12% taller on natural line height** (with slightly shorter caps), plus the OS font-scale factor on large-text systems: treat these as the floor, not a cross-platform constant. Derive at runtime with `magerie.getFontMetrics({ fontSize })` rather than baking any number below into layout.
 
 | fontSize | capHeight | ascent+descent | descent | capTrim box (1 line) | none box (1 line) |
 |---------:|----------:|---------------:|--------:|---------------------:|------------------:|
@@ -249,8 +249,8 @@ Measured with `magerie.readPixel` in `js/tests/ui-audit-ink.test.tsx`; visual re
 - **Icon+label header rows read their gap-below TRUE, even with descenders.** A 14px icon makes the row taller than the text's cap box (~10 at 13-14px), and the centered text's internal bottom slack absorbs the descender. Only a *bare* cap-trim text header eats its gap (a layout 8 reads ~5-6 under a "y"). Uppercase `SectionLabel` avoids the question entirely: part of why it's the canonical group header.
 - **Prose cards: half-leading eats into the top padding.** First-line ink sits `(lineHeight - fontSize)/2 + (ascent - capHeight)` below the padding line: ~4px extra at 13/19.5. A card that should *read* as a 12px top inset uses `paddingTop: 8` alongside `padding: 12` on the other sides.
 - **Key and count pills: `Keycap`, never a hand-built pill.** A short label on a filled box (a shortcut key, a slot key, a count badge, a tooltip shortcut chip) renders through `Keycap` (`keycap/`, re-exported by `components/`): a fixed height per size (xs 16, sm 18, md 20, lg 24) with the cap-trimmed label centered, so the room above and below is equal by construction (within 1 px, measured for a `⌘` key and a digit in `js/tests/keycap-ink.test.tsx`). Do not pad a `⌘` label by eye: a glyph the primary font lacks (⌘ ⇧ ⌥, CJK, emoji) keeps the primary baseline since 2026-09-23; before that it sat 2 pt low on the Mac and pills were tuned around it for months.
-- **Tight bordered chips around single-line `BodyText`: asymmetric padding, `paddingBottom = paddingTop + 2` (#485).** The trim-none box is cap-centered (`capH + 2*symPad`): ~2px of slack pools *above* the ascenders and the descender ends exactly at the box's last row. So a zero-padding bordered wrapper paints its border band over the descender, and even uniform padding reads top-heavy. `paddingTop: 2, paddingBottom: 4` measures 5 vs 4 visual: balanced, with border clearance. Enforced mechanically: `auditLayout` emits a `border-clearance` warning when the bottom clearance drops under 2px.
-- **Inline highlight pills: `BodyText` (trim none) + `backgroundColor` + `backgroundRadius: 4` + `backgroundPaddingX: 4`, no vertical padding.** On natural trim-none text the Extent pill paints the **ascent-descent band** (the font's line box, not the symPad-inflated layout box): balanced around the letter body (~3.9px above the x-height vs ~3.0px below the baseline at fontSize 13), descender contained, and the pill never paints outside the element's layout box: safe in wrapped prose, list rows, and tight stacks. `backgroundPaddingY: 2` is for **standalone chips with room around them only**: it's paint-only inflation that escapes the layout box by 2px per side, so inline it collides with adjacent lines or dividers. Explicit-`lineHeight` pills keep the full line slot (row-rhythm highlighting). Under cap-trim the pill hugs the cap box and descenders poke out; use it for deliberate cap-hugging chips only, or `backgroundEdge: "cap-alphabetic"`. (#486 was a `Text.tsx` bug dropping the bg on array styles (every `BodyText`), now fixed and pinned.)
+- **Tight bordered chips around single-line `BodyText`: asymmetric padding, `paddingBottom = paddingTop + 2`.** The trim-none box is cap-centered (`capH + 2*symPad`): ~2px of slack pools *above* the ascenders and the descender ends exactly at the box's last row. So a zero-padding bordered wrapper paints its border band over the descender, and even uniform padding reads top-heavy. `paddingTop: 2, paddingBottom: 4` measures 5 vs 4 visual: balanced, with border clearance. Enforced mechanically: `auditLayout` emits a `border-clearance` warning when the bottom clearance drops under 2px.
+- **Inline highlight pills: `BodyText` (trim none) + `backgroundColor` + `backgroundRadius: 4` + `backgroundPaddingX: 4`, no vertical padding.** On natural trim-none text the Extent pill paints the **ascent-descent band** (the font's line box, not the symPad-inflated layout box): balanced around the letter body (~3.9px above the x-height vs ~3.0px below the baseline at fontSize 13), descender contained, and the pill never paints outside the element's layout box: safe in wrapped prose, list rows, and tight stacks. `backgroundPaddingY: 2` is for **standalone chips with room around them only**: it's paint-only inflation that escapes the layout box by 2px per side, so inline it collides with adjacent lines or dividers. Explicit-`lineHeight` pills keep the full line slot (row-rhythm highlighting). Under cap-trim the pill hugs the cap box and descenders poke out; use it for deliberate cap-hugging chips only, or `backgroundEdge: "cap-alphabetic"`.
 
 ## Colors
 

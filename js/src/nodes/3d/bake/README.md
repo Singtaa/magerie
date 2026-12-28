@@ -1,8 +1,6 @@
 # nodes/3d/bake/
 
-The Bake node: a mesh in, maps of its surface in its UVs out
-(docs/design/3d-pipeline.md 7.2; docs/design/3d-character-gap.md, the bake
-section).
+Bake takes a mesh and produces surface maps in its UV coordinates.
 
 | Port | What a texel holds | Format |
 |------|--------------------|--------|
@@ -16,7 +14,7 @@ section).
 
 Alpha is 1 where the layout, or its bleed, covers a texel and 0 elsewhere.
 
-**High** (docs/design/painted-textures.md) is a dense, detailed version of the
+**High** is a dense, detailed version of the
 mesh (its Subdivide, Displace and Damage before a Decimate): Normal,
 Occlusion, Curvature and Height read it. A texel's High is the first of its
 surface a ray meets from **Reach** out along the mesh's shading normal back
@@ -31,7 +29,7 @@ kernel reads one picture.
 **Slot** says whose picture the maps are for. Each material slot's UVs fill
 their own 0..1, so on a many-slot mesh (an imported character) two slots'
 faces overlap in one layout and one wins every shared texel (#1264). A slot
-(`"0"` to `"7"`) lays out that slot's parts alone, through
+(`"0"` to `"31"`) lays out that slot's parts alone, through
 `bakeData(snapshot, { slot })`; the ray tree keeps every face, so the rest
 of the body still occludes. `"all"` lays out every face, as the node did
 before the param. A new node takes the first slot; a node saved without the

@@ -40,17 +40,11 @@ Airbrush / Spray) and tune a few physically-named macro sliders instead of
 category this build doesn't know). `BrushNodeParams` lives in
 `js/src/node-types/types/paramsBrush.ts`.
 
-**Pointing a category at a new bundled texture is a four-file change.** A
-`shapeAssetPath` / `grainAssetPath` string is a promise that the file ships:
-add it to `MAGERIE_BUNDLED_SHAPES` / `_GRAINS` in `CMakeLists.txt` (both
-platforms copy from them) and the
-`$DefaultShapes` keep-lists in `scripts/release-windows.ps1` +
-`scripts/release-steam.ps1`, or clean-room payloads ship the brush without
-its texture while your dev tree renders it fine (stale full-directory copies
-in `build/Release/Resources` mask the gap - that is exactly how `crusty.jpg`
-reached a Steam depot in #555). `scripts/check-bundled-assets.mjs` runs in
-both test harnesses and fails the suite on any drift; its error message
-names the lists to fix.
+Add a bundled shape to `MAGERIE_BUNDLED_SHAPES` in `CMakeLists.txt` and
+`$script:PayloadDefaultShapes` in `scripts/windows-payload.ps1`. For a grain,
+use `MAGERIE_BUNDLED_GRAINS` and `$script:PayloadGrains` in those files.
+`scripts/check-bundled-assets.mjs` checks both CMake lists and the Windows
+shape list. Check the Windows grain list separately. See #555.
 
 Recipe curves are validated by `js/tests/brush-simple-recipes.test.tsx`:
 every category x macro extreme must render a non-blank auto-preview, and the

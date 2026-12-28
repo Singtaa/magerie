@@ -59,8 +59,8 @@ Phase notes:
 - **N5a.** `magerie.canvas.clonePixels(srcCanvas, srcLayer, dstCanvas, dstLayer)`: layer duplicate; pushes the undo entry itself.
 - **N5b.**
   - `LassoState`: ops list, version counter, clipPolygons, per-(canvas, version, transform) mask cache, one mask per canvas (#820).
-  - Production wiring, flag-gated: two NodeGraph useEffects mirror `lassoSelection` (clear + applyOps; an inversion is ops, #244) AND `lassoClipPolygons` (`setClipPolygons`, native-side dedupe).
-  - Consumer `usePainting.getOrBuildLassoMask`: flag on + no node rotation + native session exists -> `magerie.lasso.state.maskForCanvas` (native rasterizer + cached texture) instead of JS `buildBrushClipMask` + `createMaskTexture`. JS fallback for rotated nodes or pre-session calls.
+  - Production wiring: two NodeGraph useEffects mirror `lassoSelection` (clear + applyOps; an inversion is ops, #244) AND `lassoClipPolygons` (`setClipPolygons`, native-side dedupe).
+  - `usePaintingLassoMask` borrows `magerie.lasso.state.maskForCanvas` for unrotated non-instance nodes with a native session. It falls back to `buildBrushClipMask` when needed.
 - **N6.** Documents save layers as PNG assets; paint history is not saved (#1101).
 
 After N6: NodeGraph.tsx owns graph topology, viewport, design tools, OmniMenu, event routing (view/orchestration). Canvas-shaped mass moves here.
@@ -82,9 +82,9 @@ After N6: NodeGraph.tsx owns graph topology, viewport, design tools, OmniMenu, e
   - Caller makes one new-size texture per layer with existing GPU primitives (`resizeTexture` resize, `cropExtendTexture` crop, `rotateTexture90` rotate), hands them in.
   - Canvas retains them, swaps each layer, records a compound resize history entry: `undo()` restores size and pixels.
   - Single source of truth for an Image node's size: `getImageNodeDisplaySize` reads native canvas dims first, ahead of the `canvasWidth`/`canvasHeight` params.
-  - Limitation: resize history entries aren't serialized. Saving a `.mage` whose paint history has a resize drops the in-session undo history (canvas itself reloads at correct current dimensions). Cross-resize undo across reload: tracked follow-up.
+  - Resize undo, like other paint history, lasts only for the session.
 
-5-arg `canvas.dab(x, y, radius, opacity, rotation)` deliberately matches `stampDabDirect` of the retired (now deleted) JS `BrushEngine`; `NativeStrokeSession` in `js/src/canvas/nativePainting.ts` keeps that shape.
+`canvas.dab(x, y, radius, opacity, rotation?, final?, pull?, deposit?, blurRadius?, roundness?)` accepts up to ten arguments. `NativeStrokeSession.dab` groups the three wet settings in its `wet` argument.
 
 ## Module Shape
 
@@ -94,7 +94,7 @@ After N6: NodeGraph.tsx owns graph topology, viewport, design tools, OmniMenu, e
 - **`CanvasStrokeLayer.cpp`**: `SetStrokeLayer` / `StrokeLayerTextureId`, the in-flight stroke buffer taken whole from elsewhere (a stroke on a 3D model, projected from a screen canvas into the picture; `js/src/mesh-paint`).
   - Layer state (N3), stroke composite (N2c-advanced), undo/redo stack (N4) all inline here; planned `Layer.cpp` / `Stroke.cpp` / `History.cpp` split-outs never became necessary.
 - **`StrokeModes.h`**: the stroke-mode predicates, header-only: which strokes are wet, which modes' dabs read their neighbours (one dispatch at a time, painted in place, never batched; `kModeDabAccess` declares it per `BlendMode`), and where the Pixel brush's tip applies (`PixelTip`).
-- **`PixelStepper.h`**: the Pixel brush's dab path, header-only: snaps a stroke's dabs to whole pixels and walks the grid between them, for `Canvas::Dab` and `Canvas::RenderDabs` (docs/brush-pixel.md).
+- **`PixelStepper.h`**: the Pixel brush's dab path, header-only: snaps a stroke's dabs to whole pixels and walks the grid between them, for `Canvas::Dab` and `Canvas::RenderDabs`.
 - **`CanvasRegistry.{h,cpp}`**: `CanvasRegistry` (its own header since #926 A14, so a file that uses one `Canvas` does not compile it), owned by `App`. Subgraph-instance redirect map (`instanceOf` semantics); `ClonePixels`; task-queue attach/detach.
 - **`LassoState.{h,cpp}`** (N5): native lasso state (ops list, inverted flag, version counter, clip polygons, per-canvas mask cache); owned by App alongside `CanvasRegistry`. Rasterization: `src/core/lasso/LassoMask`.
 - **`CanvasRecorder.{h,cpp}`** / **`CanvasTextureOps.{h,cpp}`**: timelapse log + shared capture/restore recipes (see "Timelapse recording"). `CanvasRecorderMirror.cpp`: the mirror (the recording's last frame on the CPU, written on the encode workers, #1141) and its tile hashes; `CanvasRecorderInternal.h`: what the two files share, for them only.
@@ -105,7 +105,7 @@ After N6: NodeGraph.tsx owns graph topology, viewport, design tools, OmniMenu, e
   - Why: a process-wide folder sent a window's segments to whichever window opened last (golden `--crash` D).
   - `Shared()`: default for a recorder no registry owns.
 - **`ContentFolder.{h,cpp}`**: folder of immutable files named by the SHA-256 of their bytes, written atomically, readable across every folder the process has used.
-  - Two instances: timelapse segments (inside `TimelapseSegments`); autosave layer files, `CanvasRegistry::LayerFiles()`, one per window since each window's session is its own instance (`<instance>/layers/<sha>.png`, #778, docs/archive/design/layer-references-design.md).
+  - Two instances: timelapse segments (inside `TimelapseSegments`); autosave layer files, `CanvasRegistry::LayerFiles()`, one per window since each window's session is its own instance (`<instance>/layers/<sha>.png`, #778).
   - `CanvasRegistry::WriteLayerFile`: hashes + writes a layer PNG on the task queue.
   - `WriteLayerFileFromTexture`: from a texture, readback async (#317).
   - `EncodePngFromTexture`: same readback + encode, PNG handed back via `TakePngResult` (#843). For an evicted flipbook's frames and a clipboard copy past its GPU budget.
@@ -113,17 +113,17 @@ After N6: NodeGraph.tsx owns graph topology, viewport, design tools, OmniMenu, e
   - `NoteArchiveLayerFiles`: records which files each autosave archive names (the sweep's index).
   - `ImportLayerFiles`: recovery's half. Turns an archive's `canvasDataRef` assets (each a file's SHA-256) back into `canvasData`, bytes checked against the hash.
   - `ImportTimelapseManifests`: same for `timelapseRef` (a parked manifest, `<instance>/timelapse/<sha>.tlman`) into `timelapse`. A missing or damaged file drops that recording, counted for the Restore's notice.
-- **`DabTileBins.h`**: header-only tile binning for the fused dab-stamp batch (#767), both renderers. A dab batch = one dispatch; which brush modes may batch = per-mode `kModeDabAccess` declaration in `Canvas.cpp`. Spec: [docs/brush-stamp-batch.md](../../../docs/brush-stamp-batch.md).
+- **`DabTileBins.h`**: header-only tile binning for the fused dab-stamp batch (#767), both renderers. A dab batch = one dispatch; which brush modes may batch = per-mode `kModeDabAccess` declaration in `StrokeModes.h`. Spec: [docs/brush-stamp-batch.md](../../../docs/brush-stamp-batch.md).
 - **`DabStreamTap.h`**: test-only tap on the stroke API for the dab-stream oracle (#770 P0).
   - While on, every `BeginStroke` / `Dab` / batch / commit / cancel / `RenderDabs` / selection-mask call appends to one ordered list (`magerie.canvas._dabTap`, `_dabTapMark`, `_dabTapTake`).
-  - Off by default, one branch per entry point. Spec: docs/dab-oracle.md.
+  - Off by default, one branch per entry point.
 - **`bindings/CanvasBindings.cpp`** (in `src/core/scripting/bindings/`): exposes `magerie.canvas.*` to JS, `BlobStoreBindings.cpp` style.
 
 ## Cross-Cutting
 
 - **Lasso runtime (N5).** `LassoState` lives here: lasso state is canvas-side, not graph-side. World-space selection shared across Canvases; per canvas a clipped, cached mask via `magerie.lasso.state.maskForCanvas` (rasterizer in `src/core/lasso/`).
 - **Renderer / IRenderer.** Borrowed by reference. Canvas owns no renderer; issues GPU commands through the `TextureRegistry` wrapper around it.
-- **BlobStore.** Borrowed for serialization. Canvas writes/reads asset records under a caller-provided prefix.
+- **BlobStore**. Canvas uses it to save timelapse data. Paint history stays in the session.
 - **`magerie.canvas.*` binding.** Modeled on `BlobStoreBindings.cpp`: `create` returns an opaque handle; per-canvas operations are its methods.
 
 ## Design Decisions (resolved during N0 review)
@@ -155,9 +155,9 @@ After N6: NodeGraph.tsx owns graph topology, viewport, design tools, OmniMenu, e
 - **Dab time**: `BrushStamp(strokeLayer, ..., blendMode=2 /* stroke-layer */, renderingMode)`. Stroke-layer kernel branches on `renderingMode`: Glaze (max-alpha) vs Blending (Porter-Duff). Brush BlendMode NOT applied here.
 - **CommitStroke order**:
   1. Wet-blur (if `opts.wetBlur > 0`): `BlurTexture(layer, sigma=5+wetBlur*40)` before the composite. Skipped for Smudge.
-  2. Edge effects on the strokeLayer: `ApplyWetEdges(strokeLayer, wetEdges)` (dried-wash outline, distance-to-boundary; see docs/archive/design/wet-mix-design.md), then `ApplyBurntEdges(strokeLayer, burntEdges, burntEdgesBlendMode)`.
+  2. Edge effects on the strokeLayer: `ApplyWetEdges(strokeLayer, wetEdges)` (dried-wash outline, distance-to-boundary), then `ApplyBurntEdges(strokeLayer, burntEdges, burntEdgesBlendMode)`.
      - Wet Edges renders LIVE over a dab-region window: BeginStroke allocates `edgesPreview` when `wetEdges > 0` on a composite stroke; `LivePreviewComposite` runs `ApplyWetEdgesRegion(strokeLayer -> edgesPreview)` over the dab footprint plus the outline's ~9 px reach (`LiveEdgesMargin`), compositing the outlined copy. Refresh + timelapse cover the same widened region.
-     - Burnt Edges and Wash Blur stay LIFT-ONLY (applied at commit by ApplyStrokeEffects). Why: non-local, far-reaching; live versions produced display artifacts a readback harness could not reproduce (see docs/archive/design/wet-mix-design.md).
+     - Burnt Edges and Wash Blur stay LIFT-ONLY (applied at commit by ApplyStrokeEffects). Why: non-local, far-reaching; live versions produced display artifacts a readback harness could not reproduce.
      - Accepted trade: a wet/burnt stroke darkens slightly at commit, for a stable live outline.
   3. Composite: `BlendTexturesRegion(layer, base, strokeLayer, BlendModeToCompositeInt(opts.blendMode), opts.opacity, rect)`. `base` = pre-stroke snapshot (wet path: the dragged copy; for wet-blur, mixed with the blurred base under the stroke's alpha). Smudge / Clone / Heal: the strokeLayer (modified canvas-copy) replaces the layer in place over the rect.
   4. AlphaLock restore (if `opts.alphaLock`): `BlendTexturesMasked(layer, ..., maskMode=1)` keeps the layer's colour with the snapshot's alpha, replacing the layer over the rect: painted alpha clamps to where the layer was originally opaque.
@@ -177,27 +177,27 @@ Buffers:
 
 - One `WetStrokeBuffers` set: allocated whole by `AllocWetStrokeBuffers`, released whole by `ReleaseWetStrokeBuffers` from commit, cancel, the layer-removed path, the destructor. Why: four hand-kept lists had drifted (a cancelled wet stroke leaked its three tap snapshots; a canvas released mid-stroke, all of it).
 - `strokeLayer`: the ordinary transparent 16F one; takes the DEPOSIT (alpha = coverage).
-- `wetBase`: 16F COPY of the layer (`AllocLayerCopyF16`); drag and soften modify it in place (the dragged canvas).
-- `wetPickup`: dab-sized 16F buffer travelling with the dab, holds the PICKED-UP paint. Cleared at stroke start, then loaded FULLY by the first dab (see #668 below).
+- `WetStrokeBuffers::base`: 16F COPY of the layer (`AllocLayerCopyF16`); drag and soften modify it in place (the dragged canvas).
+- `WetStrokeBuffers::pickup`: dab-sized 16F buffer travelling with the dab, holds the PICKED-UP paint. Cleared at stroke start, then loaded FULLY by the first dab (see #668 below).
 - `pickupRef`: beside it, its opaque-reference load (#682).
 
 Per dab: one `BrushStampWet` dispatch (`StampWetDab`):
 
 1. Soften both.
-2. Displace the buffer by the fresh-paint rate, stamp it onto `wetBase` (the drag; deposit thins by the same amount).
+2. Displace the buffer by the fresh-paint rate, stamp it onto `base` (the drag; deposit thins by the same amount).
 3. Deposit into `strokeLayer` under the coverage rules: brush colour taken up toward the buffer's average by how loaded it is, mixed wet-into-wet with the pixel under it.
 4. Pick up the pre-dab composite into the buffer.
 
 - Fresh paint reaches the canvas only via the deposit: brush Opacity and the Glaze cap still bound a wet stroke.
 - Spacing-invariant: `StampWetDab` derives per-dab rates (`fresh` / `pickup` / `stampStrength`) from the distance to the previous dab (`smudgePrev*`). Why: a per-dab-offset drag (the Smudge kernel's model) decays within two dab spacings, invisible at Paint's 0.02 spacing.
-- Live preview + commit = the ORDINARY composite with `wetBase` as base instead of `preStrokeSnapshot` (blend mode, opacity, edges, alpha lock all apply). Wash blur taken from `wetBase` at commit, since it changed during the stroke.
+- The live preview and commit use `base` in place of `preStrokeSnapshot`. Wash blur reads `base` at commit.
 - Wet dabs are path-dependent (`PathDependent`): skip dab batching like the retouch modes.
 - Per-dab terms (`DabOpts::wetPull / wetDeposit / wetBlurRadius`) come from JS (`resolveWetMix`). Legacy 6-arg `dab()` callers get the stroke's pull, full deposit, blur from `wetMixBlur`.
 
 **#668, the drag and the buffer's alpha.**
 
 - Buffer alpha = bristle LOAD of picked-up paint, not coverage under the brush. `fresh` scales the buffer down every dab: on a fully opaque layer it settles near 0.56, not 1.
-- Bug: the drag lerped `wetBase` straight toward it, dragging that shortfall on as transparency: alpha thinned across a stroke's whole INTERIOR (about 210 of 255), not just edges, on a layer with no transparency to pull.
+- Bug: the drag lerped `base` straight toward it, dragging that shortfall on as transparency: alpha thinned across a stroke's whole INTERIOR (about 210 of 255), not just edges, on a layer with no transparency to pull.
 - Fix, two halves, both needed:
   - `StampWetDab` primes the buffer: first dab loads fully.
   - `BrushStampWet` rescales the value it reads by the load a fully opaque canvas would leave under that dab's own rates (`keep take / (1 - keep (1 - take))`, `keep = 1 - fresh`), recovering the coverage actually sampled.
@@ -213,7 +213,7 @@ Per dab: one `BrushStampWet` dispatch (`StampWetDab`):
   - `StampWetDab` takes the buffer's rates from the STROKE's pull, only drag strength from the jittered per-dab one: a clamped dab drags nothing, bristles keep their load.
   - `BrushStampWet` divides by `pickupRef` instead of the closed form: same decay and take with sampled coverage fixed at 1, i.e. the load a fully opaque canvas would have left under the actual history of rates.
 - Result: `pickup / pickupRef` = exactly the sampled paint, whatever the rates did; a texel that picked nothing up drags nothing.
-- Priming stays, as the look it was tuned against. Design record: docs/archive/design/wet-mix-design.md.
+- Priming stays, as the look it was tuned against.
 
 ### Wet-mix dynamics math stays JS-side
 
@@ -295,7 +295,7 @@ Per dab: one `BrushStampWet` dispatch (`StampWetDab`):
 - Stop/paint/Start never destroys the log: a full-canvas Bridge event jump-cuts the gap.
 - `CanvasTextureOps.{h,cpp}`: capture/restore recipes shared with the undo system, so semantics cannot diverge.
 
-**Segments (#766 P1-4, docs/archive/design/timelapse-segments-design.md).**
+**Segments (#766 P1-4).**
 
 - Newest events keep their bytes in RAM (the tail).
 - At `TimelapseSegments::SegmentBytes()` (8 MB) the tail is SEALED: bytes become one immutable segment, hashed (SHA-256), written on a worker to the segment folder under its hash, dropped from RAM.
@@ -322,7 +322,7 @@ Per dab: one `BrushStampWet` dispatch (`StampWetDab`):
 - Older recordings kept their first frame as a PNG in the tail:
   - `ReferenceLeadingSources` turns leading whole-canvas events that decode to exactly a source into such segments (`ReferenceStoredSources` for one parked in a store, a v3 manifest with no sealed segment);
   - `CanvasRegistry::AliasSamePicture` does the same for a layer file and its import;
-  - the person's save runs both once per document (`meta.picturesStoredOnce`, docs/archive/design/timelapse-segments-design.md).
+  - the person's save runs both once per document (`meta.picturesStoredOnce`).
 
 | Format | Written by | Holds |
 |---|---|---|
@@ -346,7 +346,7 @@ Per dab: one `BrushStampWet` dispatch (`StampWetDab`):
 
 ## Rules
 
-- Canvas does NOT serialize the node graph or anything graph-shaped: only one Image node's canvas state (layers, textures, history). The graph's `.mage` manifest tracks the asset refs.
+- The graph manifest references saved layer assets. Native undo snapshots stay in `HistoryStore`.
 - Cross-canvas operations live in `CanvasRegistry`, not on individual Canvas instances. A single Canvas = self-contained per-node concept.
 - All callbacks to JS use `SafeJSCall` (see `src/core/scripting/JSCallSafe.h`).
 - Per-dab `radius` / `opacity` / `rotation` are RESOLVED values from JS; native does no curve math, no jitter. Boundary stays narrow.

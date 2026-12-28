@@ -138,14 +138,14 @@ int LastSocketError() {
 }
 
 int WaitReadable(const int* socks, bool* readable, int count, int timeoutMs) {
-    WSAPOLLFD pfds[4]{};
-    if (count < 0 || count > 4) return -1;
+    WSAPOLLFD pfds[kMaxWaitSockets]{};
+    if (count < 0 || count > kMaxWaitSockets) return -1;
     for (int i = 0; i < count; ++i) {
         pfds[i].fd = S(socks[i]);
         pfds[i].events = POLLIN;
     }
     const int ready = WSAPoll(pfds, static_cast<ULONG>(count), timeoutMs);
-    for (int i = 0; i < count; ++i) readable[i] = ready > 0 && (pfds[i].revents & POLLIN);
+    for (int i = 0; i < count; ++i) readable[i] = ready > 0 && (pfds[i].revents & (POLLIN | POLLHUP | POLLERR));
     return ready;
 }
 

@@ -25,6 +25,7 @@
 
 import { readdirSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, lstatSync, readlinkSync, symlinkSync } from "node:fs"
 import { createHash } from "node:crypto"
+import { spawnSync } from "node:child_process"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -311,21 +312,19 @@ if (mode === "snapshot") {
         ...(before.commands ? commandChanges(before.commands) : []),
     ]
     if (changed.length) {
-        console.log(`✗ The test run changed the real home's agent servers or magerie command (${changed.length}):`)
+        console.log(`✗ The real home's agent servers or magerie command changed during the run (${changed.length})`)
         for (const line of changed) console.log(`  ${line}`)
-        console.log("  A test reached this machine's Claude Code or Codex config or magerie command. Under --test the bindings")
-        console.log("  use the process's scratch profile unless a test sets one (_setClaudeRootsForTests / _setCodexRootsForTests /")
-        console.log("  magerie.commandLine._rootsForTests): find the path that bypassed it.")
-        console.log("  find the path that bypassed it. Look before cleaning: a person's own Connect during the run changes")
-        console.log("  it too. Clean with the agents' tools: `claude mcp remove <name> -s user`; for Codex, Magerie's")
-        console.log("  Disconnect Codex. Never hand-edit ~/.claude.json: live sessions rewrite it.")
+        console.log("  Check for a manual Connect before cleaning up. If a test made the change, look for a path")
+        console.log("  that bypassed its scratch profile (_setClaudeRootsForTests, _setCodexRootsForTests or")
+        console.log("  magerie.commandLine._rootsForTests). For a test registration, use `claude mcp remove <name> -s user`")
+        console.log("  or Magerie's Disconnect Codex. Live sessions rewrite ~/.claude.json. Never edit it by hand.")
     }
     if (added.length) {
-        console.log(`✗ The test run left ${added.length} new entr${added.length === 1 ? "y" : "ies"} in the real home (${before.home}):`)
+        console.log(`✗ Found ${added.length} new home entr${added.length === 1 ? "y" : "ies"} during the run (${before.home})`)
         for (const n of added) console.log(`  ${n}`)
-        console.log("  A test wrote into the home: use scratchFolder() or magerie.fs.tempDir (js/tests/framework/scratchFolder.ts),")
-        console.log("  and remove it with removeScratchFolder(), which fails the test when it cannot. Look before deleting:")
-        console.log("  another program, or another checkout's run on this machine, may have made it.")
+        console.log("  Snapshots cannot identify the writer. Another program or run may have created the entry.")
+        console.log("  Investigate before deleting anything. If a test wrote here, use scratchFolder() and")
+        console.log("  removeScratchFolder() (js/tests/framework/scratchFolder.ts) or magerie.fs.tempDir.")
     }
     if (changed.length || added.length) process.exit(1)
     console.log(`✓ Nothing new in the home (${before.names.length} entries before and after), agents' servers and magerie command unchanged`)
@@ -333,6 +332,23 @@ if (mode === "snapshot") {
     const dir = mkdtempSync(join(tmpdir(), "home-entries-"))
     const fail = msg => { throw new Error(`self-test: ${msg}`) }
     try {
+        // Exercise the same exit status and output the two test runners consume.
+        const profile = join(dir, "home")
+        const snapshot = join(dir, "before.json")
+        mkdirSync(profile)
+        const run = (...args) => spawnSync(process.execPath, [process.argv[1], ...args], {
+            encoding: "utf8", env: { ...process.env, MAGERIE_HOME_ENTRIES_DIR: profile }
+        })
+        const snap = run("snapshot", "--out", snapshot)
+        if (snap.status !== 0) fail(snap.stderr || snap.error)
+        const check = () => run("check", "--before", snapshot)
+        if (check().status !== 0) fail("clean home failed")
+        const planted = "folder-from-test"
+        mkdirSync(join(profile, planted))
+        const result = check()
+        if (result.status !== 1 || result.stdout.split(/\r?\n/)[1] !== "  " + planted ||
+            !result.stdout.includes("cannot identify the writer")) fail("expected a named failure with unknown writer")
+
         mkdirSync(join(dir, "Documents"))
         const before = names(dir)
         mkdirSync(join(dir, "magerie-policy-link-1"))

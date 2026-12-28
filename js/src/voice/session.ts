@@ -33,7 +33,7 @@ import { createTrackRecorder } from "./track"
 import { isTextInputFocused } from "../keybindings"
 import { loadSettings, saveSettingsKeys } from "../settings"
 import { getRecordState, replayWindow, saveTalk, subscribeRecordState, talkSaved, turnTalkFile } from "../record"
-import type { ActCapture, RecordedVoiceNote, TrackRecorder, TrackRecording, VoiceAct, VoiceBoard, VoiceFinal, VoiceFlowSpan, VoiceHold, VoiceHost, VoiceLeftNote, VoiceMark, VoicePiece, VoicePoke, VoiceShot, VoiceState, VoiceStrokeSpan, VoiceWho, VoiceWord } from "./types"
+import type { ActCapture, RecordedVoiceNote, TrackRecorder, TrackRecording, VoiceAct, VoiceBoard, VoiceFinal, VoiceFlowSpan, VoiceHold, VoiceHost, VoiceLeftNote, VoiceMark, VoicePiece, VoicePoke, VoiceShot, VoiceState, VoiceStrokeSpan, VoiceWho, VoiceWord, WindowTake } from "./types"
 
 /** A board the person went from while talking: up to when, its graph then, and
  *  what had changed on it. */
@@ -51,8 +51,9 @@ const LOOK_BACK = 2000
 const PIECES = 2000
 
 /** A hold not told yet: the board's params at its start, and whether the engine has
- *  given out every word up to its end, the loudest sound in it (RMS). */
-interface Hold extends VoiceHold { params: Record<string, Record<string, unknown>>; allSaid?: boolean; loudest: number }
+ *  given out every word up to its end, the loudest sound in it (RMS). `window`:
+ *  it is over another app's window (window.ts), whose acts and track are its own. */
+interface Hold extends VoiceHold { params: Record<string, Record<string, unknown>>; allSaid?: boolean; loudest: number; window?: WindowTake }
 
 /** Words come a little after the key is up.
  *  This many words more may be the hold's, until they have times. */
@@ -389,14 +390,32 @@ function saidIn(h: VoiceHold): VoiceFinal[] {
     return partAtHold(finals, h).filter((f) => f.words.length > 0 && wordIn(h, f.words[0]))
 }
 
-/** `acts` without the strokes drawn for the viewers, or for another hold. */
-function actsFor(h: VoiceHold, acts: readonly VoiceAct[]): VoiceAct[] {
-    return acts.filter((a) => !isLaserAct(a.kind) || strokeOf(h, shown(a)))
+/** `acts` without the strokes drawn for the viewers, or for another hold; a
+ *  hold over another app's window has its own alone. */
+function actsFor(h: Hold, acts: readonly VoiceAct[]): VoiceAct[] {
+    return h.window ? h.window.acts() : acts.filter((a) => !isLaserAct(a.kind) || strokeOf(h, shown(a)))
 }
 
-/** The stroke is this hold's: of two it showed in, the first has it. */
+/** The stroke on the board is this hold's: of two it showed in, the first has it. */
 function strokeOf(h: VoiceHold, s: VoiceStrokeSpan): boolean {
-    return allHolds.find((x) => !x.cancelled && strokeIn(x, s))?.from === h.from
+    return allHolds.find((x) => !x.cancelled && onBoardIn(x, s))?.from === h.from
+}
+
+/** A stroke on the board falls to the hold; to one over another app's window none does. */
+function onBoardIn(h: VoiceHold, s: VoiceStrokeSpan): boolean {
+    return !h.overWindow && strokeIn(h, s)
+}
+
+/** Every hold not told yet goes without a note; `why`: for whoever talked over a window. */
+function dropHolds(why = ""): void {
+    for (const h of holds) letGo(h, why)
+    holds = []
+}
+
+/** The hold is done with its window, if it was over one: note `how` has it, or why there is none. */
+function letGo(h: Hold, how: number | string): void {
+    tried("ending a talk over a window", () => h.window?.over(how), undefined)
+    h.window = undefined
 }
 
 /** The stroke, with when it left the screen if Alt kept it there. */
@@ -542,9 +561,10 @@ function settleHolds(atOnce = false): void {
         const h = holds[0]
         if (atOnce && h.to === Infinity) h.to = now()
         // One that hangs is the tick's (startAgain): here the engine may be in its last call.
-        if (!atOnce && (capture?.pressing() || answers.words(h, now()) !== "here")) break
+        if (!atOnce && (capture?.pressing() || answers.words(h, now()) !== "here" || (!h.cancelled && h.window?.busy()))) break
         // Told or not, it is over: the notes after it do not wait for it.
         tried("a note", () => tellHold(h), undefined)
+        letGo(h, "")
         holds = holds.slice(1)
     }
     if (!talk) return
@@ -564,7 +584,7 @@ function settlePointing(): void {
 }
 
 /** The acts so far, those of hold `h` alone. */
-function actsNow(h?: VoiceHold): VoiceAct[] {
+function actsNow(h?: Hold): VoiceAct[] {
     return tried("the acts", () => {
         const acts = capture?.snapshot() ?? []
         return h ? actsFor(h, acts) : acts
@@ -576,6 +596,7 @@ function actsNow(h?: VoiceHold): VoiceAct[] {
 function tellHold(h: Hold, hung = false): void {
     if (!talk || !capture || !recorder) return
     settlePointing()
+    h.window?.stop()
     finals = partAtHold(finals, h)
     const first = finals.findIndex((f) => wordIn(h, f.words[0]))
     if (first < 0) finals = finals.filter((f) => f.words[0].t0 >= h.to)
@@ -594,6 +615,7 @@ function tellHold(h: Hold, hung = false): void {
     if (h.cancelled || (!said && (hung || strokes.length === 0))) {
         keepFrom(count)
         if (!h.cancelled && !hung) heardNothing(h)
+        letGo(h, h.cancelled ? "Cancelled." : hung ? "The words didn't come. Say it again." : state.error || state.silent || "Didn't hear anything.")
         return
     }
     let marks = tried("a note's marks", () => (said ? marksOf(spoken, acts, Infinity) : strokeMarks(strokes)), [])
@@ -632,8 +654,8 @@ function tellStrokes(atOnce = false): void {
     for (const s of recorder.soFar().laser) {
         if (s.t <= strokesTold) continue
         const span = shown(s)
-        if (!atOnce && ((span.shownTo ?? s.tEnd + SHOWN) + JUST_SAID > now() || holds.some((h) => strokeIn(h, span)))) break
-        if (!allHolds.some((h) => !h.cancelled && strokeIn(h, span))) theirs.push(s)
+        if (!atOnce && ((span.shownTo ?? s.tEnd + SHOWN) + JUST_SAID > now() || holds.some((h) => onBoardIn(h, span)))) break
+        if (!allHolds.some((h) => !h.cancelled && onBoardIn(h, span))) theirs.push(s)
         strokesTold = s.tEnd
     }
     strokesShown(theirs)
@@ -657,9 +679,10 @@ function modelComing(offline: boolean): void {
         return
     }
     const last = holds[holds.length - 1]
-    holdNext = last?.to === Infinity && !last.cancelled
+    // One over a window began with a press, not with a key that is still down: the person presses again.
+    holdNext = last?.to === Infinity && !last.cancelled && !last.window
     if (last?.to === Infinity) voiceMoment("key", now(), { down: false })
-    holds = []
+    dropHolds(offline ? "The speech model could not be got: no network." : "Getting the speech model. Try again in a moment.")
     allHolds = []
     if (micTimer) clearTimeout(micTimer)
     micTimer = null
@@ -721,9 +744,13 @@ function cutAt(at: number, t: number): void {
 }
 
 /** The talk key is held, since `at` (holdMayBegin). With nothing on
- *  the screen the small line opens and records. false: it cannot be heard. */
-export function beginHold(at: number): boolean {
+ *  the screen the small line opens and records. false: it cannot be heard.
+ *  `over`: a talk over another app's window (window.ts), its take made once
+ *  the hold is sure to begin, for this board (its `magerie --target` id): it
+ *  never waits for a recording to end or for the speech model. */
+export function beginHold(at: number, over?: (target: string) => WindowTake): boolean {
     if (!canHold() || !host) return false
+    if (over && (state.phase === "stopping" || state.getting)) return false
     if (state.phase === "stopping") {
         holdNext = true
         return true
@@ -751,10 +778,18 @@ export function beginHold(at: number): boolean {
     if (holds.length === 0) changedElsewhere = []
     // One hold at a time: the last ends here when nothing said so.
     const left = holds[holds.length - 1]
-    if (left?.to === Infinity) left.to = Math.max(left.from, from)
+    if (left?.to === Infinity) {
+        left.to = Math.max(left.from, from)
+        left.window?.stop()
+    }
     const h: Hold = { from, to: Infinity, cancelled: false, loudest: 0, params: tried("the params", () => host!.getParams(), {}), cutFrom: cutsEarly.find((c) => Math.abs(c.at - from) < 0.5)?.t }
-    holds.push(h)
     allHolds.push(h)
+    if (over) {
+        const target = host.getBoard().target
+        h.overWindow = true
+        h.window = tried("a talk over a window", () => over(target), undefined)
+    }
+    holds.push(h)
     liveSkip = liveFrom >= from - BEFORE ? 0 : countWords(state.live)
     liveMost = Infinity
     voiceMoment("key", from, { down: true })
@@ -778,6 +813,7 @@ export function endHold(): void {
         return
     }
     h.to = now()
+    h.window?.stop()
     liveMost = Math.max(0, countWords(state.live) - liveSkip) + LIVE_LAG
     voiceMoment("key", h.to, { down: false })
     wordsSorted(whoFor)
@@ -829,7 +865,7 @@ interface PieceParts {
     /** It goes on from the piece before it. */
     follows: boolean
     /** The hold it is of: a stroke drawn for the viewers is not in it. */
-    hold: VoiceHold
+    hold: Hold
 }
 
 /** One piece saved as a note, let go of here, and handed to the agent picked. */
@@ -839,20 +875,24 @@ function keepPiece(p: PieceParts, was?: LeftBoard): void {
     const h = p.hold
     const none: TrackRecording = { nodes: {}, cursor: [], laser: [], media: [] }
     const track = tried("a note's track", () => {
+        if (h.window) return pieceTrack(h.window.track(), from, to)
         const all = recorder!.soFar()
         return pieceTrack({ ...all, laser: all.laser.filter((s) => strokeOf(h, shown(s))) }, from, to)
     }, none)
     const acts = actsNow(h)
     const params = was ? paramsAtStart : tried("the params", () => host!.getParams(), paramsAtStart)
     const told = talk.told
+    // A change on the board meanwhile is told also when the talk was over a window.
+    const onBoard = h.window ? actsNow() : acts
     const mineActs = pieceActs(acts, from, to)
     const b = was?.board ?? host.getBoard()
     const made: RecordedVoiceNote = {
         ...boardOf(b), recordedAt: new Date().toISOString(), durationMs: to - from, text: p.text,
         words: pieceWords(p.spoken, from), marks: pieceMarks(p.marks, from),
-        changes: [...(was?.changes ?? changedElsewhere), ...tried("a note's changes", () => changeLines(pieceActs(acts.filter((a) => a.t > told), from, to), paramsAtStart, params, was?.graph ?? host!.getGraph()), [])], acts: mineActs,
+        changes: [...(was?.changes ?? changedElsewhere), ...tried("a note's changes", () => changeLines(pieceActs(onBoard.filter((a) => a.t > told), from, to), paramsAtStart, params, was?.graph ?? host!.getGraph()), [])], acts: mineActs,
         recording: track, markShots: pieceShots(markShots, from),
         talk: p.follows ? { after: talk.last } : {},
+        ...(h.window ? { window: h.window.recorded(from) } : {}),
     }
     const n = saveVoiceNote(made)
     tried("a note's row in the recording", () => noteMade(n, from, made), undefined)
@@ -866,6 +906,7 @@ function keepPiece(p: PieceParts, was?: LeftBoard): void {
     keepFrom(p.count)
     forgetSaid()
     handOn(n, p.shown.replace(/\[\d+\]/g, ""), flowSpans(p.shown, p.marks))
+    letGo(h, n)
 }
 
 /** A piece to the agent picked: now when it listens, else into its box. */
@@ -918,7 +959,8 @@ function tick(): void {
     }
     tried("the viewers' strokes", () => tellStrokes(), undefined)
     const mine = holds.filter((h) => !h.cancelled)
-    const waiting = strokesSince(capture?.snapshot() ?? [], talk.told).filter((a) => mine.some((h) => strokeIn(h, shown(a))))
+    const waiting = strokesSince(capture?.snapshot() ?? [], talk.told).filter((a) => mine.some((h) => onBoardIn(h, shown(a))))
+        .concat(mine.flatMap((h) => h.window?.acts() ?? []))
     keepSaid(waiting)
     if (words.length === 0 && waiting.length === 0 && holds.length === 0) {
         capture?.forget(now() - IDLE_KEPT)
@@ -933,14 +975,16 @@ function tick(): void {
 function startAgain(): void {
     const last = holds[holds.length - 1]
     const down = last?.to === Infinity
-    const held = down && !last.cancelled
+    // A talk over a window began with a press: the person starts it again themselves.
+    const held = down && !last.cancelled && !last.window
+    const cut = down && !last.cancelled && last.window !== undefined
     const over = holds.filter((h) => h.to !== Infinity)
-    const mine = over.some((h) => !h.cancelled)
+    const mine = cut || over.some((h) => !h.cancelled)
     const newest = () => state.pieces[state.pieces.length - 1]?.n
     const before = newest()
     settlePointing()
     for (const h of over) tried("a note", () => tellHold(h, true), undefined)
-    holds = []
+    dropHolds("The words didn't come. Say it again.")
     if (down) voiceMoment("key", now(), { down: false })
     tried("the viewers' strokes", () => tellStrokes(true), undefined)
     const lost = !mine ? "" : newest() !== before ? "The last words didn't come. Say them again." : "The words didn't come. Say it again."
@@ -988,7 +1032,7 @@ function stopCapture(): void {
     tried("ending the track", () => recorder?.dispose(), undefined)
     recorder = null
     talk = null
-    holds = []
+    dropHolds()
     if (micTimer) clearTimeout(micTimer)
     micTimer = null
     micWanted = false
@@ -1176,6 +1220,7 @@ function startParams(): void {
 export function stopVoiceNote(): void {
     if (state.phase !== "listening") return
     voiceDid("stop")
+    holds[holds.length - 1]?.window?.stop()
     set({ phase: "stopping" })
     awaitLastWords()
     magerie.voice.stop()

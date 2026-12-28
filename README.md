@@ -13,15 +13,15 @@ Every canvas, generator, filter, vector frame and video track is a node. Connect
 
 ## Build it
 
-You need [Git](https://git-scm.com), [Node.js](https://nodejs.org) 22 or newer, [CMake](https://cmake.org) 3.20 or newer and [Rust](https://rustup.rs) (for the spreadsheet). The first build takes about three minutes on a Mac and ten on Windows. It needs the internet for the pinned Rust version and a few libraries, and about 2.4 GB of disk.
+You need [Git](https://git-scm.com), [Node.js](https://nodejs.org) 22 or newer, [CMake](https://cmake.org) 3.20 or newer and [Rust](https://rustup.rs) for the spreadsheet. The first build needs the internet for the pinned Rust version and a few libraries. Allow a few gigabytes of disk space.
 
-**macOS** 15 or newer on Apple Silicon, with the full Xcode (its command line tools alone have no Metal compiler):
+**macOS** 15 or newer on Apple Silicon, with the full Xcode 16 or newer for the Metal compiler
 
 ```bash
 ./run.sh
 ```
 
-**Windows** 11, with Visual Studio 2022 and its C++ workload, in [PowerShell 7](https://aka.ms/powershell):
+**Windows** 11 x64, with Visual Studio 2022 17.5 or newer and its C++ workload, in [PowerShell 7](https://aka.ms/powershell)
 
 ```powershell
 .\run.ps1
@@ -35,7 +35,7 @@ Both build the app and open it. A build of your own never updates itself. More: 
 |---|---|
 | `src/` | The app in C++: elements, painting, pipeline, video, meshes, and one folder per system in `src/platform/` |
 | `js/src/` | The interface and the nodes in TypeScript and React, running on QuickJS |
-| `shaders/` | The Metal shaders. Their HLSL twins are in `src/platform/windows/` |
+| `shaders/` | The base Metal pipeline in `metal/Primitives.metal`. Most shaders live in `src/platform/apple/shared/`, `src/platform/windows/` and `js/src/nodes/` |
 | `js/tests/` | The tests: `./test.sh`, or `.\test.ps1` on Windows |
 | `docs/` | Guides. Start with [adding a node](docs/adding-a-node.md) and [the architecture](docs/architecture.md) |
 

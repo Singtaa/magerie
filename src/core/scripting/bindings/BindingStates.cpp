@@ -70,6 +70,7 @@ void CreateBindingStates(JSRuntime& runtime) {
     runtime.CreateState<MCPBindingState>();
     runtime.CreateState<WebSocketBindingState>();
     runtime.CreateState<DialogBindingState>();
+    runtime.CreateState<VoiceLinkBindingState>();
 }
 
 // _bindingStateSlotSelfTestForTests' states: each logs its name when it goes.

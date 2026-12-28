@@ -8,19 +8,7 @@ per-node compute is invoked from the native scheduler via
 
 JS consumer is `NativePipelineEngine` in `js/src/pipeline/`: a shim
 that translates graph mutations into `magerie.pipeline.*` calls and
-demuxes scheduler events back into the React-facing API. The previous
-JS `PipelineEngine.ts` (1639 LOC) was deleted in P5c (`e0106717`).
-
-## Status
-
-| Phase | Scope | Status |
-|-------|-------|--------|
-| **P0** | Design draft: `Pipeline.h` + `magerie.pipeline.*` binding shape. Define `PipelineState`, `NodeDirtyState`, `ExecuteRequest`, `ExecutorResult`, `PipelineEvent`, `PipelineConfig`, `CacheStats`. | ✅ |
-| **P1** | Native `Pipeline` lifecycle: registry, instance state map, tombstone LRU, error map. `magerie.pipeline.{create, get, list, release}` + per-handle getters. JS engine became a thin proxy for the dirty/state layer. | ✅ |
-| **P2** | Native `OutputCache`: content-addressed LRU (composite key `nodeType\|paramsHash\|inputsHash\|WxH`), entry + byte caps, touch-on-get, `cacheEvictByNode`, OutputEvicted events per textureId. Replaced the JS-side cache (`js/src/pipeline/cache/`, since deleted). | ✅ |
-| **P3** | Topology indices delegated to native `GraphCore`. | ✅ (commit `e17c4e3`) |
-| **P4** | Native execution scheduler: topo walk via bound GraphCore + transitive dirty propagation + per-dirty-node executor dispatch via `SafeJSCall` + cache lookup before dispatch (`NodeCacheHit` event on hit) + cooperative abort flag + per-node error tracking that skips downstream side-effects. Subgraph re-entry folded in. Debounce later moved native (`PipelineConfig::debounceMs`), and walks run as budgeted epoch slices (AGR P2.2a) on App's `_evalLane` (AGR P3.1). | ✅ |
-| **P5** | Production swap: `usePipeline` returns a `PipelineHandle`. `js/src/pipeline/PipelineEngine.ts` deleted. | ✅ (P5c commit `e0106717`) |
+sends scheduler events back to React. `usePipeline` returns a `PipelineHandle`.
 
 ## Why The Model Lives Native (motivation, retained for posterity)
 
@@ -162,7 +150,7 @@ video domains plug into this substrate.
   `inputSources` at dispatch).
 - **`ExecutorRegistry.{h,cpp}`**: the native executor twins. Node
   types registered here (`blend`, `invert`, `threshold`, `blur`,
-  `sharpen`, `levels`, `noise`, `gradient`, `composite`) are dispatched
+  `sharpen`, `levels`, `noise`, `gradient`) are dispatched
   natively via `NativeExecutorContext` (textures + cancellation) instead
   of `SafeJSCall`; `FindEnabled` / `SetEnabled` let tests fall back to
   the JS executor. **A param added to the JS definition must be read
@@ -274,7 +262,7 @@ video domains plug into this substrate.
    image first). A fed Subgraph skips its re-entry on the board's pass; its
    region's copy re-enters the inside per frame. So the
    binding skips its native twin and JS lowers it into a video with a
-   region step (docs/filters-on-video-design.md). Per frame, the
+   region step. Per frame, the
    live-frame service calls `RunRegion(graph, bindings, exit, w, h,
    time)`. The region's nodes are board nodes, whose ids the board's own
    pass caches under, so it runs on a private copy (`RegionCopies`,

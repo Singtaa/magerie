@@ -1,7 +1,6 @@
 # webvideo
 
-Live official players for YouTube and Vimeo links in a Webpage node
-(docs/proposals/webpage-video.md).
+Live official players for YouTube and Vimeo links in a Webpage node.
 JS side: `js/src/webvideo` (the player page, link parsing) and
 `magerie.webVideo` (`js/src/magerie-webvideo.d.ts`).
 

@@ -116,7 +116,8 @@ export function noteMade(n: number, from: number, r: RecordedVoiceNote): void {
     noteVoice("note", {
         note: n, board: r.board, start: at(from), end: on(r.durationMs), text: r.text,
         words: r.words.map((w) => ({ w: w.w, t0: on(w.t0), t1: on(w.t1) })),
-        laser: strokeRows(r.recording.laser, on),
+        // A stroke over another app's window is on no board: a replay has nothing to draw it on.
+        laser: strokeRows(r.recording.laser.filter((s) => !s.window), on),
         media: r.recording.media.map((m) => ({ ...m, t: on(m.t) })),
         marks: r.marks.map((m) => ({ n: m.n, word: m.word, t: on(m.t), act: m.act?.kind ?? null, node: m.names?.id ?? null, label: m.names?.label ?? null })),
         nodes: r.recording.nodes, changes: r.changes,

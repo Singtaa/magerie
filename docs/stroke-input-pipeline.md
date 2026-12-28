@@ -1,21 +1,16 @@
 # Stroke Input Pipeline: the macOS Event-Delivery Pathology and Its Defenses
 
-How pointer events become paint strokes, why the event stream CANNOT be
-trusted for timing on macOS 26.2+, and the invariant every future change
-to stroke handling must preserve. History: #395, #488, #511 (and
-#492 for deferred polish). This doc exists because the same OS pathology
-produced two separate field bugs a month apart; read it before touching
-anything in the event -> stroke path.
+How pointer events become paint strokes and how to handle delayed input on macOS.
 
 ## The pipeline
 
 ```
-NSEvent (MetalView.mm mouseDown/mouseDragged/mouseUp; coalescing OFF during strokes, #395)
+NSEvent (MetalView.mm mouseDown/mouseDragged/mouseUp; coalescing OFF during strokes)
   -> App::OnPointerEvent -> JS onPointerDown/Move/Up (useNodeGraphPointerHandlers)
   -> usePainting beginStroke / continueStroke / endStroke
   -> per-frame strokeFrame rAF loop: sample-queue drain (P2a) + QuickShape tick
-     + live-pointer catch-up (#488) + physical-lift check (#511) + width catch-up taper
-  -> StrokeCoordinator -> handleWorldDab -> native Canvas dab batches
+     + live-pointer catch-up + physical-lift check + width catch-up taper
+  -> native StrokeCoordinator -> native DabRouter -> Canvas dab batches
 ```
 
 ## The pathology (macOS 26.2+)
@@ -25,11 +20,11 @@ display refresh, and when delivery falls behind it replays the backlog
 PACED at that cap instead of bursting it. Two independent triggers,
 both field-confirmed:
 
-1. **App/main-thread stall mid-stroke** (#488): autosave bake, GC, any
+1. **App/main-thread stall mid-stroke**: autosave bake, GC, any
    100ms+ hitch. Events queue during the stall; the replay afterward is
    a slow-motion re-delivery of the past. Since input devices produce at
    roughly the delivery cap, the backlog may NEVER drain.
-2. **Device rate > refresh rate, no stall at all** (#511): a 200Hz+
+2. **Device rate > refresh rate, no stall at all**: a 200Hz+
    pen/trackpad against a ~120Hz display grows the backlog continuously
    from the first sample. Field capture: `evHz=203`, delivery age
    reaching 1020ms by stroke end, `frameGapMax=13ms` (main thread
@@ -58,7 +53,7 @@ that consumes real samples must classify them by age
 - The large-brush **ring** (the software cursor above the hardware
   cursor's 128 px limit) is placed at the live pointer for a replayed
   move (`ringPosition()`), never at the event: placing it at replayed
-  events walked it back along the stroke's end after a lift (#767).
+  events walked it back along the stroke's end after a lift.
 - Stroke **timing**: each queued sample carries its event time mapped onto
   the stroke clock at pen-down (`strokeTo`'s `sampleTime`), so smoothing
   and speed see when a sample was TAKEN, not when the frame drained it.
@@ -66,13 +61,13 @@ that consumes real samples must classify them by age
   stale one (`paintedTs`): painting it drew the stroke back on itself.
 - Stroke **begin** stays event-driven BY DESIGN: a Down delivered late
   describes a real past press; replaying it is correct. The protection
-  gates (below) keep the #511 force-end away from such replayed strokes.
+  gates (below) keep the force-end away from such replayed strokes.
 
 When adding any new stroke-lifecycle feature, ask: *what happens when
 this event arrives one second late?* If the answer is "state sticks
 until it arrives", wire it to the live poll or the frame loop instead.
 
-## The counter-invariant: INJECTED input has no physical pointer (#672)
+## The counter-invariant: INJECTED input has no physical pointer
 
 Every defense above is keyed on a REAL cursor. Injected input - the demo
 recorder, MCP agent strokes, `./test.sh --explore`, any harness - has
@@ -108,34 +103,34 @@ both of them the same mistake in different clothes:
   `STALE_CLASSIFY_PX` of the parked mouse made the classifier trust it, then
   dropped every later sample farther than that from it, so the stroke
   stopped short wherever the mouse happened to be. The native injection
-  bindings (`TestInjectionBindings.cpp`) set `PointerEvent::injected` on
+  bindings (`InputInjectionBindings.cpp`) set `PointerEvent::injected` on
   every event they build, the JS event carries `injected`, and `realSample()`
   skips classification and trust calibration for it: always fresh, never
   synthesized after, never force-ended. Real input is untouched. A driver
   that wants the whole feature inert (the recorder) still uses
   `setPointerSource`. Pinned in `js/tests/paint-injected-input.test.tsx`.
 
-Same shape as `paintClock` (#667) and the stroke clock (`StrokeCoordinator`'s
+Same shape as `paintClock` and the stroke clock (`StrokeCoordinator`'s
 constructor `clock`): a deterministic driver must be able to say where
 "now" and "the pointer" come from, and production keeps the defaults.
 Pinned in `js/tests/paint-take-determinism.test.tsx`.
 
 ## Defense inventory
 
-| Defense | Where | Issue |
-|---------|-------|-------|
-| Coalescing OFF during strokes (device-rate samples, macOS) | `SetMacMouseCoalescing` (MetalView.mm), `setLowLatencyInput` | #395 |
-| Mouse-trail harvest during strokes (device-rate samples, Windows) | `DispatchMouseMoveWithTrail` in WinMain.cpp (`GetMouseMovePointsEx`, fenced at press) | #395 twin |
-| Pen-history harvest during strokes (device-rate pen samples, Windows Ink and Wintab) | `HandlePenPointerMessage` (`GetPointerPenInfoHistory`), `HandleWintabPacket` in WindowsPointer.cpp, gated on `setLowLatencyInput` | #395 P1c, #965 |
-| Post-lift taper settle (flick tapers converge over frames, commit deferred) | `StrokeCoordinator.beginSettle/settleTick/finishSettle` (`js/src/brush/StrokeCoordinator.ts`) + usePainting settle frame loop | #552 |
-| Per-frame sample queue drain | `pendingStrokeSamplesRef` in usePainting | #488 P2a |
-| Stale-replay classification by event age | `realSample()` in paintLivePointer.ts | #488 v4 |
-| Live-pointer synthesis while delivery lags | `frameSample()` (engagement model) | #488 v3 |
-| Physical-lift force-end from live button state | `frameLift()` + usePainting strokeFrame | #511 |
-| One stroke-end cleanup for every end path (Up, physical lift, lost capture, unmount) | usePainting `onStrokeEnded` (from endStroke's finally); NodeGraph `onLostPointerCapture` | #767 |
-| Ring at the live pointer for replayed moves | `ringPosition()` + useNodeGraphPointerHandlers | #767 |
-| Real samples behind the synthesized tip dropped | `paintedTs` in `realSample()` | #767 |
-| Autosave bake deferral during strokes | `isStrokeInFlight` gate in useSession wiring | #311/#488 |
+| Defense | Where |
+|---------|-------|
+| Coalescing OFF during strokes (device-rate samples, macOS) | `SetMacMouseCoalescing` (MetalView.mm), `setLowLatencyInput` |
+| Mouse-trail harvest during strokes (device-rate samples, Windows) | `DispatchMouseMoveWithTrail` in WindowsPointer.cpp (`GetMouseMovePointsEx`, fenced at press) |
+| Pen-history harvest during strokes (device-rate pen samples, Windows Ink and Wintab) | `HandlePenPointerMessage` (`GetPointerPenInfoHistory`), `HandleWintabPacket` in WindowsPointer.cpp, gated on `setLowLatencyInput` |
+| Post-lift taper settling | `BeginSettle`, `SettleTick` and `FinishSettle` in `src/core/stroke/StrokeCoordinator.h` and the `usePainting` frame loop |
+| Per-frame sample queue drain | `pendingStrokeSamplesRef` in usePainting |
+| Stale-replay classification by event age | `realSample()` in paintLivePointer.ts |
+| Live-pointer synthesis while delivery lags | `frameSample()` (engagement model) |
+| Physical-lift force-end from live button state | `frameLift()` + usePainting strokeFrame |
+| One stroke-end cleanup for every end path (Up, physical lift, lost capture, unmount) | usePainting `onStrokeEnded` (from endStroke's finally); NodeGraph `onLostPointerCapture` |
+| Ring at the live pointer for replayed moves | `ringPosition()` + useNodeGraphPointerHandlers |
+| Real samples behind the synthesized tip dropped | `paintedTs` in `realSample()` |
+| Autosave bake deferral during strokes | `isStrokeInFlight` gate in useSession wiring |
 
 `frameLift()` protection gates - both must hold before a force-end:
 `trusted` (a real sample agreed with the live pointer this stroke, so
@@ -156,8 +151,8 @@ Two lines per stroke:
 ```
 
 The native line prints at mouse-up ARRIVAL; the JS line at stroke end
-(which #511 may fire earlier). Windows prints the same native line from
-WindowsPointer.cpp (#890), with the live cursor read by `GetCursorPos`, and four
+(which the live poll may trigger earlier). Windows prints the same native line from
+WindowsPointer.cpp, with the live cursor read by `GetCursorPos`, and four
 fields more, read once per frame before Update: `frameLeadMax=Npx
 laggedFrames=L/F`, the live cursor ahead of the NEWEST sample the app has
 and how many of the stroke's frames it led by more than the catch-up's 24 px
@@ -172,39 +167,38 @@ for one. Field ranges - healthy vs pathological:
 | Field | Healthy | Pathological | Meaning |
 |-------|---------|--------------|---------|
 | `dragAgeMax` / `upAge` | 1-16ms | 100ms-2s+ | Event delivery age at the native boundary; `upAge` = how long the stroke USED to overrun after lift |
-| `evHz` vs display Hz | <= refresh | > refresh | Device out-producing the delivery cap = backlog grows with no stall (#511 trigger 2) |
-| `frameGapMax` | < 20ms | 100ms+ | Main-thread stall (#488 trigger 1); splits app stalls from OS pacing |
+| `evHz` vs display Hz | <= refresh | > refresh | Device out-producing the delivery cap = backlog grows with no stall |
+| `frameGapMax` | < 20ms | 100ms+ | Main-thread stall; splits app stalls from OS pacing |
 | `synth` / `staleDrop` | 0 / 0 | large | Catch-up carried the stroke; how much of the stream was replay |
-| `liftForced=1` | absent | present | #511 ended the stroke from the live poll, not a delivered Up |
+| `liftForced=1` | absent | present | The live poll ended the stroke, not a delivered Up |
 
 Full per-field reference in the `js/src/node-graph/hooks/paintStrokeDiag.ts` header (`MAGERIE_STROKE_STALL_MS` is also read there). Deliberate
 repro: `MAGERIE_STROKE_STALL_MS=300` injects one mid-stroke stall per
 stroke (with catch-up working the stroke stays glued; lift mid-motion
-and keep the cursor moving to see what #511 prevents).
+and keep the cursor moving to check that the stroke stops).
 
 ## Platform notes
 
 Windows: `livePointerPosition` returns null, so catch-up AND force-end
 are inert there. If a delivery-pacing pathology ever appears on Windows,
 wire `GetCursorPos` + button state into the same `{x, y, buttons}`
-shape - the JS module needs zero changes (#492 item 4).
+shape - the JS module needs zero changes.
 
 With no live-pointer source, the Windows backstop for an Up that never
 comes is NodeGraph's `onLostPointerCapture` (WM_CAPTURECHANGED and
-WM_KILLFOCUS both raise it). WinMain keeps its own side of that honest
-(#767):
+WM_KILLFOCUS both raise it). `WindowsPointer.cpp` handles pen input and filters spikes.
 
 - a pen Up always reaches the app, built from the last dispatched pen
   sample when `GetPointerPenInfo` fails at the lift;
 - a capture or focus loss cancels the stroke spike filter, so a hover jump
   right after it is not held back as an unconfirmed stroke sample;
-- the pen-contact flag (the #564 mouse swallow) follows the pen's own
+- the pen-contact flag follows the pen's own
   pointer id, so a palm or touch contact lifting mid-stroke does not
   switch the swallow off;
 - a hovering pen dispatches only its newest sample; the coalesced history
   is replayed only in contact, and only under `setLowLatencyInput` (a
   stroke): a pen dragging a slider gets each message's newest sample, as
-  the mouse and the Mac do (#965, a 256-sample message was 256 slider
+  the mouse and the Mac do (a 256-sample message was 256 slider
   moves and froze the app).
 
 All four are pinned through the real WindowProc by
@@ -242,7 +236,7 @@ message to pump-rate sampling. Rejections log under
 rejected` - if a field spike ever survives the gate, capture that log
 first to learn which path leaked.
 
-## Post-lift taper settle (#552)
+## Post-lift taper settle
 
 On a fast flick, the lift used to resolve the whole width catch-up in ONE
 frame (`freezeCatchup` teleporting every unconverged dab to its final
@@ -261,25 +255,23 @@ uncommitted (stroke layers keep compositing), the undo action isn't built,
 `brushSettingsRef` stays set. `finishPendingSettle` fast-forwards to final +
 commits synchronously; it runs before a new stroke, before undo/redo (via
 the command bridge in `GraphContentArea.tsx`), and on unmount. Invariant-compatible: the
-settle is FRAME-driven (rAF), never event-driven, and a #511 force-end
+settle is FRAME-driven (rAF), never event-driven, and a force-end
 simply starts it like a normal lift. Dots/taps, QuickShape-snapped strokes,
 and timeExplicit replays never settle (instant, as before). Lifecycle pins:
 `stroke-settle-lifecycle.test` (deferred-commit ordering, exactly-once,
 new-stroke fast-forward, taper-less instant path).
 
-## Final-fire invariant (#552 buildup)
+## Final-fire invariant
 
 The width catch-up (and its settle continuation) re-stamps a growing dab
 several times. Any per-dab-ONCE effect must therefore key on the dab's
-LAST fire, not on "a fire happened". `StrokeCoordinator.fireDab` carries a
+LAST fire, not on "a fire happened". `StrokeCoordinator::FireDab` carries a
 `final` flag (`Dab.final`, default true): false on the birth under-render
 and every growth re-stamp; true exactly once per dab: the tickCatchup
 convergence fire, the freezeCatchup ramp fire, the settleTick
 target-crossing fire, or finishSettle. `usePainting` forwards it as
 `session.dab(..., final)` → `DabOpts::finalFire`, which gates the
-stroke's grain-buildup deposit (`StrokeOpts::buildup`, see archive/WATERCOLOR.md).
+stroke's grain-buildup deposit (`StrokeOpts::buildup`).
 Pinned by the "exactly one final fire per dab" tests in
 `brush-buildup.test.tsx`: any new fire site must decide its flag
 explicitly.
-
-Apple feedback on the missing opt-out API is #492 item 6.

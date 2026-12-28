@@ -17,9 +17,9 @@
 #                         A filtered run is the FAST LANE: only tsc gates it;
 #                         lint + the static check scripts are skipped.
 #   -Gates                Run every gate on a filtered run too
-#   -Parallel N           Run N test shards in parallel. A full run (no -Filter)
-#                         defaults to 8 shards ($FullShards); a filtered run to 1.
-#                         They run 3 at a time ($ShardsAtOnce), wave after wave
+#   -Affected             Run static checks and tests selected from changes since origin/main
+#   -AffectedBase REF     Compare with another branch or commit
+#   -Parallel N           Split tests into N shards, up to $ShardsAtOnce at a time
 #   -Serial               One process, no shards (same as -Parallel 1)
 #   -Shard i/N            Run shard i of a full N-shard run, alone: the same
 #                         build and suite plan as -Parallel N, no other shard
@@ -150,15 +150,14 @@ if ($Help) {
     Write-Host "  -Filter `"pattern`"     Only run tests/suites whose title contains pattern, OR"
     Write-Host "                        name test files exactly to run just those files (~1s)"
     Write-Host "  -Gates                Run lint + every static check on a filtered run too"
-    Write-Host "  -Parallel N           Run N test shards in parallel. A full run (no -Filter)"
-    Write-Host "                        defaults to 5 shards; a filtered run to 1"
+    Write-Host "  -Parallel N           Run N test shards, up to $ShardsAtOnce at a time."
+    Write-Host "                        Defaults to $FullShards for a full run and 1 for a filtered run."
     Write-Host "  -Serial               One process, no shards (same as -Parallel 1)"
     Write-Host "  -Shard i/N            Shard i of a full N-shard run, alone (same plan as -Parallel N)"
     Write-Host "  -Repeat N             Run the -Filter files N times, a fresh process each, over one bundle"
     Write-Host "  -Explore             Run explore tests with full output"
-    Write-Host "  -Affected             The test files nearest this branch's changes against origin/main"
-    Write-Host "                        (scripts\affected-tests.mjs), with the gates: what to run before the"
-    Write-Host "                        gate instead of a full. -AffectedBase <ref> for another base"
+    Write-Host "  -Affected             Run static checks and tests selected from changes since origin/main"
+    Write-Host "  -AffectedBase REF     Compare with another branch or commit"
     Write-Host "  -Lane                 Filtered lane beside ANOTHER session's full suite: needs -Filter <files>"
     Write-Host "                        and -NoBuild; below normal priority; refuses port-binding files."
     Write-Host "                        In your own claimed slot, run plain -Filter instead"
@@ -174,7 +173,7 @@ if ($Help) {
     Write-Host "  .\test.ps1 -Filter `"Graph Model`"      Run suites/tests whose title matches"
     Write-Host "  .\test.ps1 -Filter foo -Gates         Filtered run with every gate"
     Write-Host "  .\test.ps1 -Serial                    Full run in one process"
-    Write-Host "  .\test.ps1 -Shard 3/5                 Rerun shard 3 of a red full run, alone"
+    Write-Host "  .\test.ps1 -Shard 3/$FullShards                 Rerun shard 3 of a full run on its own"
     Write-Host "  .\test.ps1 -Detach                    Full run outside the tool call; then:"
     Write-Host "  .\test.ps1 -Status -Wait 500          its verdict, waiting up to 500 s"
     exit 0
@@ -364,7 +363,12 @@ function Write-RunVerdict {
     $nodeArgs = @((Join-Path $ScriptDir "scripts\run-verdict.mjs"), "test", "--out", $VerdictFile, "--mode", $mode,
         "--parallel", "$Parallel", "--repeat", "$Repeat")
     if ($Shard) { $nodeArgs += @("--shard", $Shard) }
-    if ($Filter) { $nodeArgs += @("--filter", $Filter) }
+    if ($Filter) {
+        # By file: -Affected can pick over a thousand files, more than a
+        # Windows command line holds.
+        [System.IO.File]::WriteAllText("$VerdictFile.filter.txt", $Filter)
+        $nodeArgs += @("--filter-file", "$VerdictFile.filter.txt")
+    }
     if ($script:verdictInput) { $nodeArgs += @("--input", $script:verdictInput) }
     if ($script:waveCount) { $nodeArgs += @("--waves", "$($script:waveCount)") + $script:verdictWaves }
     $nodeArgs += $script:verdictReasons
@@ -497,14 +501,19 @@ if ($Explore -and -not $Filter) { $Filter = "explore" }
 # are not running beside it. Like a filtered run it is PARTIAL: it keeps no
 # suite times, the full-run-only guards stay off, and the gates run only with
 # -Gates.
-# -Affected: the test files nearest this branch's changes, the run before the
-# gate (matches test.sh --affected: fewer, smarter test runs).
+# The affected test selector imports packages from js/node_modules.
+function Install-JsDependencies {
+    & node (Join-Path $ScriptDir "scripts\ensure-js-deps.mjs")
+    if ($LASTEXITCODE -ne 0) { Add-RunReason setup "message=js/node_modules (scripts\ensure-js-deps.mjs)"; Exit-Run 1 }
+}
+
 if ($AffectedBase) { $Affected = [switch]$true }
 if ($Affected) {
     if ($Filter -or $Shard -or $Explore) {
         Write-Host "X -Affected picks the files itself: it takes no -Filter, -Shard or -Explore." -ForegroundColor Red
         Exit-Run 2
     }
+    Install-JsDependencies
     $base = if ($AffectedBase) { $AffectedBase } else { "origin/main" }
     $sel = @{}
     foreach ($line in (& node (Join-Path $ScriptDir "scripts\affected-tests.mjs") --shell --base $base)) {
@@ -516,11 +525,12 @@ if ($Affected) {
     }
     if ($sel["AFFECTED_GATES"] -eq "1") { $Gates = [switch]$true }
     if ($sel["AFFECTED_MODE"] -eq "all") {
-        Write-Host "> -Affected: the change reaches every test bundle (above): that is the gate's full, not a run before it." -ForegroundColor Yellow
+        Write-Host "> This change needs the full test suite. Run .\test.ps1" -ForegroundColor Yellow
         Exit-Run 3
     }
     if ($sel["AFFECTED_MODE"] -eq "none") {
-        Write-Host "> -Affected: no test reaches these changes; running gates that need no build." -ForegroundColor Cyan
+        Write-Host "> No tests selected. Running static checks only." -ForegroundColor Cyan
+        Write-Host "No native code was built or tested. To check changes under src/, run .\test.ps1"
         # Its verdict is the gates' own, green or red (matches test.sh).
         $script:verdictMode = "gates"
         $dir = Join-Path $BuildDir "gates-affected"
@@ -695,9 +705,7 @@ Write-Host ""
 $SteamFlag   = if ($Steam) { "ON" } else { "OFF" }
 $FlavourName = if ($Steam) { "Magerie, Steam" } else { "Magerie" }
 
-# js/node_modules in step with js/package-lock.json (npm ci when not).
-& node (Join-Path $ScriptDir "scripts\ensure-js-deps.mjs")
-if ($LASTEXITCODE -ne 0) { Add-RunReason setup "message=js/node_modules (scripts\ensure-js-deps.mjs)"; Exit-Run 1 }
+if (-not $Affected) { Install-JsDependencies }
 
 # The gitignored vendor trees the build uses (ConPTY, ONNX Runtime, vpkc),
 # fetched pinned when one is missing, so a fresh clone or worktree runs
@@ -1691,7 +1699,7 @@ if ($platNamesMatch.Success) { $platNames = $platNamesMatch.Groups[1].Value.Trim
 # can't catch, so fail closed. (#287 item 3; matches test.sh)
 if ($passed -eq 0 -and $failed -eq 0 -and $skipped -eq 0) {
     Write-Host "X No tests ran" -ForegroundColor Red
-    Add-RunReason no-tests "filter=$Filter"
+    Add-RunReason no-tests ("filter={0}" -f $(if ($Filter.Length -le 2000) { $Filter } else { "$($Filter.Split(",").Count) files" }))
     if ($Filter) {
         Write-Host ("Filter `"{0}`" matched no tests or suites." -f $Filter) -ForegroundColor Yellow
         Write-Host "-Filter matches describe/test TITLES, or an exact test file name (file mode)." -ForegroundColor Yellow

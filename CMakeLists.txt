@@ -61,23 +61,14 @@ else()
     set(MAGERIE_CHANNEL "direct")
 endif()
 
-# Development build (agent plan item 20, A5): only a dev build honours
-# --dev-ui / MAGERIE_DEV_UI (the UI injection surface in a normal run). OFF by
-# default so an unknown configure fails closed; run.sh / test.sh / run.ps1 /
-# test.ps1 pass ON, and every release lane passes OFF explicitly (the shared
-# build/ cache would otherwise carry a dev ON into a release). Published to
-# native code through the generated MagerieDevBuild.h (see below).
-option(MAGERIE_DEV_BUILD "Development build: allow --dev-ui / MAGERIE_DEV_UI. Release lanes pass OFF" OFF)
-# Hot reload of the JS bundle in any config: only run.sh --dev and run.ps1
-# -Dev pass ON; test scripts and release lanes pass OFF. A Debug build
-# reloads anyway. A build option, never a runtime switch, so a shipped
-# Release binary carries no watcher anything can turn on.
-option(MAGERIE_HOT_RELOAD "Dev runs: reload the JS bundle when it changes, in a Release config too" OFF)
+# The run and test scripts enable this option. CMake caches it, so set it
+# back to OFF before distributing a build from the same directory.
+option(MAGERIE_DEV_BUILD "Allow UI automation with --dev-ui or MAGERIE_DEV_UI" OFF)
+# run.sh --dev and run.ps1 -Dev enable the watcher. Debug builds always reload.
+option(MAGERIE_HOT_RELOAD "Reload the JS bundle when it changes in Release builds" OFF)
 
-# The updater follows our feed, so only our release lanes build one in. OFF by
-# default: a build someone else makes must never replace itself with ours.
-# release-mac.sh and release-windows.ps1 pass ON and check the artifact.
-option(MAGERIE_UPDATES "Update from magerie.com's feed. Release lanes pass ON" OFF)
+# Keep this off for your own builds. The feed supplies official binaries.
+option(MAGERIE_UPDATES "Update from magerie.com's feed" OFF)
 if(MAGERIE_STEAM_BUILD OR MAGERIE_DEV_BUILD)
     set(MAGERIE_UPDATES OFF)
 endif()
@@ -630,6 +621,8 @@ set(CORE_SOURCES
     src/core/voice/SpeechWav.cpp
     src/core/voice/StreamingSpeechEngine.cpp
     src/core/voice/ScriptedSpeech.cpp
+    src/core/voice/VoiceWindow.cpp
+    src/core/link/LinkServer.cpp
     src/core/scripting/bindings/VoiceBindings.cpp
     src/core/imaging/ImagingOps.cpp
     src/core/imaging/ImagingBottleneck.cpp
@@ -750,6 +743,7 @@ if(MAGERIE_PLATFORM STREQUAL "macos")
         src/platform/apple/macos/MagerieExternalDrag.mm
         src/platform/apple/macos/MagerieWindowController.mm
         src/platform/apple/macos/AppleWindowVideo.mm
+        src/platform/apple/macos/AppleVoiceWindow.mm
         src/platform/apple/macos/AppleVideoFileWriter.mm
         src/platform/apple/shared/MetalRenderer.mm
         src/platform/apple/shared/MetalRenderer+Checker.mm
@@ -1858,6 +1852,7 @@ if(MAGERIE_PLATFORM STREQUAL "macos")
         src/platform/apple/macos/MagerieExternalDrag.mm
         src/platform/apple/macos/MagerieWindowController.mm
         src/platform/apple/macos/AppleWindowVideo.mm
+        src/platform/apple/macos/AppleVoiceWindow.mm
         src/platform/apple/macos/AppleVideoFileWriter.mm
         src/platform/apple/shared/MetalRenderer.mm
         src/platform/apple/shared/MetalRenderer+Checker.mm

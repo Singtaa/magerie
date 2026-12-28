@@ -66,32 +66,24 @@ case "$PRI" in
 esac
 if [ -n "$PRI" ] && [ "$PRI" -lt "$FLOOR" ]; then
     if [ "$MODE" = full ]; then
-        echo -e "${RED}✗ Scheduler band: this run is at priority $PRI, below $FLOOR (the background band).${NC}"
-        echo "  A full gate here measures the scheduler, not the app: timers coalesce, the"
-        echo "  display link runs at 5-18 Hz, timing tests go red or green for the wrong reason."
-        echo "  A process started from a background agent session inherits pri 4."
-        echo "  Fix: $FIX"
-        echo "  (a background Terminal window: a Terminal shell's band, pri 31, and Terminal"
-        echo "  stays the app the test runs' muted audio tap asks audio capture for.)"
+        echo -e "${RED}✗ macOS is running this process at low priority ($PRI). Timing tests would be unreliable.${NC}"
+        echo "  Run from Apple's Terminal app or use $FIX"
         VERDICT=1
     else
-        echo -e "${YELLOW}⚠ Scheduler band: priority $PRI (the background band). Timing and frame-rate"
-        echo -e "  results from this run are not trustworthy; for those: $FIX${NC}"
+        echo -e "${YELLOW}⚠ Low priority ($PRI) makes timing and frame rates unreliable."
+        echo -e "  For accurate timings use $FIX${NC}"
     fi
 fi
 
 if ! under_terminal; then
     if [ "$MODE" = full ]; then
-        echo -e "${RED}✗ Not inside Terminal: the muted audio tap would be denied and the audio steps hang.${NC}"
-        echo "  Terminal holds the System Audio Recording grant the tap needs, and so does"
-        echo "  the runner app once verified (scripts/runner-app/README.md); an agent"
-        echo "  session or a launchd job does not, whatever its priority."
-        echo "  Fix: $FIX"
-        echo "  (it runs the command through the granted runner app, else in a background Terminal window)"
+        echo -e "${RED}✗ For a full run, open Apple's Terminal app and run $SUGGEST there.${NC}"
+        echo "  Allow System Audio Recording when prompted so the tests can check playback."
+        echo "  From this shell you can also run $FIX"
         VERDICT=1
     else
-        echo -e "${YELLOW}⚠ Not inside Terminal: no muted audio tap, so every audio start is silenced and a"
-        echo -e "  file that plays sound fails, listed. For those files: $FIX${NC}"
+        echo -e "${YELLOW}⚠ Outside Apple's Terminal app, sound is disabled. Files that play audio will fail."
+        echo -e "  Rerun those files in Terminal or use $FIX${NC}"
     fi
 fi
 exit $VERDICT

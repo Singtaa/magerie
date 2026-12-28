@@ -1,6 +1,6 @@
 # MCP Server
 
-Built-in [Model Context Protocol](https://modelcontextprotocol.io) server for Magerie. One server per window, each on its own port (`w1`, `w2`, ... in the process; a Windows window is its own process); the `magerie` shell command reaches each by its board name through `magerie-route` (docs/design/driving-magerie.md).
+Built-in [Model Context Protocol](https://modelcontextprotocol.io) server for Magerie. One server per window, each on its own port (`w1`, `w2`, ... in the process; a Windows window is its own process); the `magerie` shell command reaches each by its board name through `magerie-route`.
 
 ## Architecture
 
@@ -35,7 +35,9 @@ const response = server.handleMessage(incomingMessage)
 // SSE stream via the onPushSSE option, not returned from handleMessage.
 ```
 
-## Tools (14 board + 17 UI)
+## Tools
+
+`getAllTools` in `tools.ts` lists board tools and includes feedback when enabled. Under `--test` and `--dev-ui`, `getUiTools` adds UI controls.
 
 | Tool | Description |
 |------|-------------|
@@ -59,19 +61,19 @@ const response = server.handleMessage(incomingMessage)
 | `library` | `magerie library` (`libraryTool.ts`): what the brush picker and the Library offer as the app loaded them: In Document (the root's exported assets), the Magerie Library and each User Library file, each item's kind, name and file (a real path), and whether the brush picker shows it (the board's and the Magerie Library's brushes). Also asset nodes left unexported, and a User Library file the app has not loaded (it reads the folder at start). Pinned by `js/tests/mcp-library.test.tsx` |
 | `logs` | The instance's recent log, oldest first: native stderr, the JS console, each tool call with its outcome and ms (`toolLog.ts`; `logs` itself is not logged), dialogs. `since` follows from a seq, `kinds` filters, `lines` caps (default 200); says how many lines the ring dropped. `magerie logs [-n N] [-f] [--kind K]`; `-f` polls twice a second from the last seq (`logsTool.ts`, `magerie.agentLog`) |
 | `conform_skeleton` | A Mesh node's body put on a skeleton template (`conformTool.ts`, over `mesh/conformAgent.ts`): no map, one proposed and written to `writeMap`; `dryRun` conforms a copy; the answer is the proposal, the card, the faults by joint and the checks. The recipe: `assets/skeleton-templates/README.md`, "Conform, by an agent" |
-| `export_replay` | A headless instance opened on a take (`.mgr`) writes the take's video, a frame a step (`replayTool.ts`, docs/design/record-mode.md "Headless export"); `magerie export-take` starts the instance at the take's size and calls it. A person's window refuses and points at the replay card. Pinned by `js/tests/record-export-stepped.test.tsx` |
+| `export_replay` | A headless instance opened on a take (`.mgr`) writes the take's video, a frame a step (`replayTool.ts`); `magerie export-take` starts the instance at the take's size and calls it. A person's window refuses and points at the replay card. Pinned by `js/tests/record-export-stepped.test.tsx` |
 | `picture` | `nodeId` is an id, or a label one node on the person's level has (two with it: refused with their ids; none: "No node has the id or label", not a reason about outputs or meshes; #1342). A Scene node is refused first, by picture, export_image and a sheet cell alike, as one that cannot be pictured yet, naming the Mesh nodes wired into it (`noPictureOf`, `nodeArg.ts`; pinned by `js/tests/mcp-picture-scene.test.tsx`). One lookup, `resolveNodeArg` (`nodeArg.ts`), for `picture`, `export_image` and the mesh resource's `{nodeId}` (a label there may be URL-encoded); pinned by `js/tests/mcp-picture-node-arg.test.tsx`. A lossless PNG of a node's output (read_output's resolution: image, renderer2d, video frame, image array), longest edge 1024 by default, never upscaled; inline or to `filePath`. A Mesh node: its mesh as a square of `size`, from `view` (`iso` by default, `front`, `back`, `left`, `right`, `top`, `bottom`, or a camera, whose `frame` box fits a part of the mesh, its outline as that view sees it, straight on; `uv` is its UV layout over the material's picture), drawn `oversample` times the size and averaged down (2, 4, 8 or 16: a small picture with clean edges), with `wire` (every edge as a line) and `checker` (a UV checker in the picture's place), posed at `time` of `clip` when a clip of its rig is named |
-| `mesh` | Run ops on a Mesh node's 3D mesh (`primitive`, `transform`, `select`, `clear` in phase 1; docs/design/3d-mesh.md section 15). One call is one undo step in the document's log (`MCPAppRefs.meshOps`, node-graph `meshStep`); it stops at the first op the engine refuses and keeps the ones before it. Returns new ids by kind and the mesh after. Pinned by `js/tests/mcp-mesh.test.tsx` File out: `{op:"export", filePath}` writes the mesh as a `.glb` (binary glTF 2.0: positions, normals, one plain material; `MCPContext.exportMesh`, the path policy with the `glb` extension); exports come last in a call, after its edits, and are not undo steps |
+| `mesh` | Run ops on a Mesh node's 3D mesh (`primitive`, `transform`, `select`, `clear` in phase 1). One call is one undo step in the document's log (`MCPAppRefs.meshOps`, node-graph `meshStep`); it stops at the first op the engine refuses and keeps the ones before it. Returns new ids by kind and the mesh after. Pinned by `js/tests/mcp-mesh.test.tsx` File out: `{op:"export", filePath}` writes the mesh as a `.glb` (binary glTF 2.0: positions, normals, one plain material; `MCPContext.exportMesh`, the path policy with the `glb` extension); exports come last in a call, after its edits, and are not undo steps |
 | `sheet` | Read or fill a Spreadsheet node (`sheetTool.ts`): ops `write` (rows of values from a cell, typed as a person types them, formulas included), `style`, `width`, `freeze` and `clear`, as one undo step; a refused op leaves the workbook as it was and names its index. Answers every sheet as CSV. Pinned by `js/tests/sheet-mcp-tool.test.tsx` |
 | `scene` | Run ops on a Scene node's scene (`sceneTool.ts`; the native op surface of `src/core/scene/SceneOps.h`, the records the Scene editor makes: set, add Effect or Light, effect, light, parent, key, play, fire, mark, renameClip, time, dump). One call is one undo step in the document's log through the editor's own path (`MCPAppRefs.sceneOps`, scene-editor `sceneOpsWithResults`), so the person's Cmd+Z takes it back; all or nothing: a refused op names its index and the native reason, and nothing changes. Returns each op's result (an added object's id) and the scene after. Pinned by `js/tests/scene-mcp-tool.test.tsx` |
 | `picture_sheet` | A contact sheet: several pictures in ONE PNG (a Mesh node or a Modifier drawn as a mesh; any other node as its picture, a texture or a drawing, fitted into its square, which takes no view or look), a cell naming its node by id or label as `picture` does (`resolveNodeArg`), `cells` the rows of `{nodeId, view?, label?, oversample?, wire?, checker?, clip?, time?}` (null an empty place), square cells of `size` (default 256) `gap` apart on `background`, each drawn as `picture` draws it with its label under it (text, or a list of lines each text or `{text, colour}`; `labelAlign` `left` or `centre` for every label; a long line runs on to the next label in its row); at most 4096 px a side; inline or to `filePath`, and `cells` says where each landed. In a script: `picture.sheet({ nodes, views, labels })` (a row a node, a column a view) or `picture.sheet({ cells })`. |
 | `add_picture` | A new Image node from pixels: `rgba` is the base64 of `width * height * 4` straight RGBA bytes, row 0 the top; the PNG is embedded as a dropped file is (`pngFromRGBA` in `bakeMaps.ts`, the bytes encoded straight, never premultiplied). A script's `board.addPicture` sends the same bytes as an ArrayBuffer through the script bridge instead (`rgba` filled by `callTool`, never base64). The mesh resource's `?bake` answers a Mesh node's bake maps as base64 float32s the same way (`bakeMeshMaps`); a script's `mesh.bake` gets them as one buffer beside the JSON, each map an offset and a length in it (`bakeMapsAsBytes`). Pinned by `js/tests/run-script.test.tsx` |
-| `run_script` | A whole JS build script against the board (docs/design/3d-pipeline.md section 5): `source` is a function body that sees `board`, `picture`, `exportImage`, `save`, `readFile` (a file's text, inside the script's folder only: `access` in `pathPolicy.ts`, as the run asks), `listFolder` (one level of a folder under the same rule, `access`'s `"list"` mode: name order, hidden entries left out, each path the form `readFile` takes back), `pixels` (a node's picture as straight RGBA8 through the bytes channel: `pixelsRead.ts` reads an image output, a drawing or a drawn Mesh with `magerie.gpu.readStraightRGBA8`, at most 4096 a side and half a capped run's room), `writeFile` (a .json, .txt, .csv, .md, .xml, .cube, .gpl, .hex or .pal file under the export rule, the text rows of `pathPolicy.ts`'s one endings table, replacing one of that name: `access`'s `replaces: "text"`; in an extension's run a file there goes to the Trash first; a plain write, as an export's, so the file gets the folder's usual permissions), `args`, `console` and nothing else, or, with an `import` or `export` statement, an ES module that imports files of its folder (`dir`) by a relative path under the same rule (`access`), its default export the result. It runs in a JS context of its own (`magerie.script.run`); each call it makes is `graph_action`, `mesh`, `picture`, `add_picture`, `export_image` or `save_document` under its own rules, answered at once. `board.node(idOrName, { direction }?)` and `board.nodes({ type, name, direction })` find the nodes already at the level the person views (an exported proxy carries `direction` `"in"` or `"out"`, from `classifyExportedPrimitive`: an input and an output proxy may share a name, as a node's ports do) (the host's `nodes` call), so a script works on a board it did not make; a found node's `set` checks its keys as a made one's does. One undo step named "Run <name>" across the graph's scope and each mesh's (`runAsOneStepOrNone`), or none: an uncaught error puts the board and its history back and the answer names the script's line and the refused call. Limits: `timeoutSec`, `maxCalls`. The CLI's `magerie run`. Pinned by `js/tests/run-script.test.tsx` |
+| `run_script` | A whole JS build script against the board: `source` is a function body that sees `board`, `picture`, `exportImage`, `save`, `readFile` (a file's text, inside the script's folder only: `access` in `pathPolicy.ts`, as the run asks), `listFolder` (one level of a folder under the same rule, `access`'s `"list"` mode: name order, hidden entries left out, each path the form `readFile` takes back), `pixels` (a node's picture as straight RGBA8 through the bytes channel: `pixelsRead.ts` reads an image output, a drawing or a drawn Mesh with `magerie.gpu.readStraightRGBA8`, at most 4096 a side and half a capped run's room), `writeFile` (a .json, .txt, .csv, .md, .xml, .cube, .gpl, .hex or .pal file under the export rule, the text rows of `pathPolicy.ts`'s one endings table, replacing one of that name: `access`'s `replaces: "text"`; in an extension's run a file there goes to the Trash first; a plain write, as an export's, so the file gets the folder's usual permissions), `args`, `console` and nothing else, or, with an `import` or `export` statement, an ES module that imports files of its folder (`dir`) by a relative path under the same rule (`access`), its default export the result. It runs in a JS context of its own (`magerie.script.run`); each call it makes is `graph_action`, `mesh`, `picture`, `add_picture`, `export_image` or `save_document` under its own rules, answered at once. `board.node(idOrName, { direction }?)` and `board.nodes({ type, name, direction })` find the nodes already at the level the person views (an exported proxy carries `direction` `"in"` or `"out"`, from `classifyExportedPrimitive`: an input and an output proxy may share a name, as a node's ports do) (the host's `nodes` call), so a script works on a board it did not make; a found node's `set` checks its keys as a made one's does. One undo step named "Run <name>" across the graph's scope and each mesh's (`runAsOneStepOrNone`), or none: an uncaught error puts the board and its history back and the answer names the script's line and the refused call. Limits: `timeoutSec`, `maxCalls`. The CLI's `magerie run`. Pinned by `js/tests/run-script.test.tsx` |
 
 - **`read_output` scope:** any node on the level the user views or inside a subgraph below it (the interior table, #874). A node on a level not running returns `type: "error"` saying why (#894).
-- **Headless Magerie** (docs/design/headless.md): `--headless` outside `--test` runs the app with no window (`src/platform/apple/macos/HeadlessHost.mm`, macOS). The runtime file says `kind=headless` and `name=`; `magerie.window.isHeadless()` / `quitApp()` feed `quit_app`. New and Open here are the app's own (`useDocumentNew.newDocumentNow`, `useDocumentOpen.openDocumentNow`) with the unsaved-changes gate lifted, because the context asked first. A headless app adds no recents. Pinned by `js/tests/mcp-headless-documents.test.tsx` and golden-path step 10c.
+- **Headless Magerie**: `--headless` outside `--test` runs the app with no window (`src/platform/apple/macos/HeadlessHost.mm`, macOS). The runtime file says `kind=headless` and `name=`; `magerie.window.isHeadless()` / `quitApp()` feed `quit_app`. New and Open here are the app's own (`useDocumentNew.newDocumentNow`, `useDocumentOpen.openDocumentNow`) with the unsaved-changes gate lifted, because the context asked first. A headless app adds no recents. Pinned by `js/tests/mcp-headless-documents.test.tsx` and golden-path step 10c.
 - **`save_document` paths:** `filePath` saves there; the window's document becomes that file (Save As). Omitted: current file (an untitled board needs one). Replaces an existing file only when it is this document's own.
-- **Edits wait on an unanswered dialog (#710):** while the app shows Recover Document after an unclean exit, every tool marked `changesBoard` (`graph_action`, `paint`, `import_images`, `undo_redo`, `save_document`, `new_document`, `open_document`, `mesh`) refuses before it runs and names the dialog. Restore replaces the board, so an edit made behind it would be lost or mixed in. Reads and the UI group still run. Source: `MCPContext.getBlockingPrompt`, which App.tsx feeds; pinned by `js/tests/mcp-recovery-blocks-edits.test.tsx`.
+- **Edits wait on an unanswered dialog (#710):** while the app shows Recover Document after an unclean exit, every tool marked `changesBoard` refuses before it runs and names the dialog. Restore replaces the board, so an edit made behind it would be lost or mixed in. Reads and the UI group still run. Source: `MCPContext.getBlockingPrompt`, which App.tsx feeds; pinned by `js/tests/mcp-recovery-blocks-edits.test.tsx`.
 
 **UI control group** (`uiTools.ts`):
 
@@ -182,14 +184,6 @@ Edit-run-inspect loop:
 
 - Before: `executePaintRequest` ran every stroke's begin / continue × N / end inside one synchronous handler; `endStroke` drained the whole sample queue in one dab batch. Every stroke of a call appeared together on the first frame after it.
 
-**Measured (2026-09-23, Mac, test harness: real `NodeGraph` + the production `GraphCommandBridge` + `createMCPContext`).**
-
-- Setup: one call, three 60-point strokes, 420 px Image node; sent as `magerie call paint` (the real `/cli` transport handler) and as MCP `tools/call`.
-- Handler ran 39-44 ms; first rendered frame after it had ALL THREE strokes on screen together; frame before showed nothing.
-- So the user sees nothing for the model's thinking time plus ~40 ms, then the whole drawing in one frame.
-- Prototype on branch `proto/paced-paint-measure`: the SAME bridge fed one 60-point stroke 4 points per frame; line grew across 15 frames (visible coverage 1, 2, 2, 3, ... 10 of 10 probes, a quarter second at 60 fps). The app's own stroke loop does the drawing.
-- Not measured: a live app window driven over HTTP (harness runs the same handler, bridge and loop, minus the socket).
-
 **How it works.** `MCPAppRefs.schedulePaintFrame` is the switch.
 
 - Running app wires it (`useMCPServer` with `pacePaint`, set in `app/App.tsx`): next display frame, 100 ms timer floor so a hidden window still finishes the call.
@@ -238,7 +232,9 @@ Every action returns `{ isPlaying, time, monitors }`; `monitors` = each live Vid
 
 **Determinism caveat:** onFrame-stateful JavaScript nodes accumulate state per tick, not pure functions of the clock. A seek re-runs them at the new time; can't replay their tick history.
 
-## Resources (9 handlers, 10 URI forms)
+## Resources
+
+`getAllResourceHandlers` in `resources.ts` lists the available resources. The graph handler accepts both a window graph and a subgraph path.
 
 | URI | Description | Subscribable |
 |-----|-------------|-------------|
@@ -322,14 +318,14 @@ Every action returns `{ isPlaying, time, monitors }`; `monitors` = each live Vid
 | `boardShort.ts` | `magerie board`'s short form (#1355): the windows, one line per node of the active graph (id, type, name, selected / hidden / error, a Subgraph's inside), what feeds each input by name (an id when the name is not unique), and where the full form is |
 | `exportFormat.ts` | `exportFormatFor`: the format export_image writes, the file's extension (or a `format` that agrees with it); any other ending is refused, never written as PNG. `exportPixels`: a script's pixels written as given (.png .jpg .webp .tif), never premultiplied |
 | `layerAction.ts` | graph_action `layerAction`: an Image node's layer edit by the board's own LayerAction (`GraphCommandBridge.imageLayerAction`), checked first (the layer exists, the mode, a Merge Down that would change the picture) and answered with the undo steps it made |
-| `frameMembers.ts` | `frameMembersOf`: a Frame node's members in `get_graph`, frame-local boxes from the annotations (re-exported by `createContext.ts`) |
+| `frameMembers.ts` | `frameMembersOf`: a Frame node's members in `magerie://window/{windowId}/graph`, frame-local boxes from the annotations (re-exported by `createContext.ts`) |
 | `pictureBoard.ts` | `picture_board`: framing (`nodeBounds`), the headless-only rule and `pictureBoardTool` |
 | `bakeMaps.ts` | A Mesh node's bake maps as numbers (`bakeMeshMaps`: the Bake node's kernels on the node's mesh, read back as float32s, freed before it answers) and a PNG from straight RGBA bytes (`pngFromRGBA`), for a script that paints by rule |
 | `pictureSheet.ts` | `picture_sheet`: the cells drawn by `drawMesh` (pictureMesh.ts) or, for a node that is no mesh, its picture fitted into the cell (`SheetBoard`: what the sheet reads from the board, a drawing rendered and released after), laid on one texture with their labels (`renderTextToTexture`), encoded once. |
 | `searchNodes.ts` | `search_nodes`: the registry filtered by words, category and port types, each node with its ports, params and buttons (`searchNodeCatalog`) |
 | `pictureMesh.ts` | `picture` of a Mesh node: the named views (`MESH_VIEWS`, the view cube's angles, and `uv`, the UV layout) or a camera, `wire` and `checker` (`MeshPictureLook`), the mesh drawn by `magerie.mesh.render` and encoded as PNG; a read |
 | `pixelsRead.ts` | `pixels()` for a script (design v2 section 2): a node's picture as straight RGBA8, read natively by `magerie.gpu.readStraightRGBA8` (which borrows the texture): an image output, a renderer2d drawing at its clock, or a Mesh node drawn by `drawMesh`. `size` scales down only, at most 4096 a side, and `maxBytes` (half a capped run's room) refuses with the size that fits. A read |
-| `runScript.ts`, `scriptPrelude.ts` | `run_script`: the host that answers a build script's calls (the short tool list, resource reads, the nodes at the person's level, console, node placement), the limits, the error's line (`scriptFrame`), the result; and the JS text that builds the script's names inside its own context. A read of a node a JavaScript node feeds presses that node's Run first when it never ran or the script made or changed it (`codeRun.ts` `runCodeFor`), and an empty output's refusal names the node that has not run and the press that runs it (`whyEmpty`, in `picture`, `pixels` and `export_image` too). `scriptOps.ts`: `magerie.ops` / `magerie.generators`, the JavaScript node's calls (nodes/scriptapi) spelled the same, each making its node with the params it named and wiring the nodes it takes. `stats(node)` (the prelude, over `pixels`) gives a picture's numbers: cover, mean colour, alpha, value quantiles, seam. Bytes cross the bridge as bytes (design v2): the prelude's `askBytes(kind, payload, bytes?)` sends an ArrayBuffer or a view as `host`'s third argument and reads `{ json, bytes }` back, which the host answers for a `withBytes` value; each way is one native copy (`ScriptRunBindings.cpp`), counted against an extension's 64 MB cap. With `SandboxSpec.writes` (an extension's run) each write is checked at its call and staged, then made only when the run succeeds. The staging folder is the run's own, under the temp folder, held by the path policy while the run lasts (`holdStagingRoot`): a temp folder under a hidden one (an app started from an agent's shell) still stages |
+| `runScript.ts`, `scriptPrelude.ts` | `run_script`: the host that answers a build script's calls (the short tool list, resource reads, the nodes at the person's level, console, node placement), the limits, the error's line (`scriptFrame`), the result; and the JS text that builds the script's names inside its own context. A read of a node a JavaScript node feeds presses that node's Run first when it never ran or the script made or changed it (`codeRun.ts` `runCodeFor`), and an empty output's refusal names the node that has not run and the press that runs it (`whyEmpty`, in `picture`, `pixels` and `export_image` too). `scriptOps.ts`: `magerie.ops` / `magerie.generators`, the JavaScript node's calls (nodes/scriptapi) spelled the same, each making its node with the params it named and wiring the nodes it takes. `stats(node)` (the prelude, over `pixels`) gives a picture's numbers: cover, mean colour, alpha, value quantiles, seam. Bytes cross the bridge as bytes (design v2): the prelude's `askBytes(kind, payload, bytes?)` sends an ArrayBuffer or a view as `host`'s third argument and reads `{ json, bytes }` back, which the host answers for a `withBytes` value; each way is one native copy (`ScriptRunBindings.cpp`), counted against an extension's 64 MB cap. With `SandboxSpec.writes` (an extension's run) each write is checked at its call and staged, then made only when the run succeeds. The staging folder is the run's own, under the temp folder, held by the path policy while the run lasts (`caller.staging`): a temp folder under a hidden one (an app started from an agent's shell) still stages |
 | `extensionTools.ts`, `extensionsGuide.ts` | The `extension_*` tools over `MCPContext.extensions()` (the `MCPExtensions` interface: this module asks, `extensions/` answers), and the guide resource |
 | `libraryTool.ts` | `library`: the Library's sources read from `mal/`, `user-library/` (`getUserLibraryDir`, the folder the singleton reads) and the root graph (`MCPContext.documentBoard()`) |
 | `undoRedoTool.ts` | `undo_redo`: steps through the shared history, each named as the board has it (`undone` / `redone`, the next `undoLabel` / `redoLabel`, #1343), optionally kept to one node |
@@ -338,7 +334,7 @@ Every action returns `{ isPlaying, time, monitors }`; `monitors` = each live Vid
 | `uiTools.ts` | UI control group (`ui_tree`, `ui_click`, ...; `getUiTools`, `mapUiArgv`), registered only when the native injection surface exists |
 | `paint.ts` | Paint orchestration: validation, settings override, canvas-px to container mapping |
 | `paintFill.ts` | Polygon fill synthesis for `paint` (`fill: true` strokes expand to outline + scan-line polylines) |
-| `resources.ts` | Resource definitions and handlers (`getAllResourceHandlers`), incl. the four `magerie://docs/*` markdown resources |
+| `resources.ts` | Resource definitions and handlers (`getAllResourceHandlers`), incl. the six `magerie://docs/*` markdown resources |
 | `sceneTool.ts` | The `scene` tool and the Scene resource: a Scene node's ops as one undo step through `MCPAppRefs.sceneOps`, and its live scene read back (`sceneContext` gives MCPContext's `editScene` and `readScene`) |
 | `personAnswers.ts` | Why an agent may not answer Recover Document in a person's window (#1254), for `recover_document` and the server's refusals |
 | `instructions.ts` | `boardInstructions`: what `initialize` returns as `instructions`: the Voice Notes line where it can run, then `BOARD_INSTRUCTIONS`, the orientation text (#618) |
@@ -352,11 +348,11 @@ Every action returns `{ isPlaying, time, monitors }`; `monitors` = each live Vid
 | `strokesFile.ts` | `loadStrokesFile`: `paint`'s `strokesFile`, strokes read from a jailed .json (agent plan item 23) |
 | `actionShape.ts` | `validateActionShape`: graph_action's per-action keys, required fields (addNode `type`), finite coordinates (addNode's optional `position`, moveNodes `positions`, duplicateNodes `offset`, #913), and "did you mean" hints for common wrong names (`nodeType` -> `type`). Runs before any handler reads a field |
 | `createContext.ts` | MCPContext factory: builds context from app refs (`MCPAppRefs`) and hooks |
-| `agentSession.ts` | `agentSession`: whether an agent started this Magerie (headless, or `magerie start --window`), and who made each history step, undo and redo, for `changes`: the input it answers (`inputDispatchOrigin`, reconciler), else whether an agent board call is open. A journal per log at module scope, so a server restart keeps it (docs/agent-edit-session.md). Also the agent sign's state (`agentWorking`, a 3 s tail only while a sign watches) and each side's own-steps redo list. Pinned by `js/tests/mcp-agent-edit-session.test.tsx`, `js/tests/agent-sign.test.tsx` |
-| `ownSteps.ts` | Own-steps undo (docs/design/agent-sign-and-own-undo.md): `ownUndo` / `ownRedo` take back the caller's own newest step (the person's Cmd+Z, the agent's `undo_redo`), out of turn when the other's steps are on top, and refuse with a short note (`ownStepNote`) when the other built on it. `ownCan` / `ownPeek` answer the Edit menu and `undo_redo`. With no journal (no agent ever called) every one is the plain walk. Pinned by `js/tests/own-steps-undo.test.tsx` |
+| `agentSession.ts` | `agentSession`: whether an agent started this Magerie (headless, or `magerie start --window`), and who made each history step, undo and redo, for `changes`: the input it answers (`inputDispatchOrigin`, reconciler), else whether an agent board call is open. A journal per log at module scope, so a server restart keeps it. Also the agent sign's state (`agentWorking`, a 3 s tail only while a sign watches) and each side's own-steps redo list. Pinned by `js/tests/mcp-agent-edit-session.test.tsx`, `js/tests/agent-sign.test.tsx` |
+| `ownSteps.ts` | Own-steps undo: `ownUndo` / `ownRedo` take back the caller's own newest step (the person's Cmd+Z, the agent's `undo_redo`), out of turn when the other's steps are on top, and refuse with a short note (`ownStepNote`) when the other built on it. `ownCan` / `ownPeek` answer the Edit menu and `undo_redo`. With no journal (no agent ever called) every one is the plain walk. Pinned by `js/tests/own-steps-undo.test.tsx` |
 | `changesTool.ts` | `changes`: the board's history after a cursor, each step by person or agent with the fields it changed (old, new), the undos and redos since, each touched mesh with its parts; `wait` holds the answer until the next step |
 | `graphDiff.ts` | `diffStep`: what one graph step changed, field by field, from the before and after graphs it keeps for undo (`Action.retainedGraphs`); Subgraph interiors with their graphPath |
-| `graphVerbs.ts` | graph_action's eleven graph verbs, decided in ONE place (`planGraphVerb`, below). Add or change a verb here, never in a path |
+| `graphVerbs.ts` | graph_action's twelve graph verbs, decided in ONE place (`planGraphVerb`, below). Add or change a verb here, never in a path |
 | `automaticPlacement.ts` | Adds without coordinates use the node's full bounds to find a spot on the visible board, clear of the board chrome and other nodes. The app supplies live view and chrome rectangles in board coordinates. When the visible board has no room, the add can use the row to the right of existing nodes |
 | `placeBeside.ts` | `import_images` with `beside` (`magerie import --beside <node>`): the new picture or video right of a node named by label or id, level with its top, clear of the rest. An agent's answer to a voice note lands beside what it answers |
 | `subgraphVerbs.ts` | graph_action's `convertToSubgraph` / `exportOpenPorts` (agent plan item 13), below |
@@ -373,7 +369,7 @@ Every action returns `{ isPlaying, time, monitors }`; `monitors` = each live Vid
 
 - **Endpoint:** `POST http://127.0.0.1:7896/mcp`.
   - Every published URL uses the address, never `localhost` (`MCP_LOOPBACK_HOST`).
-  - Listens on BOTH loopbacks, 127.0.0.1 and [::1], on its port. Why: macOS resolves `localhost` to ::1 first; an unowned [::1]:<port> would receive the bearer token of any client still holding a `localhost` URL (H1, docs/agent-access-research.md).
+  - Listens on BOTH loopbacks, 127.0.0.1 and [::1], on its port. Why: macOS resolves `localhost` to ::1 first; an unowned [::1]:<port> would receive the bearer token of any client still holding a `localhost` URL.
   - A port whose ::1 side is taken counts as taken.
 - **Protocol:** JSON-RPC 2.0 over HTTP. Requests `POST`; notifications return `202 Accepted`; session termination via `DELETE`.
 - **Session management:** each response includes an `Mcp-Session-Id` header. Sessions reset on `DELETE /mcp`.
@@ -384,13 +380,13 @@ Every action returns `{ isPlaying, time, monitors }`; `monitors` = each live Vid
   - Replaces `~/.magerie/mcp.json` as where a URL is read from. Why: that file was shared by every instance, never removed, clobbered by the last to start. `mcp.json` now keeps only the Claude Code registration memory (`registeredWith`); stale connection fields stripped on start.
   - Token: `~/.magerie/mcp-token`, one shared by every instance (item 24 kept it single: two instances side by side are the same user).
   - No MCP client auto-discovers either file: an MCP client still needs the server registered (below).
-  - An agent with a shell usually needs nothing: finds the port, and `GET /` names the `magerie` command (P1; 3 of 3 on the Mac; AGENTS.txt next to Magerie.exe on Windows; measured on main outside a Terminal node on both platforms, A4 in docs/agent-review.md).
+  - `GET /` names the `magerie` command.
 
 ### Connecting from Claude Code (zero-config, #531)
 
 **Two switches in Settings > Integrations:** **Agent Server** (on by default since D1) runs the server; **Register with Claude Code** (off by default, M1) writes Magerie into Claude Code's user config. Turn the second on: that's the whole setup.
 
-1. Server already running on port 7896 (Agent Server switch is live: no restart), falling back through the next few ports if a foreign process holds it.
+1. Server already running on port 7896 (Agent Server switch is live: no restart), falling back through the next few ports if another process holds it. Held by a Magerie on its way out (a crash), the server moves to 7896 once that one is gone, within a minute and only while no client has reached it.
 2. Magerie self-registers with Claude Code at **user scope**: `claude mcp remove` + `claude mcp add-json magerie --scope user ...` via a narrow native binding (`magerie.mcp.registerClaudeCode`). JS supplies only the port; CLI resolution, argv, config JSON all built natively (`src/core/os/README.md`: why no generic exec binding exists).
 3. Registered config contains **no secret**.
    - Points Claude Code at `~/.magerie/mcp-auth-helper.sh` (`.cmd` on Windows) via `headersHelper`. Claude Code runs it fresh on every connection (re-runs on 401); script emits the Authorization header from the `~/.magerie/mcp-token` side-file (0600).
@@ -401,8 +397,8 @@ Every action returns `{ isPlaying, time, monitors }`; `monitors` = each live Vid
    - CLI runs only when a registration is known; one Claude CLI job at a time (a remove racing a re-register on the multi-worker task queue could land in either order).
    - Pinned by `js/tests/agent-access-settings.test.tsx`.
 5. The Mac app menu's **Connect Claude Code to Magerie** / **Disconnect Claude Code from Magerie** write the same setting (`js/src/app/AgentConnect.tsx`), so the menu and Settings are two doors to one switch; the card names the URL it added or says it removed it.
-   - Only Magerie's own entry is touched (Codex review high 1): exactly `{type: "http", url: <loopback>/mcp, headersHelper: <this agent dir's helper>}`. Before each `claude mcp remove`, the native worker reads `~/.claude.json` again and goes on only while the entry is still that one (`StillOurs`); a person's entry, or one changed since, is named and left. A rollback that cannot put the old entry back says so, with the `claude mcp add-json` command that does.
-   - **The window left** (re-review high 1): from that last read through the Claude CLI's own read-modify-write of `~/.claude.json`. The CLI removes by name, so an entry the person writes in that window (after Magerie's read, before the CLI reads) is removed with it. Closing it needs the CLI's cooperation (a compare on remove), which it does not offer.
+   - Only Magerie's own entry is touched: exactly `{type: "http", url: <loopback>/mcp, headersHelper: <this agent dir's helper>}`. Before each `claude mcp remove`, the native worker reads `~/.claude.json` again and goes on only while the entry is still that one (`StillOurs`); a person's entry, or one changed since, is named and left. A rollback that cannot put the old entry back says so, with the `claude mcp add-json` command that does.
+   - **The window left**: from that last read through the Claude CLI's own read-modify-write of `~/.claude.json`. The CLI removes by name, so an entry the person writes in that window (after Magerie's read, before the CLI reads) is removed with it. Closing it needs the CLI's cooperation (a compare on remove), which it does not offer.
 6. A launch with `MAGERIE_MCP_PORT` (the developer override) never registers or removes: the entry is per machine, and that launch's port dies with it. The Claude Code row and the menu card say "Off for this launch: MAGERIE_MCP_PORT is set. Start Magerie without it to connect."
 
 After toggling:
@@ -416,7 +412,6 @@ Manual fallback (no CLI, or a client without `headersHelper`): token in `~/.mage
 **`GET /`** (no auth, behind origin / host gates, no secrets) answers in plain text: what the server is, which app answered (`This is the agent server of Magerie 0.1.31 (pid 4242)`; item 24), the `magerie` command by full path, the MCP header helper.
 
 - `401` and `404` carry the same text as `help`.
-- Why (P1, docs/agent-access-research.md): cold agents not told about the command found the port with `lsof` and probed `/` first.
 - `~/.magerie/README` says the same where an agent hunting for the token lands.
 
 Also serves `GET /.well-known/mcp/server-card.json` (SEP-1649 draft server card, metadata only, no auth): discovery-capable clients find the endpoint automatically as the ecosystem adopts it.
@@ -433,7 +428,7 @@ Also serves `GET /.well-known/mcp/server-card.json` (SEP-1649 draft server card,
 - Images described, not dumped (`picture -o` or `export_image` for pixels); `read_output`'s text leaves its base64 out (the image block carries it).
 - One story everywhere (the Handbook, `magerie help`, the Terminal banner, this file): ask your agent and it finds Magerie; from a shell, `magerie help`; an MCP client connects by registering (Settings > Integrations); inside a Terminal node `magerie claude` / `magerie codex` attach it for you.
 
-**Outside a Terminal node (D2, docs/agent-access-research.md).** No `MAGERIE_MCP_URL` in its environment: the CLI reads the running app's runtime file (`~/.magerie/run/<pid>.info`, see Runtime file above):
+**Outside a Terminal node.** No `MAGERIE_MCP_URL` in its environment: the CLI reads the running app's runtime file (`~/.magerie/run/<pid>.info`, see Runtime file above):
 
 - skips a file whose pid is gone or now belongs to another program;
 - takes the server-on instance the user touched last (later of `focused` and `started`, item 24); says on stderr which one when more than one was running;
@@ -443,13 +438,13 @@ Also serves `GET /.well-known/mcp/server-card.json` (SEP-1649 draft server card,
   - running with the Agent Server off (names the switch);
   - runtime file behind the app (a `.pending` marker beside it, #857: run it again in a moment);
   - server did not answer (exit 1).
-- PowerShell launcher is the twin (`Find-Magerie`). Pinned by `js/tests/terminal-cli-discovery.test.tsx`.
+- Both launchers call `magerie-route resolve`. See `js/tests/terminal-cli-discovery.test.tsx`.
 
 **Busy, and how long a call may wait (A8, agent plan item 21).**
 
 - A native modal dialog (save prompt on close) holds the app's main thread: server accepts a connection, then says nothing.
 - Before each call both CLIs ask `GET /` with a 5 s limit; no answer = "Magerie is running but not answering ... a dialog may be open", exit 3.
-- The call itself capped at 1800 s (a paced paint or an `awaitCompletion` bake legitimately runs minutes; the Windows launcher used to give up at 300 s, the POSIX one never).
+- Both launchers wait up to 50 seconds by default (`MAGERIE_CLI_MAX_SECONDS`). Exit 75 means work continues in the app. Use `magerie --target <id> wait`.
 - `MAGERIE_CLI_BUSY_SECONDS` / `MAGERIE_CLI_MAX_SECONDS` lower either limit.
 - Non-JSON body (inline tool arguments after cmd, PowerShell or Git Bash quoting): answer names `@file` and `-`.
 - Pinned by `js/tests/terminal-cli-busy.test.tsx` and `mcp-server.test.tsx`.
@@ -457,7 +452,7 @@ Also serves `GET /.well-known/mcp/server-card.json` (SEP-1649 draft server card,
 **Inside a Terminal node, after a port change (#694).**
 
 - A shell's environment is fixed at spawn: one opened before the server moved port holds a dead `MAGERIE_MCP_URL`.
-- Shell also carries `MAGERIE_MCP_PID` (the app's pid). CLI reads that app's runtime file first, uses its live `url` and `bin`; falls back to the environment when the file is absent or says `shells=on` (`own_app` / `Use-OwnApp`).
+- `MAGERIE_MCP_PID` identifies the app that opened the shell. Both launchers use `magerie-route resolve` to select the instance.
 - Plain `server=off` = exit 3, "Agent Server is off" (A1).
 - Pinned by the same suite.
 
@@ -473,7 +468,7 @@ Also serves `GET /.well-known/mcp/server-card.json` (SEP-1649 draft server card,
   - public: accepted beside the shared `mcp-token`;
   - shell-only: the only credential; every other request, `GET /` and the server card included, gets a bare 404.
 - Runtime file says `server=off` plus `shells=on` (no port, no url): the CLI outside Magerie reports the switch as off.
-- Bundle helpers (`magerie-mcp-auth`, `.cmd`) send the shell credential when the shell carries one; `discover` / `Find-Magerie` drop it before talking to any other app.
+- The launchers use the shell credential only for the app that supplied it.
 - Flipping the switch changes mode in place (`setMCPTransportPublic`), no restart: open shells keep their port.
 - Going shell-only closes every open SSE stream (`magerie.mcp.closeSSEConnections`, #714). Why: one opened while public would otherwise keep receiving notifications. A shell's own client reconnects with its credential.
 - A port setting changed while shell-only waits (#715). Why: the file names no URL then; a moved server would strand open shells. Applies when the switch goes on (file names the live URL, which the CLI follows, #694) or when the last shell ends.
@@ -507,7 +502,7 @@ Three settings in **Settings > Integrations**:
 
 **Loopback only; on by default (D1).**
 
-- Agent Server switch turns it off, except while a Terminal node's shell runs: server then stays up shell-only, answering this app's own Terminal-node shells (their per-launch credential), a bare 404 for everyone else (A0 and agent plan item 16 in docs/agent-review.md).
+- Agent Server switch turns it off, except while a Terminal node's shell runs: server then stays up shell-only, answering this app's own Terminal-node shells (their per-launch credential), a bare 404 for everyone else.
 - Any web page the user visits can issue `fetch()` to `localhost`, so enabling it adds these guards (`transport.ts`, `HTTPServer.cpp`).
 
 Guards:
@@ -520,7 +515,7 @@ Guards:
   - write: `export_image` plus a Frame's `exportLottieButton` `args.path` (`.json`, only over an existing Lottie); Video Exporter's `exportButton` `args.path` (the container's extension, only over this exporter's own last export); `save_document`'s `filePath` (`.mage`, only over this document's own file); `picture`'s `filePath` (`.png`).
   - Rules: absolute only, known image extension, symlink-resolved; rejected on a hidden component (`~/.ssh`, `~/.aws`, `~/.magerie`, ...), a system root (`/etc`, `/usr`, `/System`, ...), or `~/Library`. A hidden component above the caller's own folder does not count: an extension reads in its folder under `~/.magerie`, and a build script reads and saves in its folder under an agent's (`~/.claude/...`); a hidden name inside the folder is refused still. A refusal names what it refused (the hidden component, the folder) and where to write instead. See `pathPolicy.ts`.
 - **Bearer auth.** Every request needs `Authorization: Bearer <token>` (constant-time check; else `401` + `WWW-Authenticate: Bearer`; only `GET /` and the server card public).
-  - Token: 24 CSPRNG bytes as 48 hex characters (anything else stored is replaced), persisted in `~/.magerie/mcp-token` across launches (R2, docs/agent-access-research.md: helper-based clients re-read it per connection; static-header clients keep working until the user rotates it).
+  - Token: 24 CSPRNG bytes as 48 hex characters (anything else stored is replaced), persisted in `~/.magerie/mcp-token` across launches (helper-based clients re-read it per connection; static-header clients keep working until the user rotates it).
   - Every file under `~/.magerie` naming or reading it written with `writeFileAtomic` at its final mode (token `0600`, helper `0755`), never in place; `~/.magerie` itself `0700` (owner + SYSTEM DACL on Windows).
   - First mint is exclusive: two first launches agree on one token.
   - A web attacker bypassing the origin gate still can't read the token file, so can't forge the header. See "Connecting from Claude Code".

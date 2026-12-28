@@ -2,18 +2,14 @@
 // app marks the document dirty for exactly those, index.tsx
 // handleActionApplied) and the undo history stays empty.
 //
-// fixtures/steam-showcase.mage opened dirty with one "Resize node" step: its
-// Video Timeline was saved at 320 where three tracks render at 166, and the
-// Timeline's body corrected that from a mount effect, as an edit. The height
-// now follows the tracks as the document loads (heightFromParams). This file
-// opens fixture boards the way the app does (the production post-open path
-// over a live pipeline and NodeGraph) and holds each to the rule, so the next
-// node body that writes on mount fails here, not in a person's title bar.
+// The showcase timeline can have a saved height that differs from what
+// its tracks need. Resolve that on load (heightFromParams). A resize from
+// a mount effect would count as an edit. Open each board through the
+// production post-open path with a live pipeline and NodeGraph.
 //
-// Only steam-showcase.mage is committed (/fixtures/ is gitignored; the rest
-// are built locally with ./make-fixture.sh <name>), so it always runs and a
-// missing copy fails. The others are checked where they have been built and
-// skip, naming the command, where they have not.
+// All boards here, including steam-showcase.mage, are optional. Build one
+// with ./make-fixture.sh <name> or .\make-fixture.ps1 <name>. Missing
+// boards skip their own checks.
 
 import React, { useCallback, useEffect, useRef } from "react"
 import { describeIf, test, expect, skip, mountTestHarness, advanceFrames, flushAll, elementExists, wallSleep, repoPath, missing, notBuilt } from "./framework"

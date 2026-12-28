@@ -15,7 +15,7 @@
 //    the recovering instance lost the recovered work.
 
 import React, { useEffect } from "react"
-import { describe, test, expect, mountTestHarness, flushAll, wallSleep } from "./framework"
+import { describe, test, expect, mountTestHarness, flushAll, wallSleep, click, pressKey, elementExists, getText } from "./framework"
 import { View } from "magerie-react"
 import {
     SessionManager,
@@ -25,6 +25,10 @@ import {
 import { createDocument, openDocumentForEdit, openRecoveredArchive, deleteDraftIfDraftPath, useSession } from "../src/document"
 import type { MagerieDocument, UseSessionResult } from "../src/document"
 import { getNodeRegistry } from "../src/nodes"
+import { ConfirmDialog } from "../src/components"
+import { useRecoveryPrompt } from "../src/app/useRecoveryPrompt"
+import type { RecoveryPrompt } from "../src/app/types"
+import { mountProductionApp } from "./test-helpers"
 
 function testRoot(): string {
     return magerie.fs.join(magerie.fs.tempDir, `magerie-session-test-${Date.now()}-${Math.floor(Math.random() * 1e9)}`)
@@ -44,7 +48,7 @@ const VIEWPORT = { x: 0, y: 0, scale: 1 }
 /** Run an instance on `rootDir` that tracks one dirty document, backs it up
  *  (with a sidecar .mage when `archive`), then dies: its lock is released and
  *  its dir stays, which is what a crash looks like to the next launch. */
-async function crashWith(rootDir: string, name: string, archive: boolean): Promise<string> {
+async function crashWith(rootDir: string, name: string, archive: boolean, filePath: string | null = null): Promise<string> {
     const mgr = new SessionManager({ autoSaveInterval: 0, rootDir })
     await mgr.initialize()
     await mgr.startSession()
@@ -62,7 +66,7 @@ async function crashWith(rootDir: string, name: string, archive: boolean): Promi
         }
         return { document: mockDocument(name), viewport: VIEWPORT, backedUpAt: new Date().toISOString(), archivePath }
     })
-    mgr.trackDocument(id, name, null, VIEWPORT, true)
+    mgr.trackDocument(id, name, filePath, VIEWPORT, true)
     await mgr._triggerAutoSaveTickForTests()
     if (!mgr.getTrackedDocuments()[0]?.backupPath) throw new Error("the crashed instance never backed up")
     mgr.dispose()
@@ -334,4 +338,302 @@ describe("a crash with two windows open: each gets a window (#955)", () => {
     test("a test run never opens a window", () => {
         expect(magerie.window.openNew()).toBe(false)
     })
+})
+
+// #1525: Windows holds a killed process's file locks a moment longer than the
+// process lives (half a second, measured). A Magerie started right after the
+// crash found the lock taken, looked once, and offered no Restore.
+describe("a crashed session whose lock is still taken (#1525)", () => {
+    const DEAD_PID = 2147483646   // no process has it, on either platform
+
+    const read = (path: string) => {
+        const r = magerie.fs.readFile(path)
+        if (!r.ok) throw new Error(`cannot read ${path}: ${r.error.message}`)
+        return r.value
+    }
+
+    /** Crash a session, move it to the folder a dead process would have left
+     *  (the name starts with its pid) and take its lock, as the dying process
+     *  still does. `claimed`: the holder is a running Magerie that offers it. */
+    async function crashedButLocked(rootDir: string, claimed: boolean) {
+        await crashWith(rootDir, "Still Locked", false)
+        const instances = magerie.fs.join(rootDir, "instances")
+        const listed = magerie.fs.readDir(instances)
+        if (!listed.ok || listed.value.length !== 1) throw new Error("expected one crashed session")
+        const old = listed.value[0].path
+        const dir = magerie.fs.join(instances, `${DEAD_PID}-1-1`)
+        const state = JSON.parse(read(magerie.fs.join(old, "session.json")))
+        const backup = magerie.fs.join(dir, "backups", state.documents[0].backupPath.split(/[\\/]/).pop())
+        magerie.fs.mkdir(magerie.fs.dirname(backup), true)
+        magerie.fs.writeFile(backup, read(state.documents[0].backupPath))
+        state.documents[0].backupPath = backup
+        magerie.fs.writeFile(magerie.fs.join(dir, "session.json"), JSON.stringify(state))
+        magerie.fs.deleteRecursive(old)
+
+        const holder = new SessionManager({ autoSaveInterval: 0, rootDir })
+        await holder.initialize()
+        expect((await holder.checkForCrash()).recoverableDocuments.map(d => d.name)).toEqual(["Still Locked"])
+        // The claim names the claimer's pid, as the claimer's own folder does.
+        const claim = magerie.fs.join(dir, "claimed")
+        expect(read(claim)).toBe(holder.getSessionDir().split(/[\\/]/).pop()!.split("-")[0])
+        if (!claimed) magerie.fs.delete(claim)
+        return { holder, dir }
+    }
+
+    /** The session hook and the question it leads to, as App has them. */
+    interface Hook { api: UseSessionResult | null; prompt: RecoveryPrompt | null; ran: string[] }
+
+    function mountHook(rootDir: string): Hook {
+        const hook: Hook = { api: null, prompt: null, ran: [] }
+        function Harness() {
+            const s = useSession({ autoSaveInterval: 0, rootDir })
+            const run = (what: string) => async () => { hook.ran.push(`${what} with ${names(hook).length} offered, ready ${s.isReady}`) }
+            hook.api = s
+            hook.prompt = useRecoveryPrompt({ session: s, recover: run("restore"), dismiss: run("dismiss") })
+            return <View testID="crash-restore-harness" />
+        }
+        mountTestHarness(<Harness />)
+        return hook
+    }
+
+    const names = (hook: Hook) => hook.api!.crashInfo?.recoverableDocuments.map(d => d.name) ?? []
+
+    test("the app asks at once, keeps an early answer, and runs it when the lock is free", async () => {
+        const rootDir = testRoot()
+        const { holder } = await crashedButLocked(rootDir, false)
+        try {
+            const hook = mountHook(rootDir)
+            // The app asks while the lock is taken, and keeps an answer.
+            await until(() => !!hook.api?.crashStillLocked, "the question")
+            expect(`shown ${hook.prompt!.show}: ${hook.prompt!.dialog.message}`).toBe("shown true: Magerie didn’t shut down cleanly. You can restore your board.")
+            await hook.prompt!.answer("restore")
+            for (let i = 0; i < 10; i++) { flushAll(); await wallSleep(5) }
+            expect(`ready ${hook.api!.isReady}, ran ${hook.ran.length}: ${hook.prompt!.dialog.message}`).toBe("ready false, ran 0: Restoring your board…")
+            holder.dispose()
+            await until(() => hook.ran.length > 0, "the kept answer")
+            for (let i = 0; i < 5; i++) { flushAll(); await wallSleep(5) }
+            expect(names(hook)).toEqual(["Still Locked"])
+            expect(hook.ran).toEqual(["restore with 1 offered, ready true"])
+            expect(hook.prompt!.dialog.waiting).toBe(true)
+        } finally {
+            mountTestHarness(<View />)
+            magerie.fs.deleteRecursive(rootDir)
+        }
+    })
+
+    test("a lock that never comes free ends the wait, and the next start offers the board", async () => {
+        const rootDir = testRoot()
+        const { holder } = await crashedButLocked(rootDir, false)
+        const next = new SessionManager({ autoSaveInterval: 0, rootDir })
+        try {
+            const hook = mountHook(rootDir)
+            await until(() => !!hook.api?.crashStillLocked, "the question")
+            await hook.prompt!.answer("dismiss")
+            expect(hook.prompt!.dialog.message).toBe("One moment…")
+            // The whole wait, on the timer clock.
+            for (let i = 0; i < 2000 && !hook.api!.isReady; i++) {
+                magerie.advanceTime(250)
+                flushAll()
+                await Promise.resolve()
+            }
+            await until(() => !!hook.api?.isReady, "the wait to end")
+            for (let i = 0; i < 5; i++) { flushAll(); await wallSleep(5) }
+            // Nothing could be offered, so nothing is thrown away.
+            expect(names(hook)).toEqual([])
+            expect(`ran ${hook.ran.length}, shown ${hook.prompt!.show}`).toBe("ran 0, shown false")
+            holder.dispose()
+            await next.initialize()
+            expect((await next.checkForCrash()).recoverableDocuments.map(d => d.name)).toEqual(["Still Locked"])
+        } finally {
+            next.dispose()
+            mountTestHarness(<View />)
+            magerie.fs.deleteRecursive(rootDir)
+        }
+    })
+
+    test("a board another running window offers is not waited for", async () => {
+        const rootDir = testRoot()
+        const { holder } = await crashedButLocked(rootDir, true)
+        const next = new SessionManager({ autoSaveInterval: 0, rootDir })
+        try {
+            await next.initialize()
+            const crash = await next.checkForCrash()
+            expect(`offered ${crash.recoverableDocuments.length}, still locked ${crash.stillLocked}`).toBe("offered 0, still locked 0")
+        } finally {
+            next.dispose()
+            holder.dispose()
+            magerie.fs.deleteRecursive(rootDir)
+        }
+    })
+})
+
+// A click beside the question, or Escape, was a Dismiss, and Dismiss deletes
+// the crashed board for good.
+describe("only its buttons answer the question after a crash", () => {
+    interface Shown { dir: string; restores: number; dismissed: number; finish: (error?: Error) => void; answer: RecoveryPrompt["answer"] }
+
+    /** A crashed session with the question over it, as App shows it. Restore
+     *  runs until `finish`; Dismiss is the session's own. */
+    async function ask(rootDir: string): Promise<Shown> {
+        await crashWith(rootDir, "Lost Work", false)
+        const listed = magerie.fs.readDir(magerie.fs.join(rootDir, "instances"))
+        if (!listed.ok || listed.value.length !== 1) throw new Error("expected one crashed session")
+        const shown: Shown = { dir: listed.value[0].path, restores: 0, dismissed: 0, finish: () => {}, answer: async () => {} }
+        function Harness() {
+            const session = useSession({ autoSaveInterval: 0, rootDir })
+            const prompt = useRecoveryPrompt({
+                session,
+                recover: () => {
+                    shown.restores++
+                    return new Promise<void>((done, fail) => { shown.finish = e => { if (e) fail(e); else done() } })
+                },
+                dismiss: async () => { shown.dismissed++; await session.dismissRecovery() },
+            })
+            shown.answer = prompt.answer
+            return (
+                <View testID="crash-restore-harness" style={{ flex: 1 }}>
+                    {prompt.show && <ConfirmDialog {...prompt.dialog} />}
+                </View>
+            )
+        }
+        mountTestHarness(<Harness />)
+        await until(() => elementExists("confirm-dialog"), "the question")
+        return shown
+    }
+
+    async function settle() { for (let i = 0; i < 5; i++) { flushAll(); await wallSleep(5) } }
+
+    function clickBeside() {
+        const r = magerie.findElementByTestId("confirm-dialog-backdrop")!.getScreenRect!()!
+        magerie.injectClick(r.x + 10, r.y + 10)
+    }
+
+    const state = (s: Shown) => `${elementExists("confirm-dialog") ? getText("confirm-dialog-title") : "no question"}, restores ${s.restores}, dismissed ${s.dismissed}, crashed board ${magerie.fs.exists(s.dir) ? "kept" : "gone"}`
+
+    async function inARoot(run: (rootDir: string) => Promise<void>) {
+        const rootDir = testRoot()
+        try {
+            await run(rootDir)
+        } finally {
+            mountTestHarness(<View />)
+            magerie.fs.deleteRecursive(rootDir)
+        }
+    }
+
+    test("a click beside it and Escape do nothing", () => inARoot(async rootDir => {
+        const s = await ask(rootDir)
+        clickBeside()
+        await settle()
+        expect(state(s)).toBe("Recover Document?, restores 0, dismissed 0, crashed board kept")
+        pressKey("Escape", "Escape")
+        await settle()
+        expect(state(s)).toBe("Recover Document?, restores 0, dismissed 0, crashed board kept")
+    }))
+
+    test("Dismiss asks once more before it deletes the board", () => inARoot(async rootDir => {
+        const s = await ask(rootDir)
+        click("confirm-dialog-cancel")
+        await settle()
+        expect(state(s)).toBe("Delete the unsaved work?, restores 0, dismissed 0, crashed board kept")
+        expect(getText("confirm-dialog-message")).toBe("Magerie can’t restore Lost Work after this.")
+        clickBeside()
+        pressKey("Escape", "Escape")
+        await settle()
+        expect(state(s)).toBe("Delete the unsaved work?, restores 0, dismissed 0, crashed board kept")
+        // Enter is the way back, never the way out.
+        pressKey("Enter", "Enter")
+        await settle()
+        expect(state(s)).toBe("Recover Document?, restores 0, dismissed 0, crashed board kept")
+        click("confirm-dialog-cancel")
+        await settle()
+        click("confirm-dialog-confirm")
+        await until(() => !elementExists("confirm-dialog"), "the dismissal")
+        expect(state(s)).toBe("no question, restores 0, dismissed 1, crashed board gone")
+    }))
+
+    test("once Restore is pressed, nothing else answers", () => inARoot(async rootDir => {
+        const s = await ask(rootDir)
+        click("confirm-dialog-confirm")
+        // Before the next render, and after it.
+        clickBeside()
+        await settle()
+        expect(getText("confirm-dialog-message")).toBe("Restoring your board…")
+        expect([elementExists("confirm-dialog-confirm"), elementExists("confirm-dialog-cancel")]).toEqual([false, false])
+        clickBeside()
+        pressKey("Escape", "Escape")
+        pressKey("Enter", "Enter")
+        await settle()
+        expect(state(s)).toBe("Recover Document?, restores 1, dismissed 0, crashed board kept")
+        s.finish()
+        await settle()
+        expect(state(s)).toBe("Recover Document?, restores 1, dismissed 0, crashed board kept")
+    }))
+
+    test("a Restore that fails asks again", () => inARoot(async rootDir => {
+        const s = await ask(rootDir)
+        const failed = s.answer("restore").then(() => "fine", (e: Error) => e.message)
+        await settle()
+        s.finish(new Error("disk full"))
+        expect(await failed).toBe("disk full")
+        await settle()
+        expect(getText("confirm-dialog-message")).toBe("Magerie didn’t shut down cleanly. You can restore Lost Work.")
+        expect(elementExists("confirm-dialog-confirm")).toBe(true)
+    }))
+})
+
+// Two windows can wait for one crash. The one that gets the board says so at
+// once with the file's owner file, or the other opens the old file beside it.
+describe("a crashed board's file belongs to the window that asks about it (#1525)", () => {
+    const holds = (path: string) => magerie.document!._ownersForTests().held.includes(path)
+
+    async function appAfterCrash(body: (path: string) => Promise<void>, launchedWithIt = false): Promise<void> {
+        const path = magerie.fs.join(magerie.fs.tempDir, `crashed-owner-${Date.now()}-${Math.floor(Math.random() * 1e6)}.mage`)
+        const saved = createDocument(path, "Lost Work")
+        if (!saved.ok) throw new Error(saved.error.message)
+        saved.value.save()
+        saved.value.close()
+        await crashWith(magerie.session!._defaultRootForTests(true), "Lost Work", true, path)
+        try {
+            mountProductionApp(launchedWithIt ? { document: path } : {})
+            await until(() => elementExists("confirm-dialog"), "the question")
+            await body(path)
+        } finally {
+            mountTestHarness(<></>)
+            await until(() => magerie.document!._ownersForTests().claiming.length === 0, "the claims")
+            magerie.document!.releaseOwner(path)
+            magerie.fs.delete(path)
+        }
+    }
+
+    async function dismiss(): Promise<void> {
+        click("confirm-dialog-cancel")
+        await until(() => getText("confirm-dialog-title") === "Delete the unsaved work?", "the second question")
+        click("confirm-dialog-confirm")
+        await until(() => !elementExists("confirm-dialog"), "the dismissal")
+    }
+
+    test("from the question on, and after Restore", () => appAfterCrash(async path => {
+        expect(getText("confirm-dialog-title")).toBe("Recover Document?")
+        await until(() => holds(path), "the claim while the question is up")
+        click("confirm-dialog-confirm")
+        await until(() => !elementExists("confirm-dialog"), "the restore")
+        await wallSleep(100)
+        flushAll()
+        expect([holds(path), elementExists("confirm-dialog")]).toEqual([true, false])
+    }))
+
+    test("Dismiss lets it go", () => appAfterCrash(async path => {
+        await until(() => holds(path), "the claim while the question is up")
+        await dismiss()
+        await until(() => !holds(path), "the release")
+        expect(magerie.fs.exists(magerie.document!.ownerFilePath(path))).toBe(false)
+    }))
+
+    test("Dismiss in a window started with that file opens it, still its own", () => appAfterCrash(async path => {
+        await dismiss()
+        await until(() => getText("titlebar-document-name").includes("crashed-owner") || holds(path), "the open")
+        await wallSleep(200)
+        flushAll()
+        expect([holds(path), magerie.fs.exists(magerie.document!.ownerFilePath(path)), elementExists("confirm-dialog")]).toEqual([true, true, false])
+    }, true))
 })

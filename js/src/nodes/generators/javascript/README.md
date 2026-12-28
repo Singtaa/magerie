@@ -95,7 +95,7 @@ without running the code):
 ```
 
 - `//@input` types: `image | frames | float | vec2 | vec3 | vec4 | color`. A `frames` input is an `imageArray` port (a Flipbook's Frames): its value is the list (`count`, `width`, `height`, `holds`, `revision`) and `frame(i)`, which decodes one saved frame on demand and releases it on a microtask after the call that read it, so a recorded draw still has it when Renderer2D replays (`framesBinding` in `executor.ts`). Pinned by `js/tests/javascript-node-frames.test.tsx`.
-- `//@output` types: the input types plus `renderer2d` and `text` (a numeric output is `float`, not `number`).
+- `//@output` types are `renderer2d | image | float | vec2 | vec3 | vec4 | color | text`. Use `frames` only for inputs.
 - A `renderer2d` output takes an optional inline render size
   (`//@output renderer2d preview 800x600`); omit it to fall back to the default
   (480x360). The size is per output, so multiple `renderer2d` outputs can each

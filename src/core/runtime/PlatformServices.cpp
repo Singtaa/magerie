@@ -30,7 +30,7 @@ thread_local bool t_hiddenForTests = false;
 
 void InstallPlatformServices(const PlatformServices& services) {
     if (g_installed.load(std::memory_order_acquire)) FailLoudly("InstallPlatformServices called twice");
-    if (!services.fileSystem || !services.updater || !services.dialogs || !services.inference || !services.clipboard || !services.webpage || !services.speech ||
+    if (!services.fileSystem || !services.updater || !services.dialogs || !services.inference || !services.clipboard || !services.webpage || !services.speech || !services.voiceWindow ||
         !services.createVideoEngine || !services.createTerminalEngine) {
         FailLoudly("InstallPlatformServices: every service must be set (a Null updater or inference runtime is an explicit choice)");
     }

@@ -187,8 +187,7 @@ ref on the same bytes, nothing hashed or copied. An Image layer that still shows
 the picture it was imported from is saved this way, so a dropped picture is
 stored once, not once as the import and again as a re-encoded layer.
 `AliasBlob(id, type, hash)` does the same by the blob's SHA-256: a timelapse
-segment whose bytes are a picture the document already holds is saved this way
-(docs/archive/design/timelapse-segments-design.md).
+segment whose bytes are a picture the document already holds is saved this way.
 
 ## Transactions
 
@@ -274,7 +273,7 @@ read transaction, writes it beside the document as `.~<name>.upload-<id>`,
 flushes it to the server, checks the document is still the file this window
 last saw (SQLite's change counter, size and modified time), and renames it
 over. A document that changed meanwhile is a conflict: the working copy keeps
-the work and the person chooses. Design: `docs/working-copy-design.md`.
+the work and the person chooses.
 
 - **Two worker threads per registry:** opens (each decides there whether
   the document wants a working copy, since statfs on a share that stopped

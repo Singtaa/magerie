@@ -21,21 +21,22 @@ nodes/
 ├── generationStatus.ts   # Shared async-generation status sink (drives Generate button state)
 ├── agentSurface.ts       # findAgentButton: match a pressed key to a declared agent button (whole key)
 ├── shaderOutputFormat.ts # Output pixel format for compileAndRunShader (RGBA8 / RGBA16F / MatchInput / RGBA32F)
+├── 3d/                   # Meshes, rigs, scenes, effects, terrain, baking and modifiers
 ├── addon/                # On-device model addon nodes (bundled inpaint, known-addons registry)
-├── generators/           # Procedural generators, 22 nodes (noise, gradient, solidColor, sdfShape, sl, pattern, scatter, particles, ... - see generators/)
+├── generators/           # Procedural generators, 24 nodes (noise, gradient, solidColor, sdfShape, sl, pattern, scatter, particles, ... - see generators/)
 ├── filters/              # Single-image filters (blur, colorAdjust, levels, sharpen, transform, drop shadow, channel ops, etc.)
-├── blend/                # Multi-image compositing (blend, composite, mask, multiBlend)
-├── io/                   # Inputs and outputs (image, clipMedia, export, publish, brush, text, markdown, number, color, boolean, vectorFrame, terminal, spreadsheet, signal)
+├── blend/                # Multi-image compositing (blend, mask, multiBlend)
+├── io/                   # Inputs and outputs (image, clipMedia, export, publish, brush, text, markdown, number, color, boolean, seed, webpage, vectorFrame, terminal, spreadsheet, signal)
 ├── graph/                # Subgraph wrapper node (interiors run on native child-graph re-entry)
 ├── material/             # PBR material nodes (material output family)
 ├── materialPreview/      # Lit material, shown and wired on (Material Light folded in)
 ├── scriptapi/            # `magerie.ops` / `magerie.generators`: the node library as synchronous functions inside the JavaScript node
-└── video/                # Video domain nodes (videoProxy, audioSource, videoMonitor, videoTimeline, videoExporter, videoRender, videoTimelapse, flipbook, framesToVideo; proxyExtract.ts)
+└── video/                # Video domain nodes (video, videoProxy, audioSource, videoMonitor, videoTimeline, videoExporter, videoRender, videoTimelapse, flipbook, framesToVideo; proxyExtract.ts)
 ```
 
 `index.ts` is deliberately not a pure re-export barrel: importing it registers every category (side-effect imports), wires addon nodes (`initAddonNodes()`), registers the registry as the native shadow's schema source, and records the `nodes-registered` startup mark. Import it once, early.
 
-GPU shader helper modules (co-located, shared between sibling nodes): `_kernel.ts` (`defineFilterKernel`: one per-pixel body, MSL + HLSL emitted), `_jfaDistance.ts`, `_floodFillRegions.ts`, `_floodFillSeed.ts`, `_gaussianBlur.ts`, `_dither.ts` (ordered Bayer dither at the 8-bit store, #574). `_bitDepth.ts` is the generators' shared `Bit Depth` param (8-bit or 32-bit float output, docs/design/height-precision.md).
+GPU shader helper modules (co-located, shared between sibling nodes): `_kernel.ts` (`defineFilterKernel`: one per-pixel body, MSL + HLSL emitted), `_jfaDistance.ts`, `_floodFillRegions.ts`, `_floodFillSeed.ts`, `_gaussianBlur.ts`, `_dither.ts` (ordered Bayer dither at the 8-bit store, #574). `_bitDepth.ts` is the generators' shared `Bit Depth` param (8-bit or 32-bit float output).
 
 Edges (`_edges.ts`): an image handle can say it `tiles` (Noise with Tileable on, a whole-cell Pattern). A filter that reads neighbours takes the shared `EDGES_PARAM` (Auto / Clamp / Wrap) and resolves it with `resolveEdges`; an edges kernel (`defineFilterKernel({ edges: true })`) writes `EDGE_COORD` for its integer reads and gets a wrap variant from `forPlatform(true)`, which samples through the repeat sampler at s1. A pointwise node sets `keepsTiles: true` and the engine passes the flag on (every sized input must tile). A node that reads neighbours without an Edges param drops it. The native twin of the rule is `ResolveWrap` / `FittedInputs.tiles` in `src/core/pipeline/ExecutorRegistry.cpp`.
 
@@ -181,14 +182,15 @@ The full canonical list lives in `ParameterType` in [types.ts](./types.ts).
 
 ## Categories
 
-The canonical category list is `NODE_CATEGORIES` in [types.ts](./types.ts).
+`NODE_CATEGORIES` is defined in `js/src/node-types/constants.ts` and re-exported from [types.ts](./types.ts).
 
 | Category | Description |
 |----------|-------------|
-| `INPUT` | Source nodes (image, clipMedia, brush, color, number, boolean, text, markdown, vectorFrame, spreadsheet) |
+| `INPUT` | Source nodes (image, clipMedia, brush, color, number, boolean, text, markdown, vectorFrame, seed, spreadsheet, webpage) |
 | `GENERATORS` | Create images / values from parameters (noise, gradient, solidColor, sdfShape, etc.) |
 | `FILTERS` | Transform a single image (blur, colorAdjust, dropShadow, sharpen, transform, etc.) |
-| `BLEND` | Combine multiple images (blend, composite, mask, multiBlend) |
+| `BLEND` | Combine images (blend, mask, multiBlend) |
+| `3D` | Build and edit geometry, scenes and effects |
 | `OUTPUT` | Sink nodes (export, publish, terminal, signal) |
 
 ## Pipeline Integration
@@ -204,7 +206,7 @@ outputs = def.execute(params, context)
 ```
 
 This means:
-- **No separate executor registry** - NodeDefinition.execute() is the single source of execution logic
+- `ExecutorRegistry.cpp` registers native implementations for a subset of nodes. Other nodes run their JavaScript `execute` method.
 - **Automatic discovery** - the dispatcher finds executors via the node registry
 - **Consistent interface** - Same NodeDefinition used for UI metadata and execution
 

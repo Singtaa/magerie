@@ -1,9 +1,7 @@
 # sl
 
 Magerie's side of the shader language: OneJS SL, from the `onejs-sl` npm
-package (pinned exact in `js/package.json`). The design is
-docs/archive/design/sl-node-design.md; the package's own
-spec is OneJS `Specs/SL_PACKAGE.md`.
+package (pinned in `js/package.json`).
 
 This module is the only place in `js/src` that imports `onejs-sl`. Everything
 else (the Shader node, its editor, MCP) goes through it, so a package bump is

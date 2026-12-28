@@ -14,6 +14,8 @@ import type { TransportRequest, TransportResponse } from "../magerie"
 
 let activeServer: MCPServer | null = null
 let requestedPort = 0
+/** A request reached this server, so a client knows it by its port. */
+let requestServed = false
 let lastGoodToken = ""
 /** Public (the Agent Server switch, or the dev env port) vs shell-only: a
  *  server kept up by Terminal-node demand alone with the switch off (A0,
@@ -82,12 +84,17 @@ export function startMCPTransport(options: MCPTransportOptions): boolean {
 
     lastGoodToken = ensureToken()
     requestedPort = options.port
+    requestServed = false
 
-    const handler = createTransportHandler(server, {
+    const answer = createTransportHandler(server, {
         token: liveToken,
         isPublic: () => serverPublic,
         isShellAuthorization: (header) => magerie.mcp.isShellAuthorization(header),
     })
+    const handler: typeof answer = (request) => {
+        requestServed = true
+        return answer(request)
+    }
     // Before the bind: the runtime file the bind publishes must already say
     // whether this server is advertised.
     magerie.mcp.setAdvertised(serverPublic)
@@ -158,6 +165,12 @@ export function rotateMCPToken(): boolean {
     if (!wrote.ok) return false
     lastGoodToken = fresh
     return true
+}
+
+/** False once a client has reached the running server: moving its port would
+ *  cut that client off. */
+export function canMoveMCPTransport(): boolean {
+    return isMCPTransportRunning() && !requestServed && magerie.mcp.getSSEConnectionCount() === 0
 }
 
 export function getMCPTransportPort(): number {

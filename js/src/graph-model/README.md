@@ -21,7 +21,7 @@ The graph data model is the foundation of Magerie. By extracting it into a stand
 | Type | Description |
 |------|-------------|
 | `Port` | Input/output connector on a node |
-| `PortType` | Data type flowing through ports (`PORT_TYPES`): "image", "imageArray", "number", "vector2", "vector3", "vector4", "color", "text", "video", "renderer2d", "material", "signal", "mesh", "skeleton", "any" |
+| `PortType` | Data type flowing through ports (`PORT_TYPES`): "image", "imageArray", "number", "vector2", "vector3", "vector4", "color", "text", "video", "renderer2d", "material", "signal", "mesh", "skeleton", "effect", "path", "table", "any" |
 | `PortFamily` | Broad type category for visual grouping: "numeric", "image", "frames", "text", "renderer2d", "material", "signal", "mesh", "any" (`color` lives in the `numeric` family, `video` in `image`, `imageArray` in `frames`, `skeleton` in `mesh`) |
 | `PortShape` | "circle" or "diamond": every type is a circle; a param-row input, which drives its row, draws a diamond |
 | `PortVisual` | Maps a port type to its visual identity: `{ family: PortFamily, shape: PortShape }` |
@@ -77,7 +77,7 @@ The numeric family (`number`, `vector2`, `vector3`, `vector4`, `color`) is fully
 | **vector4** | take x | trim zw | trim w | exact | rgba=xyzw |
 | **color** | take r | rg | rgb | rgba | exact |
 
-`image`, `imageArray`, `text`, `video`, `renderer2d`, `material`, and `signal` are isolated types - they only connect to their own type (or `any`).
+`portTakesType` also checks the receiving node. A follower accepts video on its image input. Scene accepts a skeleton or effect on a mesh input. See `resolvedPortTypes.ts`.
 
 Input ports accept at most one connection. Connecting to an occupied input auto-disconnects the old connection.
 

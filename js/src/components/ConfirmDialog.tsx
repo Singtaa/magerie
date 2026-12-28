@@ -26,6 +26,11 @@ export interface ConfirmDialogProps {
     /** Enter confirms (default); false: Enter cancels, for a confirm that
      *  should never be the reflex. */
     enterConfirms?: boolean
+    /** For a question whose way out loses work: a click beside the dialog and
+     *  Escape do nothing. */
+    buttonsOnly?: boolean
+    /** Answered, and being carried out: no buttons, and nothing answers. */
+    waiting?: boolean
     onConfirm: () => void
     onCancel: () => void
 }
@@ -39,6 +44,8 @@ export function ConfirmDialog({
     onSecondaryConfirm,
     destructive = false,
     enterConfirms = true,
+    buttonsOnly = false,
+    waiting = false,
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
@@ -53,14 +60,15 @@ export function ConfirmDialog({
         if (e.key === "Escape") {
             e.preventDefault()
             e.stopPropagation()
-            onCancel()
+            if (!buttonsOnly && !waiting) onCancel()
         } else if (e.key === "Enter") {
             e.preventDefault()
             e.stopPropagation()
+            if (waiting) return
             if (enterConfirms) onConfirm()
             else onCancel()
         }
-    }, [onConfirm, onCancel, enterConfirms])
+    }, [onConfirm, onCancel, enterConfirms, buttonsOnly, waiting])
 
     useOverlayFocus("confirm-dialog", { refreshHover: true })
     useModalKeys()
@@ -82,7 +90,7 @@ export function ConfirmDialog({
                 }}
                 onPointerDown={(e) => {
                     e.stopPropagation()
-                    onCancel()
+                    if (!buttonsOnly && !waiting) onCancel()
                 }}
             >
                 {/* Stops propagation, so the backdrop doesn't fire. */}
@@ -122,14 +130,14 @@ export function ConfirmDialog({
                             color: colors.textSecondary,
                             // Wrapping prose: reserve the descender.
                             textBoxTrim: "none",
-                            marginBottom: 24,
+                            marginBottom: waiting ? 0 : 24,
                         }}
                     >
                         {message}
                     </Text>
 
                     {/* Buttons, written in the Mac's order; Windows reverses it. */}
-                    <View
+                    {!waiting && <View
                         style={{
                             flexDirection: isWindowsPlatform() ? "row-reverse" : "row",
                             justifyContent: "center",
@@ -222,7 +230,7 @@ export function ConfirmDialog({
                                 {confirmLabel}
                             </Text>
                         </Pressable>
-                    </View>
+                    </View>}
                 </View>
             </View>
         </>

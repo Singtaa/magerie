@@ -1,6 +1,5 @@
-// The third round of ways a continuous talk could mislead an agent (docs/
-// design/voice-notes.md section 10.2h): what happens to a note as its window
-// goes from one board to another. As voice-talk-breaks.test.tsx: no mic.
+// Check which notes stay with a board when its window switches boards,
+// closes or reopens. These tests run without a microphone.
 
 import React, { useState } from "react"
 import {

@@ -1,10 +1,6 @@
 # record/: Record Mode
 
-Record Mode records a take: everything that enters the app, as data, in one
-`.mgr` file (the board at Record plus `take_*` tables). Design and phases:
-docs/design/record-mode.md. Phase 1,
-the recorder, is here; replay and export come later. Dev builds only
-(`recordAvailable()`); `CUSTOMERS_TALKS_RECORDED` (`hidden.ts`) is what would let a
+Record Mode stores a take in a `.mgr` file with the starting board and `take_*` tables. `replay.ts` plays takes and `exportVideo.ts` exports them. `hidden.ts` controls availability. `CUSTOMERS_TALKS_RECORDED` controls whether a
 customer's Mac record Voice Notes' talks.
 
 **Hidden while under test** (`hidden.ts`,

@@ -90,6 +90,7 @@ export class SessionManager {
             } : null,
             recoverableDocuments: r.recoverableDocuments.map(nativeDocToJS),
             othersToRecover: r.othersToRecover,
+            stillLocked: r.stillLocked,
         }
     }
 

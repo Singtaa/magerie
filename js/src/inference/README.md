@@ -35,7 +35,7 @@ on a background thread; the wrapper returns Promises.
 ## Scope
 
 This is the generic tensor runtime (`runtime.ts`; shapes in `types.ts`: `MLTensorInput`, `MLTensorOutput`, `MLTensorSpec`, `MLModelInfo`, and `RGBAImage`, the ops' image). Per-op pre/post-processing lives in
-`ops/` and is re-exported from `index.ts` as `upscaleImageESRGAN(modelId, rgba)`, `bgRemoveBiRefNet(modelId, rgba)`, `inpaintImage(modelId, rgba, mask)` over the `RGBAImage` shape; the three on-device `addon:*` model nodes (`nodes/addon/modelNode.ts`, `bundledInpaint.ts`) are the only app callers (plus the `examples/ai/esrgan-upscale.tsx` prototype): BiRefNet/U2Net ImageNet-normalize + sigmoid into alpha; Real-ESRGAN
+`ops/` and is re-exported from `index.ts` as `upscaleImageESRGAN(modelId, rgba)`, `bgRemoveBiRefNet(modelId, rgba)`, `inpaintImage(modelId, rgba, mask)` over the `RGBAImage` shape; the three on-device `addon:*` model nodes (`nodes/addon/modelNode.ts`, `bundledInpaint.ts`) are the only app callers: BiRefNet/U2Net ImageNet-normalize + sigmoid into alpha; Real-ESRGAN
 [0,1] NCHW + tiled x4 stitch; inpaint (`inpaint.ts`, #360) which dilates the hole,
 crops a window around the fill mask, predicts, and composites the filled region
 back with a feathered seam. The inpaint op is model-agnostic (image + mask in,

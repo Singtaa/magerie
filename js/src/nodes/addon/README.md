@@ -1,7 +1,7 @@
 # js/src/nodes/addon/
 
 Nodes contributed by **addons** (on-device AI), not statically registered like
-built-in nodes. See `docs/archive/design/addon-nodes-design.md`, #359, and #361.
+built-in nodes (#359, #361).
 
 This is the ONLY AI in the product: three on-device models (`js/src/inference`:
 CoreML `.mlpackage` on Mac, ONNX Runtime + DirectML `.onnx` on Windows via

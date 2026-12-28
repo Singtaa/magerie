@@ -45,6 +45,9 @@ concern (#315 monolith reduction).
   step in waits on, dropped when any navigation comes first; `goToLevel`
   enters at once. `updateFrameGraphs` edits a level above or aside the one
   on screen in its frame, as a rename does (#894).
+- `useRecoveryPrompt` - the Recover Document question after a crash: its
+  dialog, only answered by its buttons, Dismiss asked twice, and the answer
+  kept while the crashed app's lock is still taken (#1525)
 - `useSessionTracking` - the open document in the crash-recovery session
   (`useSession`): tracked once the session is ready, its dirty flag, path
   and name kept current.
@@ -400,7 +403,7 @@ concern (#315 monolith reduction).
   be off), the Action Bar's `SlotCommandsProvider`, load-failure cards, the
   folder grant dialog, and `AppBoardRefs.extensionsRef`, the answerer the
   `extension_*` tools reach ([extensions/README.md](../extensions/README.md)).
-- `FeedbackBridge` - the feedback card (docs/design/feedback-tool.md): one at
+- `FeedbackBridge` - the feedback card: one at
   a time, asked through `AppBoardRefs.feedbackRef` by the `feedback` tool and
   by Send Feedback… (`personDraft`); the sent and failed notifications.
 - `useAppMeshEditor` - the 3D editor's App wiring: the board's history

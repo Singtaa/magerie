@@ -15,6 +15,7 @@ import {
 } from "./session"
 import { MicFade } from "./MicFade"
 import { FirstWords } from "./FirstWords"
+import { WindowRow } from "./WindowRow"
 import { TalkFlow } from "./TalkFlow"
 import { AgentSelect, MicSelect, NO_MODEL, TalkRow, MiniBar, talkStatus, talksTo } from "./TalkPanel"
 import { VOICE_LISTEN_LINE, voiceAgentNames, voiceAgentsToGet } from "./agentSkill"
@@ -198,6 +199,8 @@ function Panel({ state }: { state: VoiceState }) {
             )}
 
             {state.unavailable === "" && <MicSelect state={state} />}
+
+            {state.unavailable === "" && <WindowRow />}
 
             {state.skillError !== "" && (
                 <BodyText testID="voice-notes-skill-error" style={{ fontSize: typography.fontSizeBase, color: overlay.titlebarText }}>{state.skillError}</BodyText>

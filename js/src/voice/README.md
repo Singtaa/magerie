@@ -8,8 +8,7 @@ goes to the agent picked, the moment the key is let go; the rest is for whoever
 watches the recording. Esc while it is held cancels. The panel shows what went
 (the words, a line for what each "this" or "here" pointed at); nothing goes on
 the board. A note pokes the agent, one of those running `magerie voice --listen` with the line
-that reads it, `magerie voice --read N` (docs/design/voice-notes.md
-sections 10.2b and 10.2d). It runs on a Mac with macOS 26, or on Windows while its speech
+that reads it, `magerie voice --read N`. It runs on a Mac with macOS 26, or on Windows while its speech
 addon is installed and on. A customer's build has it with `VOICE_NOTES_FOR_CUSTOMERS`
 (`hidden.ts`), off until the version that ships it.
 
@@ -110,8 +109,7 @@ the button.
   word takes only when nothing else came near it. Each act on a picture
   carries its spots: the part covered, 0 to 1 of the picture, its size in
   pixels, its file and a video's frame, when known.
-- `track.ts`: the track while the mic is on (docs/design/voice-notes.md
-  section 10.2g): the cursor about 20 times a second, every laser point,
+- `track.ts` records the cursor about 20 times a second, every laser point,
   each player's play, pause, seek, start and stop with its time, and a
   picture of the board at each laser release and each mark.
 - `surface.ts`: an editor open over the board (`setVoiceSurface`, the Mesh
@@ -141,6 +139,19 @@ the button.
   clearing of what a crash left (the design's 10.2l).
 - `mics.ts`: pure. The mic a hold hears, and what is said of it.
 - `hung.ts`: whether the engine still answers a hold, or hangs.
+- `window.ts` handles talking over another app's window. Until its own switch in Settings (`voiceAnyApp`) turns it on,
+  no key, no port, nothing listens. Control-Option-V picks a window once, then starts
+  and ends a talk over it (or is held). A talk is a hold of session.ts whose acts, track
+  and pictures are the window's (`WindowTake` in types.ts). One Magerie window has it at a
+  time: the one last used. Native: `magerie.voice.window` (VoiceWindow.h).
+- `windowStill.ts`: a stroke's still of that window, ringed, and what the ring went round
+  at twice its size.
+- `link.ts`: the App Link's protocol (docs/design/app-link.md) over
+  `magerie.voice.link` (src/core/link/), on only with the switch: the handshake, the
+  token, consent once per app or origin, `record` to the app over the window talked over,
+  the clock, asks under the laser and a resting pointer, each app's events beside the
+  note; and the browser extension's toolbar channel (browser-extension/).
+- `WindowRow.tsx`: the panel's line for it.
 - `names.ts`: the names the engine is asked to hear as written: Magerie's
   own, then the person's, one a line in `~/.magerie/voice-words.txt`
   (`magerie.fs.agentDir`), read as a talk begins (the design's 6.3).

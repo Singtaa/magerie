@@ -34,7 +34,7 @@ here. Read the section that fits before you change something.
 | `WindowsCloseFlow.{cpp,h}` | Save-on-close by hand (#330): a dirty document's close asks Save / Don't Save / Cancel and closes once the Save completes; a dirty session end is vetoed with a shutdown-block reason (#331) |
 | `WindowsDialogProvider.cpp` | `MessageBoxW`, `IFileOpenDialog` / `IFileSaveDialog`, `ShellExecuteW` |
 | `WindowsEyedropper.{cpp,h}` | The screen colour sampler behind `ShowEyedropper`: a layered overlay over the virtual desktop takes the click, a loupe follows the cursor, `BitBlt` off the screen DC reads the pixel |
-| `WindowsHeadlessHost.{cpp,h}` | `--headless` outside `--test`: the App with no HWND on `D2DRenderer`'s offscreen target, the Mac host's pass and clock on thread messages, the named quit event `Local\MagerieQuit-<pid>` (the launcher's `stop`) and Ctrl+C / console close as a clean quit (docs/design/headless.md section 4). Under `--parent-pipe`, stdin is the launcher's pipe, read on a thread of its own from before the App starts: EOF quits, a quit not finished 15 s later ends the process, and a `detach` line ends the watch (section 12) |
+| `WindowsHeadlessHost.{cpp,h}` | `--headless` outside `--test`: the App with no HWND on `D2DRenderer`'s offscreen target, the Mac host's pass and clock on thread messages, the named quit event `Local\MagerieQuit-<pid>` (the launcher's `stop`) and Ctrl+C / console close as a clean quit. Under `--parent-pipe`, stdin is the launcher's pipe, read on a thread of its own from before the App starts: EOF quits, a quit not finished 15 s later ends the process, and a `detach` line ends the watch (section 12) |
 | `WindowsFrameLoop.{cpp,h}` | The main loop: frames only for drawing, paced on the DWM vblank grid behind the frame-latency waitable; the vsync source and the display's sleep and wake; the timer clock with no vsync; the wake event; `MAGERIE_FRAME_LOG` / `FRAME_DIAG` / `PRESENT_LOG` |
 | `WindowsKeyboard.{cpp,h}` | The keyboard into the app: key and `WM_CHAR` messages to one `KeyboardEvent` per keystroke (#767), IMM32 composition into `TextInputElement` (#168), the fixed File / debug chords (the File ones are the native menu command list, #922 H9), held keys released on focus loss |
 | `WindowsPointer.{cpp,h}` | Pointer input into the app: the mouse (device-rate trail #395, wheel scroll-else-zoom), Windows Ink pens through `WM_POINTER*` (#397), Wintab pens (#898), in-stroke spike rejection (#564), the mouse swallowed while a pen is down, and the fake pen the suite drives |
@@ -101,14 +101,11 @@ DIP (logical) coordinates. `WM_DPICHANGED` triggers a reflow and refreshes
 the window icon.
 
 ### Message Loop
-A polling loop (`PeekMessage` + always-call `App::Update()`). `Sleep(1)` to
-avoid spinning (needs `timeBeginPeriod`, or it sleeps ~15.6 ms). Hot-reload
-check fires every ~60 frames.
+`WinMain.cpp` starts `RunFrameLoop` in `WindowsFrameLoop.cpp`. It processes messages and waits on `MsgWaitForMultipleObjectsEx` when idle. `App::MaybeCheckHotReload` checks for file changes at most once per second and defers checks during capture.
 
 ### MainThreadQueue Drain
-`MainThreadQueue::Drain()` runs once per loop tick before `App::Update()` so
-worker-thread callbacks (HTTP completions, WebSocket events) reach the main
-thread before any state-dependent work runs in this frame.
+
+The frame loop drains queued callbacks before update. `App::Update` and `App::Service` also call `MainThreadQueue::Drain()`.
 
 ### Test Mode
 - `--test` flag parsed via `TestConfig::Parse`.
@@ -153,5 +150,5 @@ Pattern, mirroring the existing files:
 4. Add the Windows source to `PLATFORM_SOURCES` in `CMakeLists.txt`.
 5. Link any new Win32 libs in the Windows `target_link_libraries` block.
 6. If async, marshal callbacks back to the main thread via
-   `magerie::MainThreadQueue::Post`. `WinMain.cpp` calls `Drain()` each tick.
+   `magerie::MainThreadQueue::Post`.
 7. Add a kernel-parity fixture if it touches pixels (`js/tests/kernel-parity.test.tsx`).

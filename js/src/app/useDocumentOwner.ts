@@ -117,11 +117,25 @@ export function useDocumentOwner(filePath: string | null): UseDocumentOwnerResul
         return true
     }, [ask])
 
-    const abandonClaim = useCallback((path: string) => {
+    // Nobody is asked: held by another window, it stays unclaimed, and the
+    // restore's own path change tells the person.
+    const claimForRestore = useCallback(async (path: string): Promise<void> => {
+        const claim = await claimNative(path, false)
+        if (!claim || claim.outcome === "held") return
+        heldBeforeRef.current.set(path, claim.alreadyHeld)
+        warnUnavailable(path, claim)
+        claimedRef.current.add(path)
+    }, [])
+
+    const abandonClaim = useCallback(async (path: string): Promise<void> => {
         const heldBefore = heldBeforeRef.current.get(path) ?? false
         heldBeforeRef.current.delete(path)
         claimedRef.current.delete(path)
-        if (!heldBefore && path !== filePathRef.current) magerie.document?.releaseOwner?.(path)
+        const api = typeof magerie !== "undefined" ? magerie.document : undefined
+        if (heldBefore || path === filePathRef.current || !api?.releaseOwner) return
+        // Release and claim run on workers: a claim of the same path sent
+        // before the release is done can lose its new owner file to it.
+        await new Promise<void>(resolve => api.releaseOwner(path, () => resolve()))
     }, [])
 
     // The app's path moved: the old one's owner file goes, the new one's is
@@ -169,5 +183,5 @@ export function useDocumentOwner(filePath: string | null): UseDocumentOwnerResul
         return () => api.onOwnerLost(null)
     }, [tell])
 
-    return { claimDocument, abandonClaim, prompt }
+    return { claimDocument, claimForRestore, abandonClaim, prompt }
 }

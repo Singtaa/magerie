@@ -21,8 +21,8 @@ Represents a brush configuration as a node in the graph. The brush's display nam
 - **Shape**: `rotation`, `rotationFollowStroke`, `rotationScatter`, `rotationRandomized`, `count`, `countJitter`, `roundness`, `flipX`, `flipY`
 - **Stroke**: `spacing`, `spacingJitter`, `jitterLateral`, `jitterLinear`, `fallOff`
 - **Taper**: `taperStartLength`, `taperEndLength`, `taperSize`, `taperOpacity`, `taperPressure`, `taperTip`
-- **Rendering**: `renderingMode` (Light/Uniform/Intense/Heavy Glaze, Uniform/Intense Blending), `wetEdges` (the dried-wash outline: distance-based rim, renders live over the dab window), `burntEdges`, `burntEdgesBlendMode`, `wetBlur` (burn + wash blur apply at lift only; see docs/archive/design/wet-mix-design.md)
-- **Wet Mix**: `pull`, `dilution`, `charge`, `wetMixBlur`, `wetMixBlurJitter`, `wetnessJitter`, `grade`. Magerie's own model (docs/archive/design/wet-mix-design.md): Pull drags paint per pixel on a live copy of the layer, Charge is paint LOADED (1 = never runs dry), a dry brush keeps pulling. Pull or Blur above zero takes the native wet path (`BrushStampWet`).
+- **Rendering**: `renderingMode` (Light/Uniform/Intense/Heavy Glaze, Uniform/Intense Blending), `wetEdges` (the dried-wash outline: distance-based rim, renders live over the dab window), `burntEdges`, `burntEdgesBlendMode`, `wetBlur` (burn + wash blur apply at lift only)
+- **Wet Mix**: `pull`, `dilution`, `charge`, `wetMixBlur`, `wetMixBlurJitter`, `wetnessJitter`, `grade`. Magerie's own model: Pull drags paint per pixel on a live copy of the layer, Charge is paint LOADED (1 = never runs dry), a dry brush keeps pulling. Pull or Blur above zero takes the native wet path (`BrushStampWet`).
 - **Grain**: `grainMode` (moving / texturized), `grainDepth`, `grainScale`
 - **Pen**: `tiltAngle`, `tiltSize`, `tiltOpacity`, `tiltGradation`, `tiltRoundness`, `rotationFollowTilt`
 
@@ -37,7 +37,7 @@ The node body has two UI modes (`params.uiMode`, persisted; see `js/src/brush-si
 
 Node-only bookkeeping params: `uiMode`, `simpleCategory`, `simpleMacros`: all in `PERSISTENCE_ONLY_BRUSH_PARAMS`, all stripped by `brushNodeToPreset` (like the preview cache fields).
 
-`definition.ts` is the source of truth for defaults and ranges (schema defaults mirror `createDefaultBrushDefinition()`; `getDefaultParams()` returns the Pencil Simple-mode recipe, `BRUSH_CATEGORIES[0]`). `paramsVersion: 18` with migrations covering the v1 to v2 collapse of dynamic flags into min/max sliders, the v8 BrushDefinition unification (#248), the subsequent Shape / Taper / Grain / Pen additions, the v17 Simple-mode split (fresh = simple, migrated = advanced), and the v18 Wet Mix redo (Attack dropped, Charge re-semanticized; `getMigrationDefaults()` returns the neutral params so older nodes are not re-tuned to the Pencil preset).
+`definition.ts` is the source of truth for defaults and ranges (schema defaults mirror `createDefaultBrushDefinition()`; `getDefaultParams()` returns the Pencil Simple-mode recipe, `BRUSH_CATEGORIES[0]`). `paramsVersion: 19` with migrations covering the v1 to v2 collapse of dynamic flags into min/max sliders, the v8 BrushDefinition unification (#248), the subsequent Shape / Taper / Grain / Pen additions, the v17 Simple-mode split (fresh = simple, migrated = advanced), and the v18 Wet Mix redo (Attack dropped, Charge re-semanticized; `getMigrationDefaults()` returns the neutral params so older nodes are not re-tuned to the Pencil preset).
 
 ## Dependencies
 

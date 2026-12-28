@@ -17,7 +17,7 @@ Process-level foundation utilities: the main loop, the user's data dirs, test co
 SQLite-backed BlobStore for the `.mage` document format. Vendors the SQLite amalgamation and provides content-addressed blob storage (SHA-256 dedup + refcount GC) with transactional saves backed by SQLite's rollback journal (DELETE mode, so no persistent `-wal` / `-shm` sidecars next to the user's file).
 
 ### `elements/`
-UI element classes (Element, BoxElement, GridElement, RulerElement, PixelGridElement, TextElement, TextInputElement, PathElement, ImageElement, IconElement, TerminalElement) that form the visual tree.
+UI element classes (Element, BoxElement, GridElement, RulerElement, PixelGridElement, TextElement, TextInputElement, PathElement, ImageElement, IconElement, TerminalElement, SpreadsheetElement, MeshViewElement, KeyBandElement) that form the visual tree.
 
 ### `fs/`
 File system bindings for native file operations.
@@ -70,11 +70,26 @@ Native stamping, layer store, and per-node paint undo backing the brush pipeline
 ### `clipboard/`
 Cross-platform clipboard interface (text + image read/write).
 
+### `codexconfig/`
+Magerie's entry in Codex's `config.toml` (Connect Codex to Magerie).
+
 ### `crypto/`
 Vendored TweetNaCl Ed25519 signature verification for the addon registry signing gate (#364).
 
+### `effect/`
+The Effect node's engine: the model (emitters, a light), its deterministic simulation, the ops and the dump.
+
 ### `graph/`
 `GraphCore` node/connection model: the native authority for graph topology.
+
+### `json/`
+The core's one JSON reader: strict RFC 8259, depth limit, UTF-8 validation (#819).
+
+### `link/`
+The App Link's listener: loopback sockets through which another app tells Magerie what is going on in it while a voice note records over its window.
+
+### `mesh/`
+The Mesh node's engine: the polygon mesh, its ops, undo, bytes and hash, rigs and clips, and the draw list the renderer gets.
 
 ### `os/`
 What the core asks the OS for directly (`Process.h`, `Socket.h`, `Spawn.h`), with a `posix/` and a `windows/` body CMake picks, so no core file writes a platform `#if` for them (#926 A13).
@@ -88,6 +103,12 @@ Tells the OS what kind of work Magerie is doing: an agent request holds App Nap 
 ### `progress/`
 Progress reporting plumbing for long-running tasks.
 
+### `record/`
+Record Mode's recorder: one `.mgr` file per take, and its video export.
+
+### `scene/`
+The Scene node's engine: placed sources, looks, lights, effects, clips, keys, the ops and the `.mscene` file.
+
 ### `session/`
 Native `SessionManager` (`magerie.session.*`): lock file, worker-thread autosave timer, backup retention, crash detection and recovery.
 
@@ -96,6 +117,9 @@ Persisted application settings (`Settings.h` / `Settings.cpp`).
 
 ### `sheet/`
 The Spreadsheet node's engine (#1088): `SheetEngine`, one workbook over IronCalc (a Rust static library in `sheet/engine/`, behind the C ABI in `engine/include/magerie_sheet.h`), and `SheetRegistry`, the live workbooks by id. Bound as `magerie.sheet.*`.
+
+### `stroke/`
+The native stroke engine (#770): pointer samples to dabs, and the router that sends each dab to the canvases under it.
 
 ### `terminal/`
 PTY-backed shell sessions for the Terminal node (#561): `TerminalEngine` shape, `Pty.h` platform PTY abstraction (forkpty on macOS, ConPTY on Windows), vendored libvterm parser.
@@ -106,10 +130,20 @@ Auto-update integration (`IUpdater`): Sparkle on macOS, Velopack on Windows, `Nu
 ### `video/`
 Platform-abstracted video engine behind `IVideoEngine`: consumes JSON composition descriptors (contract in `js/src/video/types.ts`), produces thumbnails, filmstrips, and playback sessions that repaint a registered texture each `Tick()`.
 
+### `voice/`
+Voice Notes' speech engine interface (`ISpeechEngine`: audio in, timed words out) and `IVoiceWindow`.
+
+### `webpage/`
+The Webpage node's engine: a web page rendered once to an image (`IWebpageRenderer`).
+
+### `webvideo/`
+Live official players for YouTube and Vimeo links (`IWebVideoPlayer`).
+
 ## Key Files
 
 - `Types.h` - the value types everything shares (Color, Point, Size, Rect, Mat3, Transform2D)
 - `MeshView.h` - what `IRenderer::RenderMeshView` draws: the mesh draw list, the view spec and the 3D editor's inks, plain data `core/mesh` builds (the renderer never includes the mesh module); `MeshViewLight.cpp` fills a scene light's shader block for both renderers and reads a MeshLight from JSON (`MeshSceneLightFromJson`, for the mesh bindings and the view element)
+- `MeshSpriteNoise.h`, `MeshSpriteFlame.h` - the glow sprites' built-in pictures, made on the CPU so both renderers upload the same bytes
 - `JsMath.h` - JavaScript's number semantics as QuickJS computes them (`jsmath::`: rounding, `ToInt32`, `Imul`, the out-of-line C library calls) and `Mulberry32`, for byte-exact native twins of JS (the stroke engine, Scatter's layout)
 - `Style.h` - the style vocabulary elements and the renderer share (font, flex and overflow enums, corner radii, shadow, glow, gradients); `LayoutEvent` is in `elements/LayoutEvent.h` (#926 A14)
 
@@ -121,7 +155,7 @@ App
       └── IRenderer (platform-specific)
       └── ITextEngine (platform-specific)
  └── Element tree
-      └── BoxElement, GridElement, RulerElement, PixelGridElement, TextElement, TextInputElement, PathElement, ImageElement, IconElement, TerminalElement
+      └── BoxElement, GridElement, RulerElement, PixelGridElement, TextElement, TextInputElement, PathElement, ImageElement, IconElement, TerminalElement, SpreadsheetElement, MeshViewElement, KeyBandElement
       └── Yoga nodes for layout
  └── AnimationController
       └── Spring/Timing animations

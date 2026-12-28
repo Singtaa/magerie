@@ -1167,6 +1167,12 @@
             "files": [
                 "js/tests/color-drop-exact-1392.test.tsx"
             ]
+        },
+        "app/useRecoveryPrompt": {
+            "reason": "test-only internals, not exported from app: useRecoveryPrompt",
+            "files": [
+                "js/tests/crash-restore.test.tsx"
+            ]
         }
     }
 }

@@ -7,7 +7,7 @@ Applies Gaussian blur to soften an image.
 
 ## Files
 
-- `definition.ts` - schema; GPU path is `gpu.applyBlur` (native separable kernel), CPU path is a `cloneHandle` pass-through for tests
+- `definition.ts` defines the schema and calls `gpu.applyBlur`. Tests without a GPU use a two-dimensional box blur.
 
 ## Gotchas
 

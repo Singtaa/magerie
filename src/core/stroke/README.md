@@ -1,8 +1,8 @@
 # src/core/stroke: the native stroke engine (#770)
 
-The stroke engine moving from JS to C++: the coordinator that turns pointer samples into world-space dabs (smoothing, the spacing walk, dynamics, the width catch-up, the settle, QuickShape's restamp) and the router that sends each dab to the canvases under it. Design and phases: docs/native-stroke-engine.md.
+The stroke engine moving from JS to C++: the coordinator that turns pointer samples into world-space dabs (smoothing, the spacing walk, dynamics, the width catch-up, the settle, QuickShape's restamp) and the router that sends each dab to the canvases under it.
 
-P1 is a byte-exact port of today's JS engine (`js/src/brush/StrokeCoordinator.ts`, the routing in `js/src/node-graph/hooks/usePainting.ts`), held to the dab-stream oracle's goldens (docs/dab-oracle.md). Each piece goes in behind a flag and proves against the goldens on its own.
+P1 is a byte-exact port of today's JS engine (`js/src/brush/StrokeCoordinator.ts`, the routing in `js/src/node-graph/hooks/usePainting.ts`), held to the dab-stream oracle's goldens. Each piece goes in behind a flag and proves against the goldens on its own.
 
 ## Files
 

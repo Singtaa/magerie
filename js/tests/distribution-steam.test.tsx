@@ -37,7 +37,14 @@ function openFromMenu(item: "about" | "settings"): void {
 }
 
 describe("a Steam build offers no update or magerie.com purchase (#922 M6)", () => {
-    test("About: Check for Updates on a direct build, none on Steam", () => {
+    test("About: Check for Updates on a released direct build, none on Steam or built from source", () => {
+        stubNative(magerie, "isDevBuild", true)
+        mountAs("direct")
+        openFromMenu("about")
+        expectElement("about-dialog-version").toBeVisible()
+        expect(testIdsInTree()).not.toContain("about-dialog-check-updates")
+
+        stubNative(magerie, "isDevBuild", false)
         mountAs("direct")
         openFromMenu("about")
         expectElement("about-dialog").toBeVisible()

@@ -182,6 +182,7 @@ export function NodeGraphDialogs(props: NodeGraphDialogsProps): React.ReactEleme
                         message={`Keeping this stroke discards ${stepWord} above the current cursor.`}
                         confirmLabel="Keep stroke"
                         cancelLabel="Undo stroke"
+                        buttonsOnly
                         onConfirm={onScrubConfirmKeep}
                         onCancel={onScrubConfirmUndo}
                     />

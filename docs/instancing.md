@@ -2,7 +2,7 @@
 
 Node instancing lets a single source node define data that is reused by multiple lightweight references ("instances") elsewhere in the graph. Instanceable node types: **Subgraph** and **Image**. Alt+drag one to create an instance that shares the source's data. All instances stay in sync with the source: edit the source once, every instance executes with the updated data.
 
-Alt+drag has other drop targets that are NOT instancing (`useInstanceLifecycle.ts`): a filter subgraph dropped onto an Image layer, a timeline clip, or a Frame Baker assigns it as a filter; an Image dropped onto a Frame body copies its pixels into a self-contained member (#541). **Video Proxy** / **Audio Source** and `imageOp` nodes (addon models) also enter alt-drag mode, but only as send-to-target gestures: a proxy drops a clip onto a Video Timeline, an `imageOp` node joins a Frame Baker, and a drop anywhere else is a no-op, never an instance.
+Alt+drag also assigns a filter subgraph to an Image layer or Frame Baker. Timeline drops accept media, signal graphs and transitions. Dropping an Image on a Frame copies its pixels into a member. See `useInstanceLifecycle.ts`.
 
 ## Concepts
 
@@ -16,7 +16,7 @@ Alt+drag has other drop targets that are NOT instancing (`useInstanceLifecycle.t
 
 A **source** is a node that has instances pointing at it. A node becomes a source passively: any instanceable node is a valid source, and it gets a badge counter the moment at least one instance references it. There is no explicit "mark as source" step.
 
-An **instance** is a node with `instanceOf` set to the ID of its source. It owns its own position, rotation, and its own copy of params and ports (kept in sync from the source), but it does NOT own the subgraph's internal graph: that lives on the source and is synced into the instance at runtime. Natively a Subgraph instance runs its source's child graph (the child-graph shadow links it there, #877), so an edit inside the source re-runs the source and every instance of it.
+An **instance** is a node with `instanceOf` set to the ID of its source. It owns its own position, rotation, and its own copy of params and ports (kept in sync from the source), but it does NOT own the subgraph's internal graph: that lives on the source and is synced into the instance at runtime. Natively a Subgraph instance runs its source's child graph (the child-graph shadow links it there), so an edit inside the source re-runs the source and every instance of it.
 
 ### What's shared vs independent
 
@@ -39,7 +39,7 @@ Both source and instance show a link icon in the node header:
 - **Source**: link icon in accent color plus a count badge (e.g., "3" means 3 instances exist). Rendered in `Node.tsx` header (subgraph) or as a corner overlay in `ImageNode.tsx` (image).
 - **Instance**: link icon in secondary-text color, no count.
 
-The count is computed by `instanceCountByNode` in `NodeGraph.tsx` by scanning all nodes for `instanceOf` references.
+`instanceCountByNode` counts `instanceOf` references and filter uses. See `addFilterUsageCounts` in `js/src/graph-model/instancing.ts`.
 
 ## User Operations
 
@@ -68,14 +68,11 @@ Shows a 3-button `ConfirmDialog` (`deleteConfirmDialog` state in `useInstanceLif
 - **Release instances**: call `handleReleaseInstances`. For each surviving instance (one whose source is in the delete set but the instance itself is not), clone the source's `.subgraph` data onto the instance and clear `instanceOf`. Then delete only the sources and any other selected nodes; surviving instances stay as standalone clones with their own copy of the internal graph.
 - **Delete all**: call `handleDeleteAllInstances`. Remove sources, their surviving instances, and any other selected nodes.
 
-The dialog fires when `deleteSelectedNodes` detects that any node in the delete set has entries in `instanceCountByNode` and at least one instance is NOT also in the delete set. If all instances of a source are selected alongside the source, the dialog is skipped: the user is already deleting the whole cluster.
+`maybeConfirmInstanceDelete` scans `instanceOf` links directly. It asks for confirmation when deleting a source would leave instances behind.
 
 ### Copy-paste
 
-`useClipboard.ts` handles `instanceOf` during paste:
-
-- If the source is ALSO in the pasted selection, remap `instanceOf` to the pasted source's new ID: the pasted cluster forms a self-contained source + instances.
-- If the source is NOT in the selection, keep the original `instanceOf` pointing at the still-existing source: the paste extends the original source's instance count.
+`packageNode` keeps `instanceOf` only when the selection includes the source. Pasting the pair links the new instance to the new source. Pasting the instance alone creates a standalone node.
 
 ### Enter a subgraph
 
@@ -96,7 +93,7 @@ Edits inside flow back to the source on exit, and all instances pick up the new 
 | `GraphNode.instanceOf: string` | Instance → source pointer (runtime) |
 | `GraphNode.subgraph` (sidecar) | Source's internal graph (runtime, only on sources) |
 | `DocumentNode.instanceOf` | Same as GraphNode, for persistence |
-| Pipeline instance state, key `"internalGraph"` | Per-node runtime copy of the subgraph internal graph, read by `subgraph.execute()` |
+| Pipeline state key `internalGraph` | Shared subgraph data. The native scheduler executes the child graph. The JavaScript `execute` method returns empty outputs. |
 
 Instances never carry `.subgraph`. If an instance somehow acquires one through bad state, it is ignored: the sync loop below always reads from the source.
 
@@ -119,7 +116,7 @@ For newly-added nodes (alt+drag, paste), `syncSingleNodeSharedState` runs from t
 
 ### Execution
 
-Each subgraph node (source or instance) has its interior mirrored into a native child GraphCore by `js/src/node-graph/childGraphShadow.ts`. The native scheduler re-enters that child GraphCore in place (`Pipeline::ExecuteSubgraphReentrantly`) to execute the interior; `subgraph.execute()` is reached only in provider-less contexts, where it returns empty outputs. Source and instance both hit the same native re-entry path. The only difference is where the interior graph data came from (sidecar on source node vs pushed by the sync loop on instance). The old JS `executeSubgraph` mini-scheduler was deleted in #322.
+Each subgraph node (source or instance) has its interior mirrored into a native child GraphCore by `js/src/node-graph/childGraphShadow.ts`. The native scheduler re-enters that child GraphCore in place (`Pipeline::ExecuteSubgraphReentrantly`) to execute the interior; `subgraph.execute()` is reached only in provider-less contexts, where it returns empty outputs. Source and instance both hit the same native re-entry path. The only difference is where the interior graph data came from (sidecar on source node vs pushed by the sync loop on instance).
 
 ### Port manifest sync
 
@@ -138,7 +135,7 @@ getInstanceSharedState?(sourceNode, getSourceState): Record<string, unknown>
 Implemented by subgraph (`graph/subgraph/definition.ts`) and image (`io/image/definition.ts`):
 
 - **Subgraph**: returns `{ internalGraph: sourceNode.subgraph }` or `{}` if the source has no subgraph yet.
-- **Image**: returns painting state from the source's instance state: core keys (`paintCanvasTextureId`, `canvasDataAssetId`) plus per-layer keys (`paintCanvasTextureId:<layer>`, `canvasDataAssetId:<layer>`, `filteredTextureId:<layer>`, `filterGraph:<layer>`). `snapshotTextureId` and `lastUpstreamTextureId` are deliberately NOT shared: the instance's own `executeWithUpstream` retains/releases them, and a plain state write would drain the source texture's refcount (fixed in `1fe15438`).
+- **Image**: returns painting state from the source's instance state: core keys (`paintCanvasTextureId`, `canvasDataAssetId`) plus per-layer keys (`paintCanvasTextureId:<layer>`, `canvasDataAssetId:<layer>`, `filteredTextureId:<layer>`, `filterGraph:<layer>`). `snapshotTextureId` and `lastUpstreamTextureId` are deliberately NOT shared: the instance's own `executeWithUpstream` retains/releases them, and a plain state write would drain the source texture's refcount.
 
 The `setPipelineGraph` sync loop is generic: it calls `getInstanceSharedState` for each node type that declares it. To add instancing to a new node type, implement the hook on its definition: declare what state keys to share, and the sync wiring handles the rest. No changes to the sync wiring.
 
@@ -150,7 +147,7 @@ An instance is a `DocumentNode` with `instanceOf: "<source node id>"`, stored in
 
 ### Round-trip path
 
-`instanceOf` must be preserved across every serialization boundary. Each file below handles the field:
+Document serialization preserves `instanceOf`. A clipboard package only preserves links inside the selection.
 
 | File | What it does |
 |---|---|

@@ -12,13 +12,17 @@ window management, Metal view.
 AppKit-independent code: Metal renderer, CoreText engine, and the
 `Apple*` implementations of every `src/core` platform interface
 (filesystem, clipboard, dialogs, HTTP, WebSocket, video, updater, PTY,
-CoreML inference, image encoders).
+CoreML inference, webpage renderer, image encoders).
+
+### `speech/`
+Voice Notes' speech engine in Swift, built as `libMagerieSpeech.dylib`
+([README](speech/README.md)).
 
 ## Architecture
 
 ```
 macOS App
- └── AppDelegate (NSApplicationDelegate, owns AppleUpdater / Sparkle)
+ └── AppDelegate (NSApplicationDelegate)
       └── MagerieDocument (NSDocument)
            └── MagerieWindowController
                 └── MagerieWindow (NSWindow)
@@ -30,8 +34,12 @@ macOS App
 
 ## Key Design Decisions
 
+### Process-wide services
+`main.mm` builds the updater (Sparkle), clipboard, dialogs, inference and the
+rest, and calls `InstallPlatformServices` before any window opens.
+
 ### ARC (Automatic Reference Counting)
-All Objective-C++ files use ARC. Bridge casts (`__bridge`, `__bridge_retained`) handle conversions between ObjC objects and C++ void pointers.
+All Objective-C++ files use ARC, set per file in `CMakeLists.txt`: add a new `.mm` to that list. Bridge casts (`__bridge`, `__bridge_retained`) handle conversions between ObjC objects and C++ void pointers.
 
 ### Threading
 CVDisplayLink runs on a background thread and only sets an atomic

@@ -62,8 +62,10 @@ long Receive(int sock, char* buf, size_t len);
 // The last socket error of this thread (errno / WSAGetLastError).
 int LastSocketError();
 
-// Waits up to `timeoutMs` for any of `socks[0..count)` to be readable and
-// sets readable[i]. The number readable, 0 on timeout, negative on error.
+// Waits up to `timeoutMs` for any of `socks[0..count)` to be readable (or
+// hung up: the next Receive says so) and sets readable[i]. At most
+// kMaxWaitSockets. The number readable, 0 on timeout, negative on error.
+constexpr int kMaxWaitSockets = 64;
 int WaitReadable(const int* socks, bool* readable, int count, int timeoutMs);
 
 // An IP address in network byte order; IPv4 fills the first four bytes.

@@ -27,4 +27,8 @@ export { askSpeechAddonName, SPEECH_OFF, speechAddonName, subscribeVoiceGate, vo
 export { voiceNotesHidden, voiceNotesRun, voiceNotesSwitch, useVoiceNotesSwitch, useVoiceNotesLive } from "./hidden"
 export { voiceNames } from "./names"
 export { holdLine, micInUse, micSilence, micWarning } from "./mics"
+export {
+    voiceWindowOn, voiceWindowOff, voiceWindowState, pickVoiceWindow, forgetVoiceWindow, subscribeVoiceWindow, feedVoiceWindow, voiceWindowUnavailable,
+} from "./window"
+export { voiceLinkState } from "./link"
 export { VoiceNotesPanel } from "./VoiceNotesPanel"

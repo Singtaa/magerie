@@ -2,7 +2,7 @@
 
 Painting on a 3D model: a stroke is painted in screen space with the board's
 own brush, on a canvas the size of the 3D view, and carried onto the
-picture the model wears. Design: docs/design/3d-paint-on-model.md.
+picture the model wears.
 
 ## How
 

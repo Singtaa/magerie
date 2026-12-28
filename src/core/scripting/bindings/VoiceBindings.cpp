@@ -3,10 +3,12 @@
 #include "async/MainThreadQueue.h"
 #include "fs/FileSystem.h"
 #include "os/Process.h"
+#include "link/LinkServer.h"
 #include "scripting/HeldCallback.h"
 #include "scripting/bindings/TestOnlyBindings.h"
 #include "runtime/TestConfig.h"
 #include "voice/SpeechEngine.h"
+#include "voice/VoiceWindow.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -43,6 +45,13 @@ void DropTalk(int session) {
     g_clock.held.reset();
 }
 
+struct VoiceBindingState;
+// The runtime talking over other apps' windows goes to (magerie.voice.window), and its
+// function for the events. One at a time: the app has one such key.
+VoiceBindingState* g_windowOwner = nullptr;
+std::shared_ptr<HeldCallback> g_windowEvents;
+void WindowOff();
+
 // One per runtime: the talk its script started and its notes' folders. A
 // window closes, and a script reloads, with no word to the script
 // (App::Shutdown never unmounts), and the app lives on with no window: the
@@ -53,6 +62,7 @@ struct VoiceBindingState {
     int session = 0;
     std::vector<std::string> notes;
     ~VoiceBindingState() {
+        if (g_windowOwner == this) WindowOff();
         DropNotes();
         DropTalk(session);
     }
@@ -69,6 +79,185 @@ struct VoiceBindingState {
         }
     }
 };
+
+std::string ArgString(JSContext* c, int argc, ::JSValue* argv, int i) {
+    std::string out;
+    if (i < argc && JS_IsString(argv[i])) {
+        if (const char* s = JS_ToCString(c, argv[i])) {
+            out = s;
+            JS_FreeCString(c, s);
+        }
+    }
+    return out;
+}
+
+double ArgNumber(JSContext* c, int argc, ::JSValue* argv, int i, double fallback) {
+    double v = fallback;
+    if (i < argc && JS_IsNumber(argv[i])) JS_ToFloat64(c, &v, argv[i]);
+    return v;
+}
+
+// The JSON a string needs (the error words only: what the link moves is
+// handed over as is).
+std::string Quote(const std::string& s) {
+    std::string out = "\"";
+    for (char ch : s) {
+        if (ch == '"' || ch == '\\') out.push_back('\\');
+        if (static_cast<unsigned char>(ch) >= 0x20) out.push_back(ch);
+    }
+    return out + "\"";
+}
+
+// magerie.voice.link: the App Link's sockets (link/LinkServer.h). The
+// protocol is js/src/voice/link.ts.
+JSValue MakeLinkObject(JSRuntime& runtime) {
+    auto l = runtime.NewObject();
+    l.SetProperty("start", runtime.NewFunction("start",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            auto* state = JSRuntime::FindState<VoiceLinkBindingState>(c);
+            if (!state || argc < 4 || !JS_IsFunction(c, argv[3])) return JSValue(c, JS_NewString(c, "{\"error\":\"start(dir, first, last, onEvent)\"}"));
+            state->Stop();
+            const std::string dir = ArgString(c, argc, argv, 0);
+            const int first = static_cast<int>(ArgNumber(c, argc, argv, 1, 47700));
+            const int last = static_cast<int>(ArgNumber(c, argc, argv, 2, 47709));
+            auto held = HoldJSCallback(c, JS_DupValue(c, argv[3]), "voice.link.start onEvent");
+            state->events = held;
+            std::string error;
+            state->server = LinkServer::Start(first, last, dir, [held](const LinkEvent& e) {
+                JSContext* ctx = held->Context();
+                if (!ctx) return;
+                const char* kind = e.kind == LinkEvent::Kind::Open ? "open" : e.kind == LinkEvent::Kind::Close ? "close" : "message";
+                ::JSValue args[5] = {
+                    JS_NewString(ctx, kind),
+                    JS_NewFloat64(ctx, static_cast<double>(e.conn)),
+                    JS_NewStringLen(ctx, e.text.data(), e.text.size()),
+                    JS_NewString(ctx, e.mode.c_str()),
+                    JS_NewString(ctx, e.origin.c_str()),
+                };
+                ::JSValue r = held->Call(5, args);
+                JS_FreeValue(ctx, r);
+                for (auto& a : args) JS_FreeValue(ctx, a);
+            }, &error);
+            if (!state->server) {
+                state->Stop();
+                return JSValue(c, JS_NewString(c, ("{\"error\":" + Quote(error) + "}").c_str()));
+            }
+            const std::string ok = "{\"port\":" + std::to_string(state->server->Port()) + ",\"token\":" + Quote(state->server->Token()) + "}";
+            return JSValue(c, JS_NewString(c, ok.c_str()));
+        }));
+    l.SetProperty("send", runtime.NewFunction("send",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            auto* state = JSRuntime::FindState<VoiceLinkBindingState>(c);
+            if (!state || !state->server) return JSValue(c, JS_FALSE);
+            const auto conn = static_cast<uint64_t>(ArgNumber(c, argc, argv, 0, 0));
+            return JSValue(c, JS_NewBool(c, state->server->Send(conn, ArgString(c, argc, argv, 1))));
+        }));
+    l.SetProperty("close", runtime.NewFunction("close",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            auto* state = JSRuntime::FindState<VoiceLinkBindingState>(c);
+            if (state && state->server) state->server->Close(static_cast<uint64_t>(ArgNumber(c, argc, argv, 0, 0)));
+            return JSValue(c, JS_UNDEFINED);
+        }));
+    l.SetProperty("stop", runtime.NewFunction("stop",
+        [](JSContext* c, int, ::JSValue*) -> JSValue {
+            if (auto* state = JSRuntime::FindState<VoiceLinkBindingState>(c)) state->Stop();
+            return JSValue(c, JS_UNDEFINED);
+        }));
+    return l;
+}
+
+void WindowOff() {
+    GetVoiceWindow().Off();
+    if (g_windowEvents) g_windowEvents->Release();
+    g_windowEvents.reset();
+    g_windowOwner = nullptr;
+}
+
+// magerie.voice.window: Voice Notes over another app's window (voice/VoiceWindow.h).
+JSValue MakeWindowObject(JSRuntime& runtime) {
+    auto w = runtime.NewObject();
+    w.SetProperty("availability", runtime.NewFunction("availability",
+        [](JSContext* c, int, ::JSValue*) -> JSValue {
+            return JSValue(c, JS_NewString(c, GetVoiceWindow().Availability().c_str()));
+        }));
+    w.SetProperty("on", runtime.NewFunction("on",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            if (argc < 1 || !JS_IsFunction(c, argv[0])) return JSValue(c, JS_FALSE);
+            // Never under --test: the talk key and the picker are the person's machine.
+            if (g_testConfig.testMode) return JSValue(c, JS_FALSE);
+            auto* state = JSRuntime::FindState<VoiceBindingState>(c);
+            if (!state) return JSValue(c, JS_FALSE);
+            // Another Magerie window hears the person now: it stays that one's.
+            if (g_windowOwner && g_windowOwner != state && g_clock.running) return JSValue(c, JS_FALSE);
+            auto held = HoldJSCallback(c, JS_DupValue(c, argv[0]), "voice.window.on onEvent");
+            // The one before is told, then let go (VoiceWindow.h, "taken").
+            g_windowEvents = held;
+            g_windowOwner = state;
+            bool ok = GetVoiceWindow().On([held](const std::string& json) {
+                JSContext* ctx = held->Context();
+                if (!ctx) return;
+                ::JSValue arg = JS_NewStringLen(ctx, json.data(), json.size());
+                ::JSValue r = held->Call(1, &arg);
+                JS_FreeValue(ctx, r);
+                JS_FreeValue(ctx, arg);
+            });
+            if (!ok) WindowOff();
+            return JSValue(c, JS_NewBool(c, ok));
+        }));
+    w.SetProperty("off", runtime.NewFunction("off",
+        [](JSContext* c, int, ::JSValue*) -> JSValue {
+            if (g_windowOwner && g_windowOwner == JSRuntime::FindState<VoiceBindingState>(c)) WindowOff();
+            return JSValue(c, JS_UNDEFINED);
+        }));
+    w.SetProperty("pick", runtime.NewFunction("pick",
+        [](JSContext* c, int, ::JSValue*) -> JSValue {
+            GetVoiceWindow().Pick();
+            return JSValue(c, JS_UNDEFINED);
+        }));
+    w.SetProperty("unpick", runtime.NewFunction("unpick",
+        [](JSContext* c, int, ::JSValue*) -> JSValue {
+            GetVoiceWindow().Unpick();
+            return JSValue(c, JS_UNDEFINED);
+        }));
+    w.SetProperty("startVideo", runtime.NewFunction("startVideo",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            const std::string path = ArgString(c, argc, argv, 0);
+            const int fps = static_cast<int>(ArgNumber(c, argc, argv, 1, 8));
+            return JSValue(c, JS_NewBool(c, !path.empty() && GetVoiceWindow().StartVideo(path, fps)));
+        }));
+    w.SetProperty("stopVideo", runtime.NewFunction("stopVideo",
+        [](JSContext* c, int, ::JSValue*) -> JSValue {
+            GetVoiceWindow().StopVideo();
+            return JSValue(c, JS_UNDEFINED);
+        }));
+    w.SetProperty("still", runtime.NewFunction("still",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            const std::string path = ArgString(c, argc, argv, 0);
+            const int id = static_cast<int>(ArgNumber(c, argc, argv, 1, 0));
+            return JSValue(c, JS_NewBool(c, !path.empty() && GetVoiceWindow().Still(path, id)));
+        }));
+    w.SetProperty("pill", runtime.NewFunction("pill",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            GetVoiceWindow().Pill(ArgString(c, argc, argv, 0));
+            return JSValue(c, JS_UNDEFINED);
+        }));
+    w.SetProperty("frameAt", runtime.NewFunction("frameAt",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            const std::string video = ArgString(c, argc, argv, 0);
+            const std::string png = ArgString(c, argc, argv, 2);
+            if (video.empty() || png.empty()) return JSValue(c, JS_NewString(c, "A video and a PNG path, please."));
+            return JSValue(c, JS_NewString(c, GetVoiceWindow().FrameAt(video, ArgNumber(c, argc, argv, 1, 0), png).c_str()));
+        }));
+    // A dev build's door: the person's acts fed as if made, so an agent
+    // drives the real path. Nothing in a release build.
+    w.SetProperty("feed", runtime.NewFunction("feed",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            if (!IsDevBuild()) return JSValue(c, JS_FALSE);
+            GetVoiceWindow().Feed(ArgString(c, argc, argv, 0));
+            return JSValue(c, JS_TRUE);
+        }));
+    return w;
+}
 
 std::string ReadString(JSContext* c, ::JSValue obj, const char* key) {
     ::JSValue v = JS_GetPropertyStr(c, obj, key);
@@ -96,6 +285,18 @@ ISpeechEngine& SpeechForNext() {
 }
 
 } // namespace
+
+VoiceLinkBindingState::VoiceLinkBindingState() = default;
+
+VoiceLinkBindingState::~VoiceLinkBindingState() {
+    Stop();
+}
+
+void VoiceLinkBindingState::Stop() {
+    server.reset();
+    if (events) events->Release();
+    events.reset();
+}
 
 void VoiceBindings::Register(JSRuntime& runtime, JSValue& magerieNS) {
     auto voice = runtime.NewObject();
@@ -286,6 +487,8 @@ void VoiceBindings::Register(JSRuntime& runtime, JSValue& magerieNS) {
             scratch.Shutdown();
             return JSValue(c, JS_UNDEFINED);
         }));
+    voice.SetProperty("window", MakeWindowObject(runtime));
+    voice.SetProperty("link", MakeLinkObject(runtime));
 
     magerieNS.SetProperty("voice", std::move(voice));
 }

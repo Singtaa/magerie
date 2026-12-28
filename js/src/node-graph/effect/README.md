@@ -1,6 +1,6 @@
 # node-graph/effect/
 
-The Effect node's body (docs/design/effect-node.md 2, E1b): the effect
+The Effect node's body shows the effect
 drawn over a dark ground at the body's size, with play, the time and Loop
 below it. An empty effect offers the presets instead; a preset is one undo
 step (`effectOpStep`) and starts the preview playing. A double-click (or

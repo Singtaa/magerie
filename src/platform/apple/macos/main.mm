@@ -11,6 +11,7 @@
 #include "clipboard/ClipboardTestMode.h"
 #include "platform/apple/shared/AppleWebpageRenderer.h"
 #include "platform/apple/shared/AppleSpeechEngine.h"
+#include "platform/apple/macos/AppleVoiceWindow.h"
 #include "platform/apple/shared/AppleDialogProvider.h"
 #include "platform/apple/shared/AppleForeignWindowWatch.h"
 #include "platform/apple/shared/AppleFileSystem.h"
@@ -333,6 +334,7 @@ int main(int argc, const char* argv[]) {
                                                                 : new magerie::AppleClipboard();
             services.webpage = new magerie::AppleWebpageRenderer();
             services.speech = magerie::MakeAppleSpeechEngine().release();
+            services.voiceWindow = magerie::MakeAppleVoiceWindow().release();
             services.createVideoEngine = &magerie::MakeAppleVideoEngine;
             services.createTerminalEngine = &magerie::MakePosixTerminalEngine;
             // HeadlessHost boots --export-job; AppleVideoFileWriter writes.

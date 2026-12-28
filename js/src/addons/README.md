@@ -4,7 +4,7 @@ On-device AI **Addons** system: download, verify, install, version, and GC large
 model files (Big-LaMa, U2Net, Real-ESRGAN; ids in `scripts/models.config.json`,
 mirrored in `js/src/nodes/addon/knownAddons.ts`) from Cloudflare R2 on demand,
 keeping the core binary lean. Epic: **#343**. Strategy: **#341**. Feasibility
-gate: **#347** (Mac, `docs/archive/on-device-inference-spike-2026-06-16.md`) / **#355**
+gate: **#347** (Mac) / **#355**
 (Windows, closed: ONNX Runtime + DirectML).
 
 This is the **foundation**: the registry/manifest contract, the install lifecycle
@@ -94,8 +94,7 @@ failure.
 
 A `readOnly` manager reads the cache and writes nothing: no migration, no
 index write, no folder made (a missing cache is empty). The app's is read-only
-in a background export's child (`--export-job`, `docs/design/headless.md`
-section 11), which uses the person's models and must leave their state alone.
+in a background export's child (`--export-job`), which uses the person's models.
 
 **Path-traversal containment** (#364): a registry `file.path` is joined into the
 install dir, so `parseAddonManifest` rejects absolute / drive-rooted / `..`
@@ -215,7 +214,7 @@ await addons.featureAddonName("speech") // what the list calls it, "" when none 
 ```
 
 Mirrors the Sparkle appcast / Velopack RELEASES pattern (per-file hash + size +
-version) used for app releases (`scripts/release-*`, `RELEASING.md`).
+version) used for app releases.
 
 ## Registry signing (the trust gate, #364)
 
@@ -244,10 +243,6 @@ Keys + signing are offline (Node, not in-app): `scripts/gen-registry-keys.mjs`
 makes the keypair (private stays offline, public pasted into `trustedKeys.ts`)
 and `scripts/sign-registry.mjs` signs the generated registry. The signing key is
 deliberately separate from the Sparkle app-update key.
-
-The end-to-end publish runbook (one-time `setup-publishing.mjs`, the
-auto-configured `publish-models.sh`, verifying, key rotation, troubleshooting)
-lives in `docs/publishing-models.md`.
 
 ## Files
 

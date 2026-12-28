@@ -64,9 +64,9 @@ const MyComponent = memo(function MyComponent(props) {
 
 ## Frame Profiling
 
-Press `Cmd+Shift+F` (Mac) / `Ctrl+Shift+F` (Windows) to toggle the FPS overlay (`App::ToggleFPSDisplay`, top-right, 7-segment digits). Below the FPS number are two unlabeled ms values:
-- **Left** = Layout time (Yoga + text measurement)
-- **Right** = Render time (GPU draw calls)
+Press `Cmd+Shift+F` (Mac) / `Ctrl+Shift+F` (Windows) to toggle the FPS overlay (`App::ToggleFPSDisplay`, top-right, 7-segment digits). Below the FPS number are two times in milliseconds:
+- **L** measures layout (Yoga and text measurement).
+- **R** measures rendering.
 - Color: green <= 2ms, yellow 3-8ms, red > 8ms (FPS itself: green >= 55, yellow >= 30)
 
-If layout + render is low but FPS is bad, the bottleneck is React/JS execution, not native code. `Cmd+Shift+D` toggles the element debug overlay. Programmatic access: `magerie.getRenderStats()` (see [testing-api.md](testing-api.md)).
+If both times are low but FPS drops, check JavaScript work. Toggle the element debug overlay with `Cmd+Shift+D` on macOS or `Ctrl+Shift+D` on Windows. `magerie.getRenderStats()` is available under `--test` or `--dev-ui`. See [testing-api.md](testing-api.md).

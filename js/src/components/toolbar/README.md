@@ -4,7 +4,7 @@ Shells for the standard horizontal toolbars and vertical rails in Magerie. Float
 
 ## Why a surface shell
 
-Before the shells, the toolbars (PaintToolbar and TitleBar in `js/src/panels/`, LassoToolbar in `js/src/lasso/`) each picked their own button size (24, 30, 34, 36, 44), border radius (4, 6, 10), icon size (10, 12, 14, 20), hover style (solid accent / tinted accent / textColor swap), and active-state signal (fill / alpha / left border). Some of that divergence is justified by the toolbar's mission; some is just drift. The shells consolidate the parts that should be consistent and leave the rest as documented exceptions. GraphToolbar and ActivityBar now compose from them.
+The shared controls set button size, radius, icon size and interaction colors. Floating toolbars use `GlassPill` when their contents need custom controls.
 
 ## The shells
 
@@ -14,7 +14,7 @@ Before the shells, the toolbars (PaintToolbar and TitleBar in `js/src/panels/`, 
 | `ToolbarButton` | Icon-only button with `sm`/`md`/`lg` size presets, `fill` or `rail` active style, hover/pressed colors | Buttons inside a `Toolbar` |
 | `ToolbarSeparator` | 1px inset divider between button groups | Visual grouping inside a `Toolbar` |
 
-See `js/src/examples/recipes/toolbar-gallery.tsx` for a complete composition. See `docs/ui-toolbar.md` for the decision tree, size scale, and the migration table for the five existing toolbars.
+See `docs/ui-toolbar.md` for the size scale and examples.
 
 ## Don'ts
 

@@ -1,6 +1,6 @@
 # macOS Platform Notes
 
-Technical insights and platform-specific details for macOS development. Platform code lives in `src/platform/apple/` (`macos/` + `shared/`).
+Under `src/platform/apple/`, `macos/` contains the app and window code, `shared/` contains the renderer and other platform services, and `speech/` contains the optional Swift code for Voice Notes.
 
 ## Document lifecycle (NSDocument)
 

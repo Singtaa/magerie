@@ -1,7 +1,6 @@
 # determinism
 
-What a Record Mode take mints, the same on every run (docs/design/record-mode.md
-section 3: "record the result, replay the result").
+Values that Record Mode keeps the same across runs.
 
 ## Purpose
 

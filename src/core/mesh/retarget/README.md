@@ -8,7 +8,7 @@ is ours.
 
 - **In:** a mesh with its own rig (a .glb import keeps the file's skeleton
   and weights, MeshGltf.h), a skeleton template (assets/skeleton-templates)
-  and a map (assets/skeleton-templates/maps, or a private file): for each
+  and a map (assets/skeleton-templates/maps, or a custom file): for each
   template joint, the body joint it sits at.
 - **Out:** the same mesh on the template's joints, placed, oriented and
   weighted, in one undo step, with a report; and a pose check that reads the
@@ -75,8 +75,8 @@ the same rule to its own places, its directions mirrored, as Blender's
 X-mirror does. A joint may give its `orient` outright and its `rotateOrder`.
 The humanoid's choices: down the bone +Y, forward +Z on the spine and limbs,
 the back of the hand +Z on the hand and fingers (so a curl is a turn about
-X), the foot and toe +Y forward with +Z up. Rest rotations stay none (plan
-v2, call 3); the frame only changes how a turn is shown, keyed and mirrored.
+X), the foot and toe +Y forward with +Z up. The frame changes how a turn is
+shown, keyed and mirrored. Rest rotations stay the same.
 
 ## The weights
 
@@ -113,11 +113,7 @@ is from where it should be (the card calls past 0.1 mm a fault). Nothing is
 retimed; markers, rate and loop stay. Rig controls are dropped with the
 joints (counted).
 
-**The fingers on their skin** (on unless `fitDigits: false`): so the skeleton
-is right for the hands. A body's own rig can keep its finger joints off its
-fingers (the R3 starter's sat 14 to 20 mm off at
-the knuckles, its last joints 37 to 42 mm short of the tips), and a joint
-placed by proportion knows nothing of the skin. After the weights move, each
+**Finger placement** (on unless `fitDigits: false`). After the weights move, each
 digit (a chain of two or more template joints, one of three or more from one
 joint, no twist, face or socket joint) is found by its own weight: the shown
 vertices carrying half their weight or more on it. Its first joint goes to
@@ -150,8 +146,7 @@ drops them (`dropped.clips`). The bake keeps linear blending's own
 narrowing where two bones turned unlike share a vertex, about cos(t / 2)
 across the bend (0.93 of a ring's area at a 44 degree thumb, 0.99 at the
 made body's shoulder and elbow). Reported as `fit.matchRest`: joints
-turned, the most one turned and which. The model that keeps clips, a rest
-kept apart from the bind: docs/design/3d-rest-vs-bind.md.
+turned, the largest turn and the joint that made it.
 
 ## Modern skeletons: kept chains, twist and face joints, helpers
 
@@ -235,17 +230,13 @@ takes a shipped id or the template a skeleton carries, by its file's name
 or its own name as a slug (a raw op's "Village humanoid" is
 `village-humanoid`).
 
-Each count has the first 16 vertex indices beside it. Numbers only: a check
-of a private body says nothing a picture would.
+Each count includes the first 16 vertex indices.
 
 `magerie.mesh.posePreview(id, pose)` (`PosePreview`): one pose to show, the
 3D editor's Pose Check. A new mesh, the body's copy with each vertex where
 the pose puts it, and the pose's counts with every vertex at fault and its
 posed place (`marks`, for the viewport's `setMarks`). The copy is the
 caller's to release; the body is untouched.
-
-Why it exists: to put the imported reference bodies on the standard skeleton.
-Rigging plan: docs/design/3d-rigging-plan.md.
 
 Dependencies: `mesh/MeshRig.h` (the rig, `SideOf`, `TwinName`,
 `PosedPositions`), `mesh/MeshData.h`, `mesh/MeshOps.h`, `json/Json.h`,
@@ -297,12 +288,9 @@ moving that goal. Applying adds one undo step and saves
 the profile with the rig. The source can also be named by its mesh handle
 through the native binding `magerie.mesh.retargetClip`.
 
-See Animation retargeting for
-the method and references.
-
 ### Reference measurements
 
-Run `node scripts/sample-retarget-clip.mjs INSTANCE NODE CLIP PRIVATE_OUT`
+Run `node scripts/sample-retarget-clip.mjs INSTANCE NODE CLIP OUT`
 against a named Magerie instance. It writes a manifest, bind vertices and one
 file per sample. Add `--clock REFERENCE_MANIFEST` to sample at another take's
 times. The mesh resource accepts `?posed&clip=NAME&frame=INDEX` for an exact
@@ -318,10 +306,9 @@ weight, rounded to four decimals. Each frame file supplies flat XYZ
 row-major `toComparison` matrix registers the input's coordinates to the
 common world frame in metres. Set it from bind geometry and import settings.
 
-Run `python3 scripts/compare-retarget.py ACTUAL REFERENCE PRIVATE_REPORT`
+Run `python3 scripts/compare-retarget.py ACTUAL REFERENCE REPORT`
 with NumPy, SciPy and Matplotlib available. It writes per-frame mean and
 maximum errors, outliers, correspondence coverage and a chart. It returns
 status 2 when a joint or vertex lacks an established match. A JSON object
 passed to `--joint-map` maps reference names to candidate names when import
-changes names. Store licensed meshes, animation and project boards on the
-owners' machines. Share rendered review media and numerical reports.
+changes names.

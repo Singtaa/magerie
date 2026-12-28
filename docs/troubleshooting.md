@@ -1,79 +1,63 @@
 # Troubleshooting
 
-## Don't default to `./test.sh --no-build`
+## The test runner refuses to reuse a build
 
-**Run plain `./test.sh`.** The default path runs `cmake --build .` (`test.sh` / `test.ps1`), which is incremental: when the binary is already current, it finishes in well under a second. `--no-build` saves essentially nothing on the happy path, and using it at the wrong time makes tests run against a stale binary, producing ghost failures that look like real regressions.
+Run `./test.sh` or `.\test.ps1` without `--no-build` or `-NoBuild`.
+The default build is incremental. When you skip it, the runner checks the
+build channel and the native source stamp. A change under `src/` can make
+an existing binary unsuitable even if you only want to run a JavaScript test.
 
-**Typical failure mode:** you `git pull` / rebase, an upstream change touches C++ or a shader, you re-run with `--no-build`, and an unrelated-looking test fails. The "fix" is just a fresh build, but you spent five minutes chasing it first.
+## "Not inside Terminal" or "Scheduler band" on macOS
 
-**When `--no-build` is actually OK:** tight JS-only iteration where you have verified nothing in `src/` has changed since the last build and no rebase has happened. Most of the time, just omit the flag. (Windows: `.\test.ps1 -NoBuild`, same rules.)
+Run `./test.sh` and `./golden-path.sh` in Terminal at normal priority.
+Allow Terminal to record system audio when prompted. Audio checks use a
+muted tap to listen to the app. Background scheduling can also slow timers
+and distort frame rates.
 
-## `./test.sh` or `./golden-path.sh`: "Not inside Terminal"
+A full run stops if these environment checks fail. A filtered run warns.
+Without the audio tap, the runner silences audio and lists any affected test
+files as failures. Rerun those files in Terminal. From another shell,
+`scripts/normal-prio.sh ./test.sh` uses a configured runner or opens a
+background Terminal window.
 
-The run has no Terminal.app process among its ancestors (an agent session, a launchd job, another terminal app). The muted audio tap every run starts (`scripts/app-audio-tap.m`) needs the System Audio Recording grant, which Terminal holds; elsewhere it is denied, and a step that records through it hangs: the golden path's loop step (1b), which records the app's own sound to check the loop is gapless, stalls until its timeout (the recording's length plus 15 s) and fails. A test that only decodes audio (an envelope, a waveform) never touches the tap. A full run refuses; a filtered run warns. Run it through `scripts/normal-prio.sh <the same command>`, which opens a background Terminal window.
+## A feature works in the node graph example but not in mine
 
-## `./test.sh` or `./golden-path.sh`: "Scheduler band: this run is at priority 4"
+Compare your imports and providers with
+`js/src/examples/node-graph/node-graph.tsx`. In particular, check how it
+connects `useGraphActions` and `useUndoState` to `NodeGraph`.
 
-The run was started from a process in the darwin background band, typically a background agent session (ps pri 4). There, timers coalesce (a 120 Hz timer fires about 12 Hz) and the display link runs at 5-18 Hz, so timing tests measure the scheduler: #772's video-fresh-session timed out in 2 of 3 runs at pri 4 and passed 3 of 3 in 10-11 s at normal priority. A full run refuses; a filtered run warns and goes on.
+## The app shows old UI after a JavaScript change
 
-Run it through `scripts/normal-prio.sh`, which the message prints with your arguments: `scripts/normal-prio.sh ./test.sh`. It starts the command in a background Terminal window (pri 31, and Terminal stays the app the muted audio tap asks capture permission for: under a launchd job the tap is denied, so a filtered run there starts no tap: every audio start is silenced, and each file that played sound is listed red with its rerun). `nice` and `renice` do not change the band, and `taskpolicy -b <cmd>` reproduces it.
+Run `./run.sh` or `.\run.ps1` from the repository root. The scripts build
+and copy the bundle for the requested app or example. Running `npm run build`
+in `js/` writes `js/dist/bundle.js` without updating the installed bundle.
+CMake builds its own bundle from source. A fresh checkout needs no separate
+JavaScript build before running the tests.
 
-## "Native API version mismatch" error
+## "No matching export" in node_modules
 
-This error means the C++ binary is out of date. The app detects this automatically at startup:
+Run `node scripts/ensure-js-deps.mjs` from the repository root. The run and
+test scripts already do this before building. It runs `npm ci` when the
+lockfile changes. To force a reinstall, run `npm ci` in `js/`.
 
-```
-[Magerie] Native API version mismatch. Expected N, got M. Re-run ./test.sh or ./run.sh to rebuild the C++ binary.
-```
+## Tests stall or stop without a summary
 
-**Fix:** Run `./test.sh` or `./run.sh` (`.\test.ps1` / `.\run.ps1`): both rebuild C++ by default. Just drop `--no-build`.
+1. Run `npm run build:test` in `js/` to check that the test bundle compiles.
+2. From the repository root, run one file, for example
+   `./test.sh --filter graph-model` or `.\test.ps1 -Filter graph-model`.
+   Check `build/test-output/last-run.log` for errors during startup.
+3. If the full bundle stalls before the first test, check that
+   `js/tests/index.tsx` imports `./bootstrap` last. An imported module
+   calling `createApp()` can replace the test entry point.
 
-**Why it happens:** A recent session was run with `--no-build`, so the compiled binary is stale relative to `src/`. Drop `--no-build` (see the section above).
+On macOS, `test.sh` uses `gtimeout` or `timeout` when available.
+The default budget is 600 seconds. Set `MAGERIE_TEST_TIMEOUT` in seconds
+if the log confirms that the run exceeded that budget.
 
-## "Feature X works in node-graph but not in my example"
+## "Killed: 9" or "Operation not permitted" while replacing a macOS bundle
 
-This usually means the example is reimplementing something poorly instead of reusing hooks. Compare imports between the working example and yours:
-
-```bash
-# Check what hooks node-graph.tsx uses
-grep -E "^import.*from.*node-graph" js/src/examples/node-graph/node-graph.tsx
-# Compare with your example
-grep -E "^import.*from.*node-graph" js/src/examples/<category>/your-example.tsx
-```
-
-**Fix:** Import and use the same hooks (`useConnectionDrag`, `useNodeSelection`, etc.) instead of reimplementing.
-
-## App shows old/default UI after JS changes
-
-This means the JS bundle was built but not copied to the app bundle. The `run.sh` script builds JS to `js/dist/bundle.js` and copies it to `build/Magerie.app/Contents/Resources/bundle.js`. If the copy step fails or the script was interrupted, the app will show stale code.
-
-**Fix:** Re-run `./run.sh` / `.\run.ps1`: they copy the bundle themselves. A bare `npm run build` never updates the app. A bare `cmake --build build` ships a bundle it builds itself from `js/src` whenever `js/src` or the native sources changed (#1434; Windows copies into `build\Release\Resources\bundle.js`). Manual fallback: `cp js/dist/bundle.js build/Magerie.app/Contents/Resources/bundle.js`
-
-## `./run.sh` or `./test.sh` fails with "No matching export in node_modules/..."
-
-The checkout's `js/node_modules` is older than `js/package-lock.json`: a pull bumped a pinned package (onejs-sl is the usual one) and nothing reinstalled it. Since 2026-10-18 the entry scripts (run, test, golden-path, bench, make-fixture) call `scripts/ensure-js-deps.mjs` first, which runs `npm ci` when the lockfile's hash changed, so this now shows only after a bare `npm run build` or `node build.js`. Fix: `cd js && npm ci` (or `node scripts/ensure-js-deps.mjs`), then run the script again. Seen 2026-09-30: `src/sl/body.ts: No matching export in "node_modules/onejs-sl/src/core.ts" for import "readsOf"` with onejs-sl 0.6.0 installed and 0.7.0 pinned.
-
-## `./test.sh` in a fresh checkout or worktree: "No rule to make target ... js/dist/bundle.js"
-
-The C++ build copies `js/dist/bundle.js` into the app (the `BundleCopy_JsBundle_*` target depends on it, #982; before that the message was "Error copying file"), and `./test.sh` builds only the test bundle, so a checkout that never ran `./run.sh` has no app bundle to copy and the build fails. Fix: `cd js && npm ci && node build.js` once, then `./test.sh` again.
-
-## `./test.sh` hangs forever
-
-The test binary waits indefinitely for JS to call `bootstrap`. If the JS bundle has a compile error or runtime error during initialization, `bootstrap` never registers and the app hangs. The test runner has a 600s timeout guard (`MAGERIE_TEST_TIMEOUT` overrides it; needs `gtimeout` from `coreutils`: `brew install coreutils`). A run that dies mid-suite with no summary at a varying point is that budget, not a crash: confirm by running the binary directly.
-
-**Common causes:**
-- Wrong imports in test files: use `from "./framework"` not `from "./framework/utils"` for `describe`, `test`, `expect`
-- Wrong prop casing: use `testID` (capital ID), not `testId`
-- Adding C++ virtual methods (e.g., to `ITextEngine.h`) and then re-running with `./test.sh --no-build`: the stale binary crashes on vtable mismatch. Drop `--no-build` to rebuild.
-
-**Debug:** Run `cd js && npm run build:test` first to check for JS compile errors. If that succeeds, run the binary directly with a timeout: `gtimeout 15 ./build/Magerie-harness.app/Contents/MacOS/Magerie --test 2>&1 | head -20` (the copy test.sh makes under its own bundle id, `scripts/harness-app.mjs`) (Windows: `build\Release\Magerie.exe --test`). Run from the repo root; do not append a test name - the token after `--test` is read as the bundle path. A direct run has no muted audio tap, so its sound is silenced and a test that plays sound fails the run (#1004); `MAGERIE_TEST_AUDIBLE=1` to hear it on purpose.
-
-## `./run.sh` dies with "Killed: 9", then "cp ... Operation not permitted"
-
-`build/Magerie.app` got release-signed in place (Developer ID + hardened runtime; the release runbook signs into `build/`). Once such an app has been launched, macOS seals the bundle: copying `bundle.js` into `Resources` returns EPERM, and launching with a modified seal gets SIGKILLed. Diagnose with `codesign -dv build/Magerie.app`: a dev build should say `Signature=adhoc`; `Authority=Developer ID Application` means a release signing pass touched it.
-
-**Fix:** clean-room rebuild: the stamp deletion is load-bearing (without it the fresh .app lacks `default.metallib`):
-
-```bash
-rm -rf build/Magerie.app build/metallib_copied.stamp && cmake --build build
-```
+Check the signature with `codesign -dv build/Magerie.app`. If it shows
+`Authority=Developer ID Application`, replacing files in that signed bundle
+can invalidate its signature. Keep signed copies outside the build directory.
+Move the build directory aside and run `./run.sh` to create a fresh
+development build.

@@ -332,6 +332,82 @@ describe("A0: the switch, with a Terminal node holding demand", () => {
     })
 })
 
+// #1525: reopened right after a crash, the dead Magerie still holds the port.
+
+describe("A Magerie on its way out holds the port (#1525)", () => {
+    let held = -1
+    afterEach(() => {
+        mountTestHarness(<View />)
+        stopMCPTransport()
+        magerie.mcp._setOtherInstanceForTests(0, 0)
+        if (held !== -1) magerie.mcp._releasePortForTests(held)
+        held = -1
+        setMCPTransportPublic(true)
+        _setAgentAccessDirForTests(null)
+        magerie.mcp._setRuntimeDirForTests("")
+        setAgentForTest = null
+        setPortForTest = null
+    })
+
+    /** The server up beside a Magerie on `MOVED`. */
+    function startBeside(): number {
+        const dir = magerie.fs.join(scratchHome("held"), ".magerie")
+        _setAgentAccessDirForTests(dir)
+        magerie.mcp._setRuntimeDirForTests(magerie.fs.join(dir, "run"))
+        held = magerie.mcp._holdPortForTests(MOVED)
+        expect(held).not.toBe(-1)
+        magerie.mcp._setOtherInstanceForTests(MOVED, 4242)
+        mountTestHarness(<Harness demand={false} />)
+        setPortForTest!(MOVED)
+        setAgentForTest!(true)
+        flushAll()
+        magerie.mcp._takeFailedBindsForTests?.()
+        const beside = getMCPTransportPort()
+        expect(beside > MOVED && beside < MOVED + FALLBACK).toBe(true)
+        magerie.advanceTime(5000)
+        flushAll()
+        expect(getMCPTransportPort()).toBe(beside)
+        return beside
+    }
+    function letGo(): void {
+        magerie.mcp._releasePortForTests(held)
+        held = -1
+        magerie.mcp._setOtherInstanceForTests(0, 0)
+    }
+
+    test("once it's gone, the server moves to the port the setting names", () => {
+        startBeside()
+        letGo()
+        magerie.advanceTime(1100)
+        flushAll()
+        expect(getMCPTransportPort()).toBe(MOVED)
+        expect(boardControl.getState().port).toBe(MOVED)
+    })
+
+    test("a server a client has reached stays where it is", async () => {
+        const beside = startBeside()
+        let status = 0
+        magerie.http.request({ url: `http://127.0.0.1:${beside}/`, timeoutSeconds: 5 }, r => { status = r.status })
+        await waitReal("the server's answer", () => status !== 0, 5000)
+        expect(status).toBe(200)
+        letGo()
+        magerie.advanceTime(5000)
+        flushAll()
+        expect(getMCPTransportPort()).toBe(beside)
+    })
+
+    test("a Magerie that stays keeps its port, and the wait ends after a minute", () => {
+        const beside = startBeside()
+        // One step is one tick of the timer, however long.
+        for (let i = 0; i < 61; i++) magerie.advanceTime(1000)
+        flushAll()
+        letGo()
+        magerie.advanceTime(5000)
+        flushAll()
+        expect(getMCPTransportPort()).toBe(beside)
+    })
+})
+
 // End to end: a real Terminal-node shell, the repo's CLI and helper
 
 describeIf(AVAILABLE, "A0 end to end: switch off, a Terminal node open", () => {

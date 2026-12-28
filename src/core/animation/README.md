@@ -157,7 +157,6 @@ pinned by `js/tests/animation-take-clock.test.tsx`.
 |----------|----------------|
 | Simple hover/press states | CSS-like `transition` property |
 | State-driven animations | `useAnimation` hook |
-| Imperative control | `useAnimatedRef` |
 | Gesture-driven animations | `useSharedValue` + `useAnimatedStyle` |
 | One value → multiple properties | `useSharedValue` + `interpolate` |
 | Complex orchestrated motion | `useSharedValue` + chained `withSpring`/`withTiming` (no `withSequence` helper exists) |

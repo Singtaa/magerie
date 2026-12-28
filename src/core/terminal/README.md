@@ -1,8 +1,7 @@
 # core/terminal - PTY terminal sessions (#561)
 
 Terminal domain for the Terminal node: PTY-backed shell sessions parsed by
-vendored libvterm into a cell grid that `TerminalElement` paints. Research +
-architecture: `docs/archive/reviews/terminal-node-research-2026-08-18.md` (rev 2).
+vendored libvterm into a cell grid that `TerminalElement` paints.
 
 ## Shape
 

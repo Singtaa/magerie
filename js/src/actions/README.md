@@ -154,6 +154,10 @@ entries and costs that many, so one undo restores every layer it changed.
 | `color-drop` | `node:<id>` | `usePaintingColorDrop` (`buildPaintAction`) | Color Drop tool flood fill of the active layer; wraps the native paint-history swap. |
 | `action-bar-slot` | `graph` | `useActionBarSession.recordSlotEdit` | One Action Bar slot edit (assign / add / drop / Clear); writes the bar of the board mounted when applied (#823). |
 | `layer-move` | `node:<id>` | `useLayerContentDrag` (`buildPaintAction`) | A layer's content dragged on the canvas. |
+| `sheet-edit` | `node:<id>` | `spreadsheet/sheetHistory.ts` | Workbook edits |
+| `mesh-edit` | `node:<id>` | `node-graph/mesh/meshHistory.ts` | Mesh edits |
+| `scene-edit` | `node:<id>` | `scene-editor/sceneOpStep.ts` | Scene edits |
+| `effect-edit` | `node:<id>` | `node-graph/effect/effectOpStep.ts` | Effect edits |
 
 ## What this replaces
 
