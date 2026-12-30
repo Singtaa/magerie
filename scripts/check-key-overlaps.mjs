@@ -18,7 +18,7 @@
 // Windows (Cmd is Ctrl, and a key's chordWindows).
 //
 // Usage:
-//   node scripts/check-key-overlaps.mjs --check   exit 1 on an overlap with no entry, or an entry nothing needs
+//   node scripts/check-key-overlaps.mjs --check   exit 1 on an overlap with no entry, an entry nothing needs, a command id declared twice or run by name and never registered
 //   node scripts/check-key-overlaps.mjs --list    print every overlap and the entry that covers it
 
 import { readdirSync } from "node:fs"
@@ -47,7 +47,7 @@ function walk(dir, pick, out = []) {
 async function loadModules(keyFiles) {
     const esbuild = createRequire(join(ROOT, "js", "package.json"))("esbuild")
     const lines = [
-        `export { registerAppCommands } from "./commands/app-commands"`,
+        `export { registerAppCommands, CMD } from "./commands/app-commands"`,
         `export { chordMeeting } from "./keybindings/scopeStack"`,
         `export { normalizeShortcut } from "./keybindings/utils"`,
         ...keyFiles.map((f, i) => `export * as keys${i} from "./${relative(SRC, f).replace(/\\/g, "/").replace(/\.ts$/, "")}"`),
@@ -79,9 +79,8 @@ function commandBindings(registerAppCommands) {
 // any other table's in its scopes; a fixed key's alsoChords beside its chord.
 function declaredBindings(file, mod, errors) {
     const where = relative(ROOT, file)
-    const tables = [...(mod.keyTable ? [mod.keyTable] : []), ...(mod.keyTables ?? [])]
     const out = []
-    for (const table of tables) {
+    for (const table of tablesOf(mod)) {
         let nodeScope
         if (mod.keyTable === table) {
             const type = dirname(file).split(/[\\/]/).pop()
@@ -185,6 +184,55 @@ function callbackBindings(errors) {
     return out
 }
 
+// --- Command ids
+
+const tablesOf = (mod) => [...(mod.keyTable ? [mod.keyTable] : []), ...(mod.keyTables ?? [])]
+
+/** Every registered id with where each of its rows is: the app's commands
+ *  and each keys.ts row. */
+function registeredIds(mod, keyFiles) {
+    const ids = new Map()
+    const add = (id, where) => ids.set(id, [...(ids.get(id) ?? []), where])
+    mod.registerAppCommands({ register: (r) => add(r.type, "js/src/commands/app-commands.ts") })
+    keyFiles.forEach((f, i) => {
+        for (const table of tablesOf(mod[`keys${i}`])) for (const key of table.keys) add(key.command, relative(ROOT, f).replace(/\\/g, "/"))
+    })
+    return ids
+}
+
+/** The registry keeps one row an id: a second one's key never runs, and an
+ *  id run by name that nothing registers does nothing. */
+function checkIds(mod, keyFiles, errors) {
+    const ids = registeredIds(mod, keyFiles)
+    for (const [id, where] of ids) {
+        if (where.length > 1) errors.push(`Command "${id}" is declared ${where.length} times (${where.join(", ")}): the registry keeps the first, so the others' keys never run. Give each its own id`)
+    }
+    const known = new Set(ids.keys())
+    const files = walk(SRC, (n) => /\.tsx?$/.test(n) && !n.endsWith(".d.ts")).map((file) => ({ file, text: readText(file) }))
+    // Registered only on some builds (Send Feedback, Remove Command Line).
+    for (const { text } of files) {
+        if (!text.includes("registry.register(")) continue
+        for (const m of text.matchAll(/\btype:\s*(?:"([^"]+)"|CMD\.(\w+))/g)) known.add(m[1] ?? mod.CMD[m[2]])
+    }
+    let runs = 0
+    for (const { file, text } of files) {
+        for (const m of text.matchAll(/\brunCommand\(/g)) {
+            const lineStart = text.lastIndexOf("\n", m.index) + 1
+            if (/^\s*(\/\/|\*|\/\*)/.test(text.slice(lineStart, m.index))) continue
+            const args = callText(text, m.index + m[0].length - 1) ?? ""
+            const named = [...args.matchAll(/"([\w-]+(?:\.[\w-]+)+)"/g)].map((a) => a[1])
+            for (const a of args.matchAll(/\bCMD\.(\w+)/g)) named.push(mod.CMD[a[1]] ?? `CMD.${a[1]}`)
+            for (const id of named) {
+                runs++
+                if (known.has(id)) continue
+                const line = text.slice(0, m.index).split("\n").length
+                errors.push(`${relative(ROOT, file).replace(/\\/g, "/")}:${line}: runs "${id}", which nothing registers: the call does nothing. Name a command app-commands.ts or a keys.ts registers`)
+            }
+        }
+    }
+    return { ids: ids.size, runs }
+}
+
 // --- Overlaps
 
 const PLATFORMS = ["Mac", "Windows"]
@@ -247,6 +295,7 @@ async function main() {
         ...keyFiles.flatMap((f, i) => declaredBindings(f, mod[`keys${i}`], errors)),
         ...callbackBindings(errors),
     ]
+    const { ids, runs } = checkIds(mod, keyFiles, errors)
 
     const entries = JSON.parse(readText(ALLOWLIST)).overlaps
     for (const e of entries) {
@@ -275,7 +324,7 @@ async function main() {
         console.error(`Fix: move one of the keys, or if the overlap is meant, add { "chord", "upper", "lower", "reason" } to ${relative(ROOT, ALLOWLIST)} saying why the upper one takes the key while it is up.`)
     }
     if (errors.length || unlisted.length || stale.length) process.exit(1)
-    console.log(`No unlisted key overlaps: ${bindings.length} keys, ${used.size} listed overlap(s)`)
+    console.log(`No unlisted key overlaps: ${bindings.length} keys, ${used.size} listed overlap(s); ${ids} command ids, each declared once, ${runs} run by name, each registered`)
 }
 
 main().catch((e) => { console.error(e.message ?? e); process.exit(2) })

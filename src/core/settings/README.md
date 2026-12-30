@@ -1,6 +1,6 @@
 # settings/
 
-Native key/value persistence for app preferences (`~/.magerie/settings.json`; a dev launch's `~/.magerie-dev/settings.json`, `runtime/AppDataDir.h`).
+Native key/value persistence for app preferences (`~/.magerie/settings.json`; a dev launch's `~/.magerie-dev/settings.json`; under `--test` the run's own temp folder, `runtime/AppDataDir.h`).
 
 - **Shape file:** `Settings.h`: class `Settings` (`Create(filePath)`, `Load`, `Save`, `Flush`, `Get`, `Has`, `GetAll`, `Set`, `SetMany`, `Remove`, `Replace`, `AddOnChange` / `RemoveOnChange`: change listeners, one per owner and process-wide, so every window hears every change, #748 follow-up) plus the process singleton `GetSettings()` / `SetSettings()`.
 - **`Settings.cpp`**: JSON blob read/write through `fs/FileSystem.h`, the file read by the core JSON reader (`json::ParseObjectMembers`, `core/json`, #819), which keeps each value as the text JS wrote; one on-change callback per instance fires after every mutation with the changed keys.

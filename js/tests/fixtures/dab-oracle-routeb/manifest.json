@@ -46,26 +46,26 @@
     "tickrate-late/120hz.dabo": "1679129834094adda34348f07fb8a707dffdf0efb336d6f7510dc5f504cc4419",
     "tickrate-late/144hz.dabo": "ef24ef2afecee678e8b80038a4671b7891cede02f03bb804667b182070c90f40",
     "tickrate-late/240hz.dabo": "f53b93a1c8b7eccca0c24b6969e640e8c3885ad6b070f8d15090906c6bb458a9",
-    "library/pencil-pen.dabo": "f72918580c3fb50d5eaab58a61b239b4c84f446ddca1919988a66b6cc2a14479",
-    "library/pencil-mouse.dabo": "753988025764ec0565b4ddedf1782c30a3e3372055d71d58cde8719cdc032a2b",
+    "library/pencil-pen.dabo": "e4cb42401e47ef30d30fd7c74ffc22defc5bf1a167ebab7755e5d012452054ba",
+    "library/pencil-mouse.dabo": "2ae3982bdc58d6f7566149992d43c4a293ac781c127b53b3cf9702223dd7b85d",
     "library/ink-pen.dabo": "abae2ae3f8a559ef58c57721c6d902e259257de6a11fff4f9d138e85ad77d49d",
     "library/ink-mouse.dabo": "0c5379ad66a5d2e53541b4b601bdbaef871f9cd3595bd5fb33c99e0f7b8e6e2e",
     "library/marker-pen.dabo": "7fd378ccba8d73e99f1bbcc2f7f3a27beca379e089de755da7ac2a0f18e5c34f",
     "library/marker-mouse.dabo": "2a0f8f1c07b108d08d1231fbd5c5d404f18490fb62fa71a1af5c262288a8dce7",
-    "library/charcoal-pen.dabo": "eb38999df59b17cced55eea459375d2c90f0e9784c057284ef5982375574182a",
-    "library/charcoal-mouse.dabo": "e87843f0adc8e66eefff38cedf6b41838a4e00f12f1e24609b139ccba6efaec3",
+    "library/charcoal-pen.dabo": "18ba80b457613b4d84a72927fb321919548581b94326109b61452295a76d19e5",
+    "library/charcoal-mouse.dabo": "337ccb5da4a238d79924378743919c901f49e46702635af89535bfd7727a9aff",
     "library/paint-pen.dabo": "989507b5d3653522e7c3b68bda669613adbb52ae85f834830985ec0a6f4feb7b",
     "library/paint-mouse.dabo": "c422396e6379965b75f73bd7c3b68d1158680f476bace64f5c8be5b78ff26cce",
     "library/watercolor-pen.dabo": "a9cce0060cdd9278e912295456c8de5d77cbaf25aafbd7ee83c1590dcfcf8a91",
     "library/watercolor-mouse.dabo": "891a98a8894ae944d0a0f54807c3ec368cb93da551121b41d7f78c9659395857",
     "library/airbrush-pen.dabo": "903679f80fb9c03524b06bf4ef6e7fb8410f45a91cf2ab08eb019f51ac341809",
     "library/airbrush-mouse.dabo": "3f173a49cf5c9f224633fea934ed27c64ceeb480e75823c6712dfd5cee9dbe14",
-    "library/spray-pen.dabo": "95a9f2283aa11692163210dd2180ba8fe3a972a23e21843dd7ddfd46383717d8",
-    "library/spray-mouse.dabo": "dd23bf366e76ffc654ae4816e4072cf6a59d731f14482a6d271431e2fae03554",
+    "library/spray-pen.dabo": "a98115086db334f757c73ea6d078a2cab09b4650f1fa6608986ad4309123a284",
+    "library/spray-mouse.dabo": "95fae9f43326bc52823a0bbab10a6e9de70c785b2d97b653f608784cd6ee7b1e",
     "library/pen-pen.dabo": "12aa8f262e5fc8eed119a8f216946f2b2d2702bc5938ca2b76bb4beba700b8b3",
     "library/pen-mouse.dabo": "fb177e97a6a64391419fb1b1731cf767e12aaa10ada2e04ba2c2900a221ce403",
-    "library/chalk-pen.dabo": "af6712b17bf2d0c44bdffb5a6ce7bd8682c5bc12ee87ff324783c3fcea8de507",
-    "library/chalk-mouse.dabo": "7c0e1ac972b6df5e1b020d1bf949e23e3ed4b95b7f73da6bce7c1fe7e938c223",
+    "library/chalk-pen.dabo": "8616ed5f51f6d7cb7925d21b88418f256f4c2776b7edf018e082a2856e183872",
+    "library/chalk-mouse.dabo": "34b1f06dda318386c6abc8f89df9792a93f59c56a1836b454c6bd5956e837d80",
     "library/blender-pen.dabo": "c9bb888bcc0d15db532ac24d9888e2cff04485027cf347cc06b89c576b6e66aa",
     "library/blender-mouse.dabo": "e7bc3f5015ff6881d4a98023920026d9732e17bcf12fbbbf26b79c39bd1dc946",
     "library/glow-pen.dabo": "1ba6bfff714663ff44be5e3f8d78e2834ecce2a354116aaadf2b689bf1ee04f0",
@@ -340,6 +340,23 @@
           "library/pencil-mouse",
           "library/charcoal-pen",
           "library/charcoal-mouse"
+        ]
+      }
+    },
+    {
+      "formatVersion": 2,
+      "commit": "14115b65dbf6eddfa15f14f3e5250586c8804034",
+      "digest": "d953271dfa1841c56cf03fd0671134123caa369d9c8077187e6b099d859df3e8",
+      "changed": {
+        "stream": [
+          "library/pencil-pen",
+          "library/pencil-mouse",
+          "library/charcoal-pen",
+          "library/charcoal-mouse",
+          "library/spray-pen",
+          "library/spray-mouse",
+          "library/chalk-pen",
+          "library/chalk-mouse"
         ]
       }
     }

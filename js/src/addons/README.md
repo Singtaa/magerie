@@ -149,11 +149,13 @@ a saved document. `setPinned` / `setEnabled` manage these flags.
   Absent: every computer, as before (one with no build here then reads "Not
   available on this platform"). An empty or malformed list skips the entry; a
   name this app does not know hides it.
-- **`kind: "feature"`**, with `feature: "speech"` in place of `op`: turns on
+- **`kind: "feature"`**, with `feature: "voice-notes"` in place of `op`: turns on
   a part of the app that needs a download, and adds no node. An unknown
   feature is skipped, so a later one stays hidden here.
-- **Older apps** (0.1.17 to 0.1.35) skip an entry whose `kind` is not
+- **Older apps** (0.1.17 to 0.1.36) skip an entry whose `kind` is not
   `"model"` and keep the rest, so a feature addon appears on none of them.
+  0.1.37 takes a feature called `"speech"` and has no Voice Notes for it, so no
+  addon may be called that: it skips `"voice-notes"` as unknown.
   They ignore `platforms`: on a `"model"` entry it hides nothing there. An
   addon that must never show on a Mac is a feature addon.
 
@@ -161,14 +163,14 @@ A part of the app asks one question and is told when the answer changes:
 
 ```ts
 const addons = getAddonsManager()
-addons.watchFeature("speech", {
+addons.watchFeature("voice-notes", {
     changed: (ready) => { /* show or hide */ },
     letGo: () => recordingIsOver, // its files are about to move: stop using them
 })
 void addons.ensureLoaded()
-addons.isFeatureReady("speech") // installed, whole, switched on, right version
-addons.featureDir("speech")     // its files' folder, "" while not ready
-await addons.featureAddonName("speech") // what the list calls it, "" when none is on it
+addons.isFeatureReady("voice-notes") // installed, whole, switched on, right version
+addons.featureDir("voice-notes")     // its files' folder, "" while not ready
+await addons.featureAddonName("voice-notes") // what the list calls it, "" when none is on it
 ```
 
 - Ready means whole too: at launch and after each install the files are there

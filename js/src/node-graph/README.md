@@ -157,7 +157,6 @@ Core infrastructure for Magerie's node-based document model: node graph interfac
     - `nodeBorder.ts`: `nodeBorderStyle`, every node box's border: selected (or a drop target), the outline is drawn OUTSIDE the node at a constant 2 screen px (the screen-space border, #1014), so content or a native view over the node never covers it
     - `NodeBadges.tsx`: title-pill badges, the error chip, the stale dot
     - `TransportButton.tsx`: a body's transport press (play, step, loop), the Flipbook's and the Effect node's
-    - `windowFocus.ts`: the window's focus from native, one listener fanned out (a playing Effect body pauses in the back)
     - `nodeStatus.ts`: the slot's run status the chip and dot read (the node's own error, a failed node before it; #881)
     - `BoardGrid.tsx`: native `GridElement` adapter
     - `DragConnectionsLayer.tsx` + `GestureOverlayLayers.tsx`: per-move gesture layers (#267), and `DropRefusalNotice`, why a wire drop made nothing (#1060)

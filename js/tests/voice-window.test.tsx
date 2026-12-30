@@ -14,7 +14,7 @@ import {
     closeVoicePanel, getVoiceState, openVoicePanel, pickVoiceWindow, readVoiceNote, resetVoiceDelivery, setVoiceHost, VoiceNotesPanel, voiceNoteTrack, voiceTrackAt,
     voiceWindowOff, voiceWindowOn, voiceWindowState, waitForVoicePoke,
 } from "../src/voice"
-import { _dropVoiceNotesForTests, _setVoiceNotesForCustomersForTests, _setVoiceSkillHomeForTests, _standInVoiceLinkForTests, _standInVoiceWindowForTests } from "../src/voice/testing"
+import { _dropVoiceNotesForTests, _setAnyAppForCustomersForTests, _setVoiceNotesForCustomersForTests, _setVoiceSkillHomeForTests, _standInVoiceLinkForTests, _standInVoiceWindowForTests } from "../src/voice/testing"
 import {
     describeIf, test, expect, beforeEach, afterEach, settle, mountWithProviders, releaseTestHarness, advanceFrames, flushAll, expectElement, auditLayout, getText, click,
     elementExists as has, stubNative,
@@ -135,9 +135,28 @@ describeIf(NATIVE, "voice notes over other apps: the switch", () => {
         expect([w.calls, link.calls]).toEqual([[], []])
         expect(has("settings-voice-any-app")).toBe(false)
         expect(has("voice-notes-window-row")).toBe(false)
-        // The same build with Voice Notes has it, so the switch alone kept it away.
-        releaseTestHarness()
+    })
+
+    test("a customer's build with Voice Notes: no switch for it, and on in the settings no key, no port and no line", () => {
+        saveSettingsKeys({ voiceAnyApp: true })
+        const link = sockets()
+        const w = nativeWindow()
+        speech()
+        stubNative(magerie, "isDevBuild", false)
         _setVoiceNotesForCustomersForTests(true)
+        mountApp()
+        // Liveness: the rest of Voice Notes is there.
+        expectElement("settings-voice-notes").toBeVisible()
+        expectElement("voice-notes-panel").toBeVisible()
+        magerie.injectWindowDeactivate()
+        advanceFrames(2)
+        expect([w.calls, link.calls, w.pills]).toEqual([[], [], []])
+        expect(has("settings-voice-any-app")).toBe(false)
+        expect(has("voice-notes-window-row")).toBe(false)
+        expect(pickVoiceWindow()).toBe(false)
+        // The same build with its own switch on has it, so that switch alone kept it away.
+        releaseTestHarness()
+        _setAnyAppForCustomersForTests(true)
         mountApp()
         expect([w.calls, link.calls]).toEqual([["on"], ["start"]])
     })

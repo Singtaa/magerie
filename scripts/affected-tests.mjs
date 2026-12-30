@@ -13,6 +13,8 @@
 //   node definitions   plus the files naming a reached node's type id; a type
 //                      added or removed, the tests marked // @census nodes
 //   other js/ files    the graph files naming the file
+//   assets/            tests and helpers naming the file or folder, plus
+//                      shipped library readers for brush pictures and MAL
 //   Handbook pages    the test that reads them at runtime
 //   native (src/)      the #include graph to *Bindings.cpp, then the JS
 //                      names they register, scoped by the diff's hunks
@@ -239,6 +241,39 @@ export function diffHunks(from, to, repo = ROOT) {
     return out
 }
 
+// Tests open assets at runtime. Look in tests and their helpers directly, so
+// the MAL and brush-library barrels neither hide readers nor select every
+// importer of an unrelated export (#1524).
+function assetReaders(assets, graph, readText) {
+    const readers = new Map(assets.map(asset => [asset, new Set()]))
+    const byName = new Map()
+    const add = (name, asset) => {
+        if (!byName.has(name)) byName.set(name, [])
+        byName.get(name).push(asset)
+    }
+    for (const asset of assets) {
+        const dir = path.posix.dirname(asset)
+        const name = path.posix.basename(asset)
+        // "assets/" alone also names blobs embedded in documents. Take a
+        // filename on its own as a string literal ("magerie" is also a global).
+        add(dir === "assets" ? asset : dir, asset)
+        for (const quote of ["\"", "'", "`"]) add(quote + name + quote, asset)
+        if (/^assets\/(brush-(shapes|grains)\/|mal\/library\.mage$)/.test(asset)) {
+            for (const key of ["loadMal", "getMalSingleton", "getMalBrushPresets", "assets/mal/library.mage"]) add(key, asset)
+        }
+    }
+    // One scan even when a change replaces a whole folder of pictures.
+    const pattern = [...byName.keys()].map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")
+    const match = new RegExp(`(?<![\\w-])(?:${pattern})(?![\\w.-])`, "g")
+    for (const file of Object.keys(graph)) {
+        if (!file.startsWith("tests/")) continue
+        for (const [key] of readText(file).matchAll(match)) {
+            for (const asset of byName.get(key)) readers.get(asset).add(file)
+        }
+    }
+    return readers
+}
+
 export function select(changed, graph, includes = null, hunks = null, readText = (f) => fs.readFileSync(path.join(JS, f), "utf8"), nodeTypes = []) {
     const rev = reverseOf(Object.entries(graph))
     const barrelTestImporters = namedBarrelTestImporters(rev, readText)
@@ -250,6 +285,7 @@ export function select(changed, graph, includes = null, hunks = null, readText =
     let all = false
     let gates = false
     const dataFiles = []
+    const assets = []
     const nativeFiles = []
     for (const f of changed) {
         const hit = ALL_PATTERNS.find(([re]) => re.test(f))
@@ -257,6 +293,7 @@ export function select(changed, graph, includes = null, hunks = null, readText =
         if (NATIVE.test(f)) { nativeFiles.push(f); continue }
         if (!f.startsWith("js/src/") && !f.startsWith("js/tests/")) {
             gates = true
+            if (f.startsWith("assets/")) assets.push(f)
             continue
         }
         const rel = f.slice(3)
@@ -271,6 +308,17 @@ export function select(changed, graph, includes = null, hunks = null, readText =
         dataFiles.push(f)
     }
     if (all) return { mode: "all", files: [], reasons, gates: true, via, seedOf }
+    if (assets.length) {
+        // Follow named imports through helper barrels. Track each asset
+        // separately so a test already selected still counts as a reader.
+        for (const [asset, readers] of assetReaders(assets, graph, readText)) {
+            const reached = new Map([...readers].map(file => [file, null]))
+            walk(readers, rev, reached, isTestFile, barrelTestImporters)
+            const tests = [...reached.keys()].filter(file => registered.has(file))
+            for (const test of tests) seed(test, asset)
+            if (!tests.length) reasons.push(`${asset}: no test names the asset or its folder`)
+        }
+    }
 
     let texts = null
     const graphTexts = () => texts ??= Object.keys(graph).filter((g) => /^(src|tests)\//.test(g)).map((g) => {
@@ -460,10 +508,47 @@ function selfCheck() {
     }
     expect("a hub re-export selects its named test consumer without opening the app's fan-in",
         select(["js/src/slider.ts"], barrelGraph, new Map(), null, (f) => barrelTexts[f] ?? "").files, [namedUser])
+    const helperGraph = {
+        "tests/index.tsx": hubImporters,
+        ...Object.fromEntries(hubImporters.map(file => [file, ["tests/helpers.ts"]])),
+        "tests/helpers.ts": ["tests/tiles.ts"],
+        "tests/tiles.ts": [],
+    }
+    const helperTexts = {
+        "tests/tiles.ts": 'export const tiles = list("assets/tiles")',
+        "tests/helpers.ts": 'export { tiles } from "./tiles"',
+        [namedUser]: 'import { tiles } from "./helpers"',
+        [otherUser]: 'import { other } from "./helpers"',
+    }
+    expect("an asset in a shared helper selects only its named consumer",
+        select(["assets/tiles/stone.png"], helperGraph, null, null, f => helperTexts[f] ?? "").files, [namedUser])
     expect("a changed test file selects itself", run(["js/tests/n.test.tsx"]).files, ["tests/n.test.tsx"])
     expect("an added test file not yet registered selects itself", run(["js/tests/new.test.tsx"]).files, ["tests/new.test.tsx"])
     expect("a deleted test file is not selected", run(["js/tests/gone.test.tsx", "js/tests/n.test.tsx"]).files, ["tests/n.test.tsx"])
     expect("a data file selects the files that name it", run(["js/tests/fixtures/table.json"]).files, ["tests/d.test.tsx"])
+    const assetGraph = {
+        ...graph,
+        "tests/a.test.tsx": ["tests/helper.ts"],
+        "tests/helper.ts": [],
+        "tests/unused.ts": [],
+    }
+    const assetTexts = {
+        "tests/helper.ts": 'read("assets/tiles/" + name)',
+        "tests/b.test.tsx": 'load("stone.png")',
+        "tests/c.test.tsx": 'list("assets/tiles-old")',
+        "tests/d.test.tsx": "getMalBrushPresets(registry)",
+        "tests/n.test.tsx": "getMalSingleton()",
+        "tests/unused.ts": 'read("assets/other/lost.png")',
+        [namedUser]: "loadMal()",
+    }
+    const assets = (...paths) => select(paths, assetGraph, null, null, f => assetTexts[f] ?? "")
+    const lost = "assets/other/lost.png"
+    const mixed = assets("assets/tiles/stone.png", lost)
+    expect("an asset reaches a filename and a folder in a helper", mixed.files, ["tests/a.test.tsx", "tests/b.test.tsx"])
+    if (mixed.reasons.length !== 1 || !mixed.reasons[0].includes(lost)) fail.push("name only the asset that reaches no test")
+    for (const file of ["assets/brush-shapes/tip.png", "assets/brush-grains/grain.png", "assets/mal/library.mage"]) {
+        expect(file + " reaches the library readers", assets(file).files, ["tests/d.test.tsx", "tests/n.test.tsx", namedUser])
+    }
     if (run(["js/build.js"]).mode !== "all") fail.push("the JS build must select everything (mode all)")
     const docs = run(["docs/a.md", "scripts/x.mjs"])
     if (docs.mode !== "none" || !docs.gates) fail.push(`docs and scripts select no test and run the gates: got ${docs.mode}, gates ${docs.gates}`)
@@ -474,6 +559,12 @@ function selfCheck() {
     const registered = (real["tests/index.tsx"] ?? []).filter(isTestFile).length
     if (registered < 1000) fail.push(`the real graph registers ${registered} test files: tests/index.tsx not read?`)
     const leaf = select(["js/tests/stroke-coordinator-settle.test.tsx"], real)
+    const charcoal = select(["assets/brush-shapes/charcoal_1.png"], real)
+    const icon = select(["assets/windows/Magerie.ico"], real)
+    for (const test of ["tests/dab-oracle.test.tsx", "tests/mal-brush-live-tip.test.tsx"]) {
+        if (!charcoal.files.includes(test)) fail.push(`#1524: charcoal_1.png must select ${test}`)
+        if (icon.files.includes(test)) fail.push(`#1524: Magerie.ico must skip ${test}`)
+    }
     expect("a real leaf test selects itself alone", leaf.files, ["tests/stroke-coordinator-settle.test.tsx"])
     const sliderCommit = select([
         "js/src/components/Slider.tsx", "js/src/components/VerticalSlider.tsx",
@@ -510,12 +601,12 @@ if (isMain && process.argv.includes("--self-check")) {
     const nodeTypes = changed.some((f) => f.startsWith("js/src/nodes/")) ? typesChanged(declaredTypes(mergeBase), declaredTypes(), changed) : []
     const result = select(changed, loadGraph(), null, listed ? null : diffHunks(mergeBase), undefined, nodeTypes)
     const why = arg("--why")
+    for (const reason of result.reasons) console.error(`affected: ${reason}`)
     if (why) {
         const test = why.replace(/^js\//, "").replace(/^(?!tests\/)/, "tests/")
         console.log(result.via.has(test) ? chain(result, test).join("\n  <- ") : `${test} is not selected`)
     } else if (process.argv.includes("--shell")) {
         // For test.sh / test.ps1: KEY=value lines, values without spaces or quotes.
-        for (const r of result.reasons) console.error(`affected: ${r}`)
         console.log(`AFFECTED_MODE=${result.mode}`)
         console.log(`AFFECTED_GATES=${result.gates ? 1 : 0}`)
         console.log(`AFFECTED_COUNT=${result.files.length}`)
@@ -523,7 +614,6 @@ if (isMain && process.argv.includes("--self-check")) {
     } else if (process.argv.includes("--json")) {
         console.log(JSON.stringify({ mode: result.mode, files: result.files, reasons: result.reasons, gates: result.gates, changed }, null, 2))
     } else {
-        for (const r of result.reasons) console.error(`affected: ${r}`)
         console.log(result.mode === "all" ? "ALL" : result.mode === "none" ? "NONE" : result.files.map((f) => path.basename(f)).join(","))
     }
 }

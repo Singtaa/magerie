@@ -123,7 +123,7 @@ describeIf(typeof magerie.voice !== "undefined" && magerie.isDevBuild, "voice no
         await settle("the new talk", () => starts.length === 2)
         expect(did.cancels).toBe(1)
         expect({ ...starts[1], listening: false }).toEqual({ ...starts[0], listening: false })
-        expect(starts[1].listening, "the mic stays open for the words again").toBe(true)
+        expect(starts[1].listening, "the key is up: the mic is off until it is held again").toBe(false)
         expect(getVoiceState().phase).toBe("listening")
         expect(getVoiceState().error).toBe("")
         expect(notes()).toEqual(["make it red"])

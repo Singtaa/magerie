@@ -31,8 +31,6 @@ constexpr float kPauseSeconds = 1.2f;
 constexpr float kIdleSeconds = 2.4f;
 // sherpa also cuts at a length, mid-word: never.
 constexpr float kNoLimitSeconds = 1e6f;
-// Silence fed after the last sample, so the words still in the model come out.
-constexpr double kTailSeconds = 1.0;
 
 struct FreeRecognizer {
     void operator()(const SherpaOnnxOnlineRecognizer* r) const { SherpaOnnxDestroyOnlineRecognizer(r); }
@@ -57,9 +55,8 @@ public:
         Decode();
     }
 
-    void Finish() override {
-        const std::vector<float> tail(static_cast<size_t>(_rate * kTailSeconds), 0.0f);
-        SherpaOnnxOnlineStreamAcceptWaveform(_stream.get(), _rate, tail.data(), static_cast<int32_t>(tail.size()));
+    void Finish(const float* tail, size_t count) override {
+        SherpaOnnxOnlineStreamAcceptWaveform(_stream.get(), _rate, tail, static_cast<int32_t>(count));
         SherpaOnnxOnlineStreamInputFinished(_stream.get());
         Decode();
     }

@@ -82,7 +82,7 @@ export const GATES = [
     { key: "timerlist", red: "timer-allowlist", run: node("check-timer-allowlist.mjs", "--check"), ok: "Each allowed timer names one site", fail: "A timer-allowlist.json entry names no single site, or has no reason" },
     { key: "meta", red: "bare-meta", run: node("check-bare-meta.mjs", "--check"), ok: "Tests press the app's Cmd, not a bare Meta", fail: "A test presses a bare Meta, the Windows key on Windows (use primaryModifier())" },
     { key: "doctok", red: "doc-tokens", run: node("check-doc-tokens.mjs", "--check"), ok: "Doc token tables in sync", fail: "Doc token tables drifted from tokens.ts" },
-    { key: "keyovl", red: "key-overlaps", run: node("check-key-overlaps.mjs", "--check"), ok: "Every key overlap is listed with its reason", fail: "Two keys share a chord in scopes that meet, with no entry in key-overlaps.json" },
+    { key: "keyovl", red: "key-overlaps", run: node("check-key-overlaps.mjs", "--check"), ok: "Every key overlap is listed with its reason, every command id declared once and registered", fail: "Two keys share a chord in scopes that meet, with no entry in key-overlaps.json, or a command id is declared twice or run and never registered" },
     { key: "emdash", red: "em-dash", run: node("check-em-dash.mjs", "--check"), ok: "No em dashes in the docs", fail: "An em dash in a tracked Markdown file" },
     { key: "clisignals", red: "cli-signals", run: node("check-cli-signals.mjs", "--check"), ok: "The magerie CLI signals no process", fail: "A magerie CLI script sends a signal, to a pid that may name another process by then: hold the app by its pipe and wait for it (#1286)" },
     { key: "docclaims", red: "doc-claims", run: node("check-doc-claims.mjs", "--check"), ok: "Docs name only what exists", fail: "A doc names a missing file, anchor or binding" },
@@ -90,6 +90,7 @@ export const GATES = [
     { key: "bundleasset", red: "bundled-assets", run: node("check-bundled-assets.mjs", "--check"), ok: "Bundled brush assets in sync", fail: "Bundled brush assets drifted from shapeAssetPath/grainAssetPath references" },
     // Reads build/Magerie.app, so the scripts start it after the C++ build (#822 item 18).
     { key: "harnessid", red: "harness-identity", run: node("check-harness-identity.mjs"), ok: "Harnesses launch the app under their own bundle id", fail: "A harness launches the app as the real Magerie's bundle id", afterBuild: true },
+    { key: "macminimum", red: "mac-minimum", platforms: ["darwin"], afterBuild: true, run: node("check-mac-minimum.mjs"), ok: "Every bundled binary matches the macOS minimum in Info.plist", fail: "Check each bundled binary's macOS minimum against Info.plist" },
     { key: "goldenworld", red: "golden-world", run: node("check-golden-world.mjs"), ok: "Golden runs remove their scratch world however they end", fail: "A golden run can leave its scratch world behind" },
     { key: "odocfault", red: "golden-macos-faults", run: node("golden-macos-faults.mjs", "--self-check"), ok: "A golden reopen names #1022 only on its own pid, stays a failure, and is never relaunched", fail: "golden-macos-faults.mjs names the appleeventsd fault for another pid, golden-path.mjs relaunches a launch, or a golden step skips the look-up or passes on it" },
     { key: "goldensessions", red: "golden-sessions", run: node("golden-sessions.mjs", "--self-check"), ok: "A golden forced stop moves aside only the session folders its launch made", fail: "golden-sessions.mjs moves a session folder its launch did not make, or leaves one it made (the next launch stops at Recover Document?, #1128)" },
@@ -146,6 +147,12 @@ export const GATES = [
         run: { cmd: "pwsh", args: ["-NoProfile", "-File", join(ROOT, "scripts", "check-test-ps1-filter.ps1")], cwd: ROOT },
         ok: "test.ps1 -Filter takes a comma list quoted or not", fail: "test.ps1 -Filter a,b does not reach the build as that list",
     },
+    // test.ps1's shard waves and MAGERIE_WAVE_HOLD, over small stand-in processes.
+    {
+        key: "shardwaves", red: "shard-waves", platforms: ["win32"],
+        run: { cmd: "pwsh", args: ["-NoProfile", "-File", join(ROOT, "scripts", "check-shard-waves.ps1")], cwd: ROOT },
+        ok: "A held wave runs again and its reds stay", fail: "A held wave loses a red, its place, or a process it should not touch",
+    },
     // The stderr tee's detached reader survives exit's static destructors (#1374): built against the real source, run 40 times.
     {
         key: "teeexit", red: "tee-exit", platforms: ["darwin"], run: node("check-tee-exit.mjs"),
@@ -154,7 +161,7 @@ export const GATES = [
     // display-hold.sh's caffeinate choice, under a stubbed ioreg and caffeinate (#927, #1007).
     {
         key: "dhold", red: "display-hold", platforms: ["darwin"], run: node("check-display-hold.mjs"),
-        ok: "display-hold holds the display only for screen runs, never wakes it, and keeps it dark when locked or switched dark", fail: "display-hold would hold the display for a filtered run, wake a sleeping one, or light it behind a lock or the night switch",
+        ok: "display-hold holds the display only for screen runs, never wakes it, and keeps it dark when locked or switched dark", fail: "display-hold would hold the display for a filtered run, wake a sleeping one, or light it behind a lock or the night switch, or the golden path would misname the lock",
     },
     // test.sh's exit trap ends only its own running jobs, by the shell's job table (#1286 A10-A12).
     { key: "testclean", red: "test-cleanup", platforms: ["darwin"], run: node("check-test-cleanup.mjs"), ok: "test.sh's exit trap ends its own running jobs, with stdout's reader gone too, and never a process at a pid it kept after the job was reaped", fail: "test.sh's cleanup would end a process it never started, or leave its own job running (above)" },

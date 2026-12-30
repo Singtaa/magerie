@@ -41,10 +41,12 @@ describeIf(NATIVE, "addons: an entry's computers and its feature", () => {
     })
 
     test("an app from before this skips the entry and keeps the rest", () => {
-        // The checks 0.1.17 to 0.1.35 make first, as they made them.
+        // The checks 0.1.17 to 0.1.36 make first, as they made them; then 0.1.37's, which has no Voice Notes.
         const old = (d: Record<string, unknown>) => d.kind === "model" && ["background-removal", "upscale", "selection", "inpaint"].includes(d.op as string)
         const entries = [speechDescriptor() as unknown as Record<string, unknown>, model()]
         expect(entries.filter(old).map((d) => d.id)).toEqual(["test-model"])
+        const one37 = (d: Record<string, unknown>) => (d.kind === "feature" ? d.feature === "speech" : old(d))
+        expect(entries.filter(one37).map((d) => d.id)).toEqual(["test-model"])
     })
 })
 
@@ -97,7 +99,7 @@ describeIf(NATIVE, "addons: listed only on the computer it is for", () => {
         const next = `addon-${SPEECH_ID}-next`
         expect(magerie.findElementByTestId(next) == null, "nothing to say before it is on").toBe(true)
         click(`addon-${SPEECH_ID}-enable`)
-        await settle("installed and on", () => win.manager.isFeatureReady("speech"))
+        await settle("installed and on", () => win.manager.isFeatureReady("voice-notes"))
         await settle("the row says so", () => getText(`addon-${SPEECH_ID}-debug-flags`).includes("enabled:true"))
         // On: what to do with it, for who has never seen Voice Notes.
         await settle("what is next", () => magerie.findElementByTestId(next) != null)
@@ -107,7 +109,7 @@ describeIf(NATIVE, "addons: listed only on the computer it is for", () => {
         expectElement(next).toBeInsideOf(`addon-${SPEECH_ID}-frame`)
         expect(auditLayout("addons-panel").filter((i) => i.severity === "error")).toHaveLength(0)
         click(`addon-${SPEECH_ID}-enable`)
-        await settle("off", () => !win.manager.isFeatureReady("speech"))
+        await settle("off", () => !win.manager.isFeatureReady("voice-notes"))
         await settle("the line is gone with it", () => magerie.findElementByTestId(next) == null)
         expect(win.manager.installedList().length).toBe(1)
 
@@ -127,7 +129,7 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
         drops.push(s.drop)
         await s.manager.fetchRegistry()
         const told: boolean[] = []
-        s.manager.watchFeature("speech", { changed: (r) => { told.push(r) } })
+        s.manager.watchFeature("voice-notes", { changed: (r) => { told.push(r) } })
         await s.manager.install(SPEECH_ID)
         return { ...s, told }
     }
@@ -141,7 +143,7 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
         await manager.setEnabled(SPEECH_ID, true)
         await manager.remove(SPEECH_ID)
         expect(told).toEqual([true, false, true, false])
-        expect(manager.isFeatureReady("speech")).toBe(false)
+        expect(manager.isFeatureReady("voice-notes")).toBe(false)
     })
 
     test("while it downloads, and after a damaged download, it is not ready", async () => {
@@ -153,10 +155,10 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
         s.net.corrupt = true
         const failed = thrown(() => s.manager.install(SPEECH_ID))
         await settle("the download runs", () => s.net.fetches === 1)
-        expect(s.manager.isFeatureReady("speech")).toBe(false)
+        expect(s.manager.isFeatureReady("voice-notes")).toBe(false)
         go()
         expect(await failed).toContain("hash mismatch")
-        expect(s.manager.isFeatureReady("speech")).toBe(false)
+        expect(s.manager.isFeatureReady("voice-notes")).toBe(false)
         expect(s.manager.list()[0].status).toBe("not-installed")
     })
 
@@ -167,17 +169,17 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
         const next = speechManager({ cacheDir: first.cacheDir })
         await next.manager.ensureLoaded()
         await next.manager.fetchRegistry()
-        expect(next.manager.isFeatureReady("speech")).toBe(false)
+        expect(next.manager.isFeatureReady("voice-notes")).toBe(false)
         expect(next.manager.list()[0].status).toBe("not-installed")
         await next.manager.install(SPEECH_ID)
-        expect(next.manager.isFeatureReady("speech")).toBe(true)
+        expect(next.manager.isFeatureReady("voice-notes")).toBe(true)
         expect(next.manager.list()[0].status).toBe("installed")
     })
 
     test("a check for updates leaves its user alone; the update asks once the new files are here", async () => {
         const { manager, registry, net, told } = await installed()
         const asked: number[] = []
-        manager.watchFeature("speech", { letGo: () => { asked.push(net.fetches) } })
+        manager.watchFeature("voice-notes", { letGo: () => { asked.push(net.fetches) } })
         registry.addons = [speechDescriptor("1.1.0")]
         await manager.fetchRegistry()
         expect(manager.list()[0].status).toBe("update-available")
@@ -195,7 +197,7 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
         await manager.rollback(SPEECH_ID)
         expect(asked.length).toBe(2)
         expect(manager.installedList()[0].version).toBe("1.0.0")
-        expect(manager.isFeatureReady("speech")).toBe(true)
+        expect(manager.isFeatureReady("voice-notes")).toBe(true)
     })
 
     test("files never let go of: remove, update and rollback stop in time, say so, and leave it whole", async () => {
@@ -204,20 +206,20 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
         await manager.fetchRegistry()
         await manager.install(SPEECH_ID)
         const before = JSON.stringify(manager.installedList()[0])
-        const hold = manager.watchFeature("speech", { letGo: () => new Promise<void>(() => {}) })
+        const hold = manager.watchFeature("voice-notes", { letGo: () => new Promise<void>(() => {}) })
         const inUse = new AddonInUseError().message
         expect(await thrown(() => manager.remove(SPEECH_ID))).toBe(inUse)
         expect(await thrown(() => manager.rollback(SPEECH_ID))).toBe(inUse)
         expect(await thrown(() => manager.install(SPEECH_ID))).toBe(inUse)
         expect(JSON.stringify(manager.installedList()[0])).toBe(before)
         expect(await fs.exists(fs.join(manager.installedList()[0].path, "model.onnx"))).toBe(true)
-        expect(manager.isFeatureReady("speech")).toBe(true)
+        expect(manager.isFeatureReady("voice-notes")).toBe(true)
         // Let go of: it goes, files and all.
         hold.unsubscribe()
         const dir = manager.installedList()[0].path
         await manager.remove(SPEECH_ID)
         expect(await fs.exists(dir)).toBe(false)
-        expect(manager.isFeatureReady("speech")).toBe(false)
+        expect(manager.isFeatureReady("voice-notes")).toBe(false)
     })
 
     test("an update stopped half way by a leftover folder in use puts the version before back, its rollback too", async () => {
@@ -238,10 +240,10 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
         const after = manager.installedList()[0]
         expect(after.version).toBe("1.1.0")
         expect(await fs.exists(fs.join(after.path, "model.onnx"))).toBe(true)
-        expect(manager.isFeatureReady("speech")).toBe(true)
+        expect(manager.isFeatureReady("voice-notes")).toBe(true)
         stuck()
         expect((await manager.rollback(SPEECH_ID))?.version).toBe("1.0.0")
-        expect(manager.isFeatureReady("speech")).toBe(true)
+        expect(manager.isFeatureReady("voice-notes")).toBe(true)
     })
 
     test("the clean-up skips a feature in use and asks nobody to stop; idle, it may take it", async () => {
@@ -251,7 +253,7 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
         await s.manager.install(SPEECH_ID)
         const told: string[] = []
         let busy = true
-        s.manager.watchFeature("speech", { inUse: () => busy, letGo: () => { told.push("let go") }, changed: (r) => { told.push(`ready ${r}`) } })
+        s.manager.watchFeature("voice-notes", { inUse: () => busy, letGo: () => { told.push("let go") }, changed: (r) => { told.push(`ready ${r}`) } })
         await s.manager.install("other-a")
         await s.manager.setPinned("other-a", true)
         // Over the cap, with speech the least recently used.
@@ -268,7 +270,7 @@ describeIf(NATIVE, "addons: is the feature ready, and who is told", () => {
 
     test("the row says why a remove did nothing", async () => {
         const { manager } = await installed({ letGoMs: 60 })
-        manager.watchFeature("speech", { letGo: () => new Promise<void>(() => {}) })
+        manager.watchFeature("voice-notes", { letGo: () => new Promise<void>(() => {}) })
         mountTestHarness(<AddonsPanel controller={manager} />)
         await settle("the row", () => magerie.findElementByTestId(`addon-${SPEECH_ID}-remove`) != null)
         click(`addon-${SPEECH_ID}-remove`)

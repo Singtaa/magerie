@@ -19,6 +19,7 @@ Shared utility classes used across the codebase.
 | `pressTime.ts` | `pressTime` / `isDoublePress` / `PressTime`: a press's time for double-press timing, from the pointer event's OS `timestamp` (wall clock only as the fallback), so a busy main thread can't split a double press into two singles (#733). Use it for any double or triple click on a pointer event |
 | `cursorClaims.ts` | `createCursorClaim` / `useCursorClaim`: the window cursor override, shared. Each asker (brush cursor, pan, Space, lasso transform, scroll) holds a claim in a tier (tool < mode < gesture) and sets or releases only its own; the highest tier's latest ask reaches native. The only caller of `magerie.setCursorOverride` (lint). States: `docs/cursor-states.md` |
 | `suiteGlobals.ts` | `registerSuiteGlobal(name, { capture, restore, describe? })` (#922 M14): a module holding process-wide state a test can change registers it at module scope, beside the state. The test runner restores every registered global before each suite and fails a suite whose state a restore does not bring back (`js/tests/framework/suite-globals.ts`). `_suiteGlobalsForTests` (via `testing.ts`) is the runner's read |
+| `windowFocus.ts` | `isWindowFocused` / `onWindowFocusChange`: the window's focus from native, its one listener fanned out (a playing Effect body pauses in the back; Voice Notes looks at the mic's permission again) |
 | `platform.ts` | Platform predicates (`isWindowsPlatform`, `isMacOSPlatform`) + `getDevicePixelRatio` |
 
 ## PathBuilder

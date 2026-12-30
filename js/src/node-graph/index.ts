@@ -109,7 +109,6 @@ export { resolveNodeSizing, getCachedFontMetrics } from "./nodeSizing"
 export { registerNodeBody, registerCapabilityNodeBody } from "./nodeBodyRegistry"
 export { getNodeBody, hasNodeBody } from "./nodeBodies"
 export { useVideoPlaybackSession } from "./video"
-export { onWindowFocusChange } from "./windowFocus"
 export { askToStartOnMount, askToStartIfAdded, takeStartAsk } from "./startAsks"
 export { createGraphNode, calculateNodeMinSize, getCommittedHeightCount, getControlRowHeight, isParamRowRendered, syncCodeNodeManifest, syncCodeSourceNode } from "./nodeFactory"
 

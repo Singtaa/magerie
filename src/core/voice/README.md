@@ -29,6 +29,9 @@ platform entry points, which install an engine.
   - `SpeechResults`: tokens into timed words and finals. A cut and a closed mic
     end a part: its words come out final, `said` follows, and the next part
     begins on a fresh stream (`ISpeechDecoder::NextPart`), so no word crosses.
+  - `SpeechFloor`: a noise at -90 dBFS in place of the zeros in what the
+    decoder gets, never in what is measured: over zeros the model writes words
+    nobody said.
   - `SpeechLoudness`: how loud each 10 ms was, for the cuts and the words'
     starts. `SpeechWav`: a wav in place of the mic.
 - A session may run for hours. Talk with no pause comes final between two

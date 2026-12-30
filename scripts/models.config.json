@@ -1,5 +1,5 @@
 {
-  "$comment": "Single source of truth for first-party on-device AI model DELIVERY (#364 lean-core). Read by scripts/gen-model-registry.mjs (publishes delivery:\"download\" entries to R2) and by CMakeLists.txt (bundles only delivery:\"bundled\" packages into the .app). Flip a model between download and bundled in ONE place here. Node identity (id/op/menu label) is mirrored in js/src/nodes/addon/knownAddons.ts; keep ids + ops in sync. Per-platform artifacts: `pkg` is the Mac .mlpackage directory, `onnx` the Windows single-file ONNX (#355) - both live under assets/models/ (gitignored, supplied locally by scripts/export-onnx-models.py / the release pipeline).",
+  "$comment": "Single source of truth for first-party on-device AI model DELIVERY (#364 lean-core). Read by scripts/gen-model-registry.mjs (publishes delivery:\"download\" entries to R2) and by CMakeLists.txt (bundles only delivery:\"bundled\" packages into the .app). Flip a model between download and bundled in ONE place here. Node identity (id/op/menu label) is mirrored in js/src/nodes/addon/knownAddons.ts; keep ids + ops in sync. Per-platform artifacts: `pkg` is the Mac .mlpackage directory, `onnx` the Windows single-file ONNX (#355) - both live under assets/models/ (gitignored, supplied locally by scripts/export-onnx-models.py / the release pipeline). An addon with a `feature` in place of an `op` adds no node (js/src/addons/README.md): its Windows files, by name and SHA-256, live in assets/models/<id>/ and come from `source`.",
   "models": [
     {
       "id": "lama-inpaint",
@@ -32,6 +32,23 @@
       "name": "Upscale (Real-ESRGAN)",
       "license": "BSD-3-Clause",
       "description": "On-device 4x upscaling. Real-ESRGAN x4plus, 256px tiles.",
+      "delivery": "download"
+    },
+    {
+      "id": "speech-en",
+      "feature": "voice-notes",
+      "platforms": ["windows"],
+      "version": "1.0.0",
+      "source": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24",
+      "windowsFiles": {
+        "encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx": "563fde436d16cf7607cf408cd6b30909819d03162652ef389c2450ced3f45ac1",
+        "decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx": "98da299f471e38bb4e1a8df579b8cc9122d6039576a77e357b3c60f17dd83b02",
+        "joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx": "d944208d660d67c8d72cd2acaeac971fa5ceb8c80e76c1968148846fedd6e297",
+        "tokens.txt": "49e3c2646595fd907228b3c6787069658f67b17377c60aeb8619c4551b2316fb"
+      },
+      "name": "Speech (English)",
+      "license": "Apache-2.0",
+      "description": "Turns your voice into words on this computer, for Voice Notes. Streaming Zipformer, trained on LibriSpeech (CC BY 4.0).",
       "delivery": "download"
     }
   ]

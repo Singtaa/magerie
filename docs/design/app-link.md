@@ -2,7 +2,8 @@
 
 App Link lets a local app or web page add events to a Voice Note while someone
 talks over its window. Magerie can also ask what was under a laser stroke.
-Voice Notes is switched off for customers in this source.
+The released app has Voice Notes, but talking over other apps' windows needs a
+development build.
 
 ## Try it in a browser
 

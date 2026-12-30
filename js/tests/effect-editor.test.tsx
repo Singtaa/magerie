@@ -15,7 +15,7 @@ import {
 } from "./framework"
 import { effectOpStep } from "../src/node-graph"
 import { createEffectStage } from "../src/effect-editor/effectStage"
-import { effectForNode, effectTexturePort, releaseAllEffects } from "../src/effect"
+import { effectForNode, effectTexturePort, isEffectPlaying, releaseAllEffects } from "../src/effect"
 import { NativePipelineEngine } from "../src/pipeline"
 import type { ExecutableNode, NodeResolver } from "../src/pipeline"
 import { getNodeRegistry } from "../src/nodes"
@@ -321,6 +321,25 @@ describeIf(EFFECT_VIEW, "Effect editor: the first cut", () => {
         pressKey("z", "KeyZ", primaryModifier())
         settle()
         expect(model().emitters[1].life.size[1][1]).toBeCloseTo(size0, 4)
+    })
+
+    test("Space stops the preview and plays it again, on the transport's button and its time", () => {
+        mountBoard()
+        openEditor()
+        expect(getText("effect-editor-play-label")).toBe("Stop")
+        pressKey(" ", "Space")
+        settle()
+        expect(getText("effect-editor-play-label")).toBe("Play")
+        expect(host.editor!.playing).toBe(false)
+        // Stopped, its time stands: a frame on from the start is 0.03 s.
+        stopAt(1)
+        expect(getText("effect-editor-play-label")).toBe("Play")
+        pressKey(" ", "Space")
+        settle()
+        expect(getText("effect-editor-play-label")).toBe("Stop")
+        expect(host.editor!.playing).toBe(true)
+        // The node on the board under it is its own preview: the key left it alone.
+        expect(isEffectPlaying(NODE)).toBe(false)
     })
 
     test("Still keeps the fire where it stands; Moving carries it along its length", () => {

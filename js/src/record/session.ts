@@ -504,9 +504,9 @@ export function saveTalk(): { started: boolean; error: string } {
 
 const DAY_MS = 24 * 3600 * 1000
 /** How long a talk's recording is kept, and how much of them at most, bytes.
- *  Guesses. Settings says the first (app/VoiceNotesSettingsRow.tsx), the panel both, once (voice/FirstWords.tsx). */
+ *  Guesses. Settings says the first (app/VoiceNotesSettingsRow.tsx), the panel too, once (voice/FirstWords.tsx). */
 export const TALK_DAYS = 30
-export const TALKS_GB = 2
+const TALKS_GB = 2
 const TALKS_MOST = TALKS_GB * 1e9
 let talksMost = TALKS_MOST
 /** take_meta's `kept` in a recording that Voice Notes deletes by itself. */

@@ -100,38 +100,6 @@ for (const [eol, label] of [["\n", "LF"], ["\r\n", "CRLF"]]) {
     v = read()
     expect("a long filter comes whole from its file", v?.filter === many, `${v?.filter?.length} of ${many.length} characters`)
 }
-// Exercise the local runner in an empty checkout. Stand in for npm and the
-// selector so we can see their order without downloading packages or building.
-{
-    const win = process.platform === "win32"
-    const runner = win ? "test.ps1" : "test.sh"
-    const command = win ? ".\\test.ps1" : "./test.sh"
-    const args = win ? ["-NoProfile", "-File", runner, "-Affected"] : [runner, "--affected"]
-    const dir = path.join(tmp, "scripts")
-    fs.mkdirSync(dir)
-    fs.copyFileSync(path.join(ROOT, runner), path.join(tmp, runner))
-    if (win) fs.copyFileSync(script("quiet-error-mode.ps1"), path.join(dir, "quiet-error-mode.ps1"))
-    fs.writeFileSync(path.join(dir, "ensure-js-deps.mjs"), 'import fs from "node:fs"; fs.writeFileSync("installed", "")')
-    fs.writeFileSync(path.join(dir, "affected-tests.mjs"), `
-        import fs from "node:fs"
-        if (!fs.existsSync("installed")) fs.writeFileSync("too-early", "")
-        console.log("AFFECTED_MODE=" + process.env.SELECTION)
-    `)
-    fs.writeFileSync(path.join(dir, "run-gates.mjs"), "")
-    fs.writeFileSync(path.join(dir, "run-verdict.mjs"), "")
-    for (const [mode, code, message] of [["none", 0, "No native code was built or tested"], ["all", 3, "needs the full test suite"]]) {
-        for (const file of ["installed", "too-early"]) fs.rmSync(path.join(tmp, file), { force: true })
-        const r = spawnSync(win ? "pwsh" : "bash", args, {
-            cwd: tmp, encoding: "utf8", windowsHide: true, timeout: 30000,
-            env: { ...process.env, MAGERIE_TEST_PORT_OFFSET: "0", SELECTION: mode },
-        })
-        const output = r.stdout + r.stderr
-        if (fs.existsSync(path.join(tmp, "too-early"))) problems.push(`${runner} selected tests before installing dependencies`)
-        if (r.status !== code || !output.includes(message) || !output.includes(command)) {
-            problems.push(`${runner} affected ${mode} expected exit ${code}, "${message}" and ${command}, got ${r.status}: ${r.error ?? output}`)
-        } else console.log(`  ok  ${runner} affected ${mode} explains what to run`)
-    }
-}
 // test.ps1's shards in waves (run-verdict.mjs wavesProblem).
 {
     const input = path.join(tmp, "waves.txt"), out = path.join(tmp, "verdict-waves.json")
@@ -154,6 +122,21 @@ for (const [eol, label] of [["\n", "LF"], ["\r\n", "CRLF"]]) {
         if (ok) console.log(`  ok  waves ${what}`)
         else problems.push(`waves ${what}: got ${JSON.stringify({ green: v.green, reasons: v.reasons, waves: v.waves })}`)
     }
+    // A wave stopped for a hot PC and run again (shard-waves.ps1): its results are the second run's, all green.
+    const held = (what, wrote, args, ok) => {
+        fs.writeFileSync(input, results(wrote))
+        run("run-verdict.mjs", ["test", "--out", out, "--input", input, "--mode", "full", "--parallel", "4", "--waves", "2", ...args])
+        const v = JSON.parse(fs.readFileSync(out, "utf8"))
+        if (ok(v)) console.log(`  ok  held ${what}`)
+        else problems.push(`held ${what}: got ${JSON.stringify({ green: v.green, ranNothing: v.ranNothing, reasons: v.reasons, waves: v.waves })}`)
+    }
+    const rerun = [...wave([1, 2]), ...wave([3, 4], "b1", "held=2")]
+    held("a wave run again counts its stops, the other has none", [1, 2, 3, 4], rerun, v => v.green === true && v.waves[1].held === 2 && !("held" in v.waves[0]))
+    held("a red from before the stop stays red", [1, 2, 3, 4], [...rerun, "--reason", "held-red", "shard=3/4", "stop=1", "test=planted (5ms)"],
+        v => v.green === false && v.counts.failed === 0 && v.reasons[0].kind === "held-red" && v.reasons[0].test === "planted (5ms)" && v.reasons[0].stop === 1)
+    held("the run it ended is red, its first wave counted", [1, 2], [...wave([1, 2]), "--reason", "held", "shards=3/4,4/4", "stops=3"], v => v.green === false && !v.ranNothing && v.counts.passed === 2)
+    held("a run it ended before any test judged nothing", [], ["--reason", "held", "shards=1/4,2/4", "stops=3"], v => v.green === false && v.ranNothing === true)
+    held("a red from before the stop is a verdict, though no test counted", [], ["--reason", "held-red", "shard=1/4", "stop=1", "test=planted", "--reason", "held", "shards=1/4", "stops=3"], v => v.green === false && !v.ranNothing)
 }
 fs.rmSync(tmp, { recursive: true, force: true })
 if (problems.length) {

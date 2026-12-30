@@ -20,6 +20,7 @@
 // Native: voice/VoiceWindow.h (the Mac's AppleVoiceWindow.mm).
 
 import { laserKind, thin } from "./capture"
+import { anyAppHidden } from "./hidden"
 import { linkTakeStart, setToolbarHandler, voiceLinkOff, voiceLinkOn, voiceToolbar } from "./link"
 import type { LinkTake, LinkWindow, StrokeFrame, ToolbarMessage } from "./link"
 import { takeFolder } from "./notes"
@@ -102,8 +103,9 @@ export function voiceWindowState(): VoiceWindowState {
     return state
 }
 
-/** Why it cannot run on this computer; "" when it can. */
+/** Why it cannot run in this build or on this computer; "" when it can. */
 export function voiceWindowUnavailable(): string {
+    if (anyAppHidden()) return "Talking over another app's window is not in this version of Magerie yet."
     if (stand) return ""
     return magerie.voice?.window?.availability() ?? "Talking over another app's window is not in this build."
 }

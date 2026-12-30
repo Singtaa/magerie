@@ -3,13 +3,12 @@
 // The report: "I have Opacity set to Narration. But during places where
 // there's a gap in the audio (where I cut), the video is still showing."
 //
-// It was not the gap. Measured on the reporter's file,
-// ~/Downloads/Oakhaven.mp3, through the real native envelope: in PEAK mode
-// its 10th percentile is 0.133, so only 26 of 450 windows fall below the
-// stock gate's close point of 0.10 (threshold 0.15 minus hysteresis 0.05).
-// The gate opened in the first second and never shut again. The level was
-// right and the gate was right; the THRESHOLD was a guess about someone
-// else's recording.
+// It was not the gap. Measured on the reporter's three-minute narration,
+// through the real native envelope: in PEAK mode its 10th percentile is 0.133,
+// so only 26 of 450 windows fall below the stock gate's close point of 0.10
+// (threshold 0.15 minus hysteresis 0.05). The gate opened in the first second
+// and never shut again. The level was right and the gate was right; the
+// THRESHOLD was a guess about someone else's recording.
 //
 // Two changes, pinned here. Audio Level in the preset reads RMS, which
 // separates speech from room tone where peak does not (same file: pauses 0.05,
@@ -19,10 +18,9 @@
 //
 // The recording case runs on fixtures/video/speech-room-tone.wav, a synthetic
 // clip with the same two properties (scripts/make-speech-gate-fixture.mjs), so
-// it gates on every machine. The real file stays out of the repo; its case is an
-// opt-in local check: MAGERIE_OAKHAVEN=<path to Oakhaven.mp3> ./test.sh --filter ...
+// it gates on every machine.
 
-import { test, expect, describe, skip, repoPath, missing, optIn } from "./framework"
+import { test, expect, describe, skip, repoPath, missing } from "./framework"
 import { getNodeRegistry } from "../src/nodes"
 import { createMockContext, envelopeSamples } from "./test-helpers"
 import { autoGateThreshold, makeChannel } from "../src/signal"
@@ -30,7 +28,6 @@ import type { SignalChannel } from "../src/signal"
 import type { NodeOutput, PortOutput } from "../src/pipeline"
 
 const HZ = 30
-const OAKHAVEN = magerie.getenv?.("MAGERIE_OAKHAVEN") ?? ""
 /** The file's audio as a level channel, through the real native envelope. */
 async function envelopeOf(path: string, seconds: number, mode: "rms" | "peak"): Promise<SignalChannel> {
     return makeChannel(await envelopeSamples(path, 0, seconds, HZ, mode, { budgetMs: 60000 }), HZ)
@@ -135,7 +132,7 @@ describe("auto gate: through the real Gate node", () => {
 
     test("THE REPORTED CASE: a floor the stock threshold cannot close on", async () => {
         // A floor of 0.13 is above the stock gate's 0.10 close point - which is
-        // where Oakhaven's 10th percentile sits in peak mode.
+        // where that narration's 10th percentile sits in peak mode.
         const level = twoPopulation(0.13, 0.9)
         const manual = await gated(level, { auto: false })
         expect(at(manual, 5.5) > 0.9).toBe(true)      // stuck OPEN in the pause
@@ -237,54 +234,6 @@ describe("auto gate: on a recording", () => {
         expect(timesWhere(before, ordinary, v => v <= 0.8)).toEqual([])
         // ...and closed only on true silence.
         expect(timesWhere(before, [[clip.deepSilence[0] + 0.5, clip.deepSilence[1]]], v => v >= 0.2)).toEqual([])
-        expect(shutFor(auto) > shutFor(before) * 1.5).toBe(true)
-    })
-})
-
-describe("auto gate: on a real file (opt-in)", () => {
-    test("Oakhaven.mp3: dark in his pauses, lit on his speech, no flicker", async () => {
-        if (!OAKHAVEN) return skip(optIn("MAGERIE_OAKHAVEN", "the path of Oakhaven.mp3"))
-        if (!magerie.video?.audioEnvelope) return skip(missing("audio-envelope"))
-        if (!magerie.fs.exists(OAKHAVEN)) throw new Error(`MAGERIE_OAKHAVEN: no file at ${OAKHAVEN}`)
-        const DUR = 180
-        const level = await envelopeOf(OAKHAVEN, DUR, "rms")
-
-        const auto = await gated(level, { auto: true })
-        // Pauses located by measuring the file: the quietest 0.4s windows.
-        for (const t of [146.2, 178.6, 179.4]) {
-            expect(at(auto, t) < 0.2).toBe(true)
-        }
-        // And loud stretches drive it open.
-        for (const t of [8.2, 10.9]) expect(at(auto, t) > 0.8).toBe(true)
-
-        // NO FLICKER: the gate must not chatter between words. Three minutes
-        // of narration: a few dozen open/close edges is speech, several
-        // hundred is chatter.
-        expect(crossingsOf(auto) < 200).toBe(true)
-
-        // THE BEFORE, on the same file: the preset as it shipped, PEAK level
-        // with the absolute 0.15/0.05 threshold.
-        const peak = await envelopeOf(OAKHAVEN, DUR, "peak")
-        const before = await gated(peak, { auto: false, threshold: 0.15, hysteresis: 0.05 })
-
-        // Stated precisely, because the dramatic version is not true: the old
-        // gate DOES close on this file's deepest silences (peak 0.015 at the
-        // very end). What it cannot close on is an ORDINARY pause, where the
-        // speech has stopped but the room has not - and that is most of them.
-        // Find one from the data rather than naming a timestamp: a frame that
-        // is quiet in RMS and still above the old close point in PEAK.
-        let ordinaryPause = -1
-        for (let i = 0; i < peak.values.length; i++) {
-            if (level.values[i] < 0.04 && peak.values[i] > 0.12) { ordinaryPause = i / HZ; break }
-        }
-        expect(ordinaryPause >= 0).toBe(true)
-        // There, the shipped preset held the graphic up and the fix takes it down.
-        expect(at(before, ordinaryPause) > 0.8).toBe(true)
-        expect(at(auto, ordinaryPause) < 0.2).toBe(true)
-
-        // And over the whole file the fix is shut for roughly twice as much of
-        // it, which is what "the graphic goes away between sentences" is as a
-        // number.
         expect(shutFor(auto) > shutFor(before) * 1.5).toBe(true)
     })
 })

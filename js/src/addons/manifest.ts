@@ -10,7 +10,7 @@ import { compareSemVer, gt, eq } from "./semver"
 import { ADDON_ABI, abiSatisfies } from "./abi"
 
 const OPS = new Set(["background-removal", "upscale", "selection", "inpaint"])
-const FEATURES = new Set(["speech"])
+const FEATURES = new Set(["voice-notes"])
 const RUNTIMES = new Set(["coreml", "onnx", "mps"])
 const PLATFORMS = new Set(["mac", "windows"])
 

@@ -10,7 +10,7 @@ steps are `spreadsheet/`).
 
 | File | What |
 |---|---|
-| `sheetDirectory.ts` | One workbook per Spreadsheet node, by node id: made on first use, kept while the document is open (a remount or an undone delete finds it again), all released when the document goes (`releaseAllSheets`). An opened document parks each saved workbook's bytes (`parkSheetBytes`, from `app/sheetPersistence.ts`) and the node's first use loads them; bytes that do not load are marked (`hasUnloadable`) so a save keeps them. | `onSheetChange` tells the app when a node's workbook changed, so its Table output runs again (`app/sheetOutputs.ts`); `noteSheetChanged` is how an edit says so. |
+| `sheetDirectory.ts` | One workbook per Spreadsheet node, by node id: made on first use, kept while the document is open (a remount or an undone delete finds it again), all released when the document goes (`releaseAllSheets`). An opened document parks each saved workbook's bytes (`parkSheetBytes`, from `app/sheetPersistence.ts`) and the node's first use loads them; bytes that do not load are marked (`hasUnloadable`) so a save keeps them. | `onSheetChange` tells the app when a node's workbook changed, so its Table output runs again (`app/sheetOutputs.ts`), and the node, so its formula bar shows an undo or an agent's edit; `noteSheetChanged` is how an edit says so. |
 | `sheetTable.ts` | `sheetTable(nodeId)`: every sheet of the node's workbook as typed cells (`TableSheet`, `pipeline/types.ts`), read natively in one call (`magerie.sheet.tables`). At most `TABLE_MAX_ROWS` by `TABLE_MAX_COLUMNS` of each sheet. |
 
 ## Dependencies

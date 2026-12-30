@@ -1449,6 +1449,23 @@ describeIf(isGPUAvailable(), "GPU pixel: channelMerge", () => {
             }
         }
     })
+
+    // The node's README says so. Luma would read green as 150 and red as 76 (#1529).
+    test("reads the red value of a color input; an open A is opaque", async () => {
+        const gpu = createGPUContext()!
+        const inputs: Record<string, NodeOutput> = {
+            "in-r": createGPUSolidInput(gpu, 8, 8, 0, 1, 0, 1),
+            "in-g": createGPUSolidInput(gpu, 8, 8, 1, 0, 0, 1),
+        }
+        const ctx = createGPUMockContext(gpu, { getInput: (id: string) => inputs[id] ?? null })
+        const result = await channelMergeNode.execute({}, ctx)
+
+        const { output } = result[0]
+        if (output.type !== "image" || !output.handle.isGPU) throw new Error("expected a GPU image")
+        const texId = output.handle.textureId
+        assertGPUPixel(texId, 4, 4, { r: 0, g: 255, b: 0, a: 255 })
+        gpu.releaseTexture(texId)
+    })
 })
 
 // GPU: Gradient Map

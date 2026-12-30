@@ -14,7 +14,7 @@ Metal shaders are compiled to a `.metallib` file during the CMake build:
 ```cmake
 add_custom_command(
     OUTPUT ${METALLIB_OUTPUT}
-    COMMAND xcrun -sdk macosx metal -c ${SHADER_SOURCE} -o ${AIR_OUTPUT}
+    COMMAND xcrun -sdk macosx metal ${MAGERIE_METAL_TARGET} -c ${SHADER_SOURCE} -o ${AIR_OUTPUT}
     COMMAND xcrun -sdk macosx metallib ${AIR_OUTPUT} -o ${METALLIB_OUTPUT}
     ...
 )

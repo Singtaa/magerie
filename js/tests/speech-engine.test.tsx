@@ -77,6 +77,27 @@ describeIf(NATIVE, "voice notes: the streaming speech engine", () => {
         expect(of("final")[0].words!.map((w) => [w.w, w.t0])).toEqual([["Red", 500], ["blue.", 800]])
     })
 
+    test("silence of nothing but zeros never reaches the decoder, which would make up a word there", async () => {
+        const parts: [number, number][] = [[500, 0], [500, 0.5], [3000, 0], [500, 0.5], [2500, 0]]
+        const script: Script = { tokens: [[" RED", 1200], [" BLUE", 4700]], pauseMs: 1200, overZeros: " AND" }
+        const { of } = await hear(script, parts)
+        expect(of("final").map((r) => r.text)).toEqual(["Red.", "Blue."])
+        expect(of("volatile").map((r) => r.text)).toEqual(["Red", "Blue"])
+        // The meter still shows the sound as it was heard.
+        expect(of("level")[0].rms).toBe(0)
+        // What a software noise filter leaves, under half a 16-bit step, is as good as zero.
+        const faint = await hear(script, parts.map(([ms, loud]): [number, number] => [ms, loud || 0.00001]), { float: true })
+        expect(faint.of("final").map((r) => r.text)).toEqual(["Red.", "Blue."])
+        // The key let go right after the word: what is added after it is no zeros either.
+        const cut = await hear({ tokens: [[" RED", 1200]], pauseMs: 1200, overZeros: " AND" }, [[500, 0], [550, 0.5]])
+        expect(cut.of("final").map((r) => r.text)).toEqual(["Red."])
+    })
+
+    test("a last word said very softly, with zeros after it, stays", async () => {
+        const { of } = await hear({ tokens: [[" RED", 1200], [" AND", 1500]], pauseMs: 1200 }, [[500, 0], [250, 0.5], [450, 0.001], [2300, 0]])
+        expect(of("final").map((r) => r.text)).toEqual(["Red and."])
+    })
+
     test("the model's capitals become a sentence, I stays a capital", async () => {
         const { of } = await hear({
             tokens: [[" SO", 1200], [" I", 1300], ["'", 1340], ["M", 1380], [" IN", 1500], [" ", 1700], ["IT", 1740]], pauseMs: 1200,

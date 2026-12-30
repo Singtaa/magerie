@@ -241,6 +241,7 @@ import { ODOC_FAULT_ISSUE, odocFaultDetail, readOdocFault, simulatedOdocFaultLin
 import { toneSpans, edgeOffset, pauseSteps } from "./golden-pause-step.mjs"
 import { parseRecorded, resumeClockStart, soundTimingChecks } from "./golden-sound-timing.mjs"
 import { listInstances, setAsideSessions } from "./golden-sessions.mjs"
+import { screenState } from "./screen-state.mjs"
 
 // Every PASS / FAIL / KNOWN line ends with the time since the run started
 // ("[+12.3s]"), so a log shows where a run's time goes.
@@ -1955,17 +1956,6 @@ function appWindows(p) {
 /** How many of the app's windows are up (appWindows), -1 when unreadable. */
 const appWindowCount = (p) => appWindows(p)?.n ?? -1
 
-/** macOS: whether the session is locked and the main display asleep, the
- *  states in which the window server lists no window on the screen. */
-function screenState() {
-    if (WIN) return ""
-    try {
-        return execFileSync("osascript", ["-l", "JavaScript", "-e",
-            `ObjC.import('CoreGraphics'); var d = ObjC.deepUnwrap($.CGSessionCopyCurrentDictionary()) || {}; (d.CGSSessionScreenIsLocked ? 'session locked' : 'session unlocked') + ', display ' + ($.CGDisplayIsAsleep($.CGMainDisplayID()) ? 'asleep' : 'awake')`],
-        { encoding: "utf8", timeout: 5000 }).trim()
-    } catch { return "screen state unreadable" }
-}
-
 /** macOS: the Space the main display shows, { id, type } (CGSSpaceGetType:
  *  0 a desktop, 4 a full-screen app's Space), or null if unreadable. A
  *  launch's windows open on a desktop, so with a full-screen app's Space in
@@ -1995,7 +1985,7 @@ function windowCountText(w) {
     if (!w) return "the window server's list was unreadable"
     const said = `${w.n} up (${w.screen} on the screen, ${w.other} on a Space behind it)${w.closed ? `; ${w.closed} closed, not yet freed` : ""}`
     if (w.n !== 0) return said
-    return `${said}: no window of the app is up (display asleep, locked?); ${screenState()}; visible ${spaceText(visibleSpace())}`
+    return `${said}: no window of the app is up (display asleep, locked?); ${WIN ? "" : screenState()}; visible ${spaceText(visibleSpace())}`
 }
 
 /** Step 10b (the Record Mode phase 1 review, finding 1): Cmd+W

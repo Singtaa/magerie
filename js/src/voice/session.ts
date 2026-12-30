@@ -51,18 +51,16 @@ const LOOK_BACK = 2000
 const PIECES = 2000
 
 /** A hold not told yet: the board's params at its start, and whether the engine has
- *  given out every word up to its end, the loudest sound in it (RMS). `window`:
+ *  given out every word up to its end, the loudest sound in it (RMS). `opened`: the
+ *  mic's first sound came this long after its start, ms; 0: it was open. `window`:
  *  it is over another app's window (window.ts), whose acts and track are its own. */
-interface Hold extends VoiceHold { params: Record<string, Record<string, unknown>>; allSaid?: boolean; loudest: number; window?: WindowTake }
+interface Hold extends VoiceHold { params: Record<string, Record<string, unknown>>; allSaid?: boolean; loudest: number; opened?: number; window?: WindowTake }
 
 /** Words come a little after the key is up.
  *  This many words more may be the hold's, until they have times. */
 const LIVE_LAG = 3
 /** "Cancelled" shows this long, ms. */
 const CANCELLED_SHOWN = 1500
-/** The mic stays open this long after a hold, ms: opening it takes a moment, so
- *  only the first hold of a run waits for it (docs/design/voice-train.md). */
-export const MIC_STAYS = 20_000
 /** "Didn't hear anything" shows this long, ms, after a hold with no words. */
 const NOTHING_SHOWN = 1500
 /** How often the mics are asked about while the panel is open, ms. */
@@ -114,8 +112,8 @@ let liveFrom = 0
 /** The mic was asked to open, and when it may close: this long after the last
  *  hold ended (Date.now()). */
 let micWanted = false
-let micTimer: ReturnType<typeof setTimeout> | null = null
-let lastHeld = 0
+/** The mic's first sound since it opened, on the voice clock, ms. */
+let micFrom = -1
 /** The recording under way: up to when its last note told what changed and
  *  holds the strokes, that note's number and when it ended. */
 let talk: { told: number; last: number; lastEnd: number } | null = null
@@ -491,6 +489,10 @@ function onResult(json: string): void {
             break
         case "mic":
             voiceMoment("mic", r.at ?? now(), { open: r.open === true })
+            if (r.open) {
+                micFrom = r.at ?? now()
+                for (const h of holds) h.opened ??= Math.max(0, micFrom - h.from)
+            }
             setLevel(0)
             set({ hears: r.open === true })
             break
@@ -609,7 +611,7 @@ function tellHold(h: Hold, hung = false): void {
     const acts = actsNow(h)
     const strokes = acts.filter((a) => isLaserAct(a.kind))
     const said = !onlyFillers(mine)
-    console.log(holdLine(h.to - h.from, usingMic, h.loudest, spoken.length))
+    console.log(holdLine(h.to - h.from, usingMic, h.loudest, spoken.length, h.opened))
     // Words are a sound, however soft.
     if (spoken.length > 0) set({ silent: "", lost: "", micHeard: micInUse(state.mics, state.mic) ?? state.micHeard })
     if (h.cancelled || (!said && (hung || strokes.length === 0))) {
@@ -684,8 +686,6 @@ function modelComing(offline: boolean): void {
     if (last?.to === Infinity) voiceMoment("key", now(), { down: false })
     dropHolds(offline ? "The speech model could not be got: no network." : "Getting the speech model. Try again in a moment.")
     allHolds = []
-    if (micTimer) clearTimeout(micTimer)
-    micTimer = null
     if (micWanted) magerie.voice.listen(false)
     micWanted = false
     set({ getting: true, offline, nothing: false, held: holdNext ? "waiting" : "" })
@@ -713,23 +713,17 @@ export function holdMayBegin(): number {
 /** The mic opens as the key goes down: a word said while a tap is told from a
  *  hold would be lost. */
 function openMic(): void {
-    if (micTimer) clearTimeout(micTimer)
-    micTimer = null
     if (micWanted) return
     micWanted = true
     magerie.voice.listen(true)
 }
 
-/** The key is up: the mic closes once the last hold is MIC_STAYS ago, at once
- *  after a tap with no hold before it. */
+/** The key is up: the mic closes. The engine waits for the last word's end, 1.5 s at
+ *  most, and a key's down meanwhile keeps it open (docs/design/voice-train.md). */
 export function micMayClose(): void {
     if (!micWanted || state.phase !== "listening" || holds[holds.length - 1]?.to === Infinity) return
-    if (micTimer) clearTimeout(micTimer)
-    micTimer = setTimeout(() => {
-        micTimer = null
-        micWanted = false
-        magerie.voice.listen(false)
-    }, Math.max(0, lastHeld + MIC_STAYS - Date.now()))
+    micWanted = false
+    magerie.voice.listen(false)
 }
 
 /** The engine cut the sound at `t`, for the key's down or up at `at`. */
@@ -782,7 +776,7 @@ export function beginHold(at: number, over?: (target: string) => WindowTake): bo
         left.to = Math.max(left.from, from)
         left.window?.stop()
     }
-    const h: Hold = { from, to: Infinity, cancelled: false, loudest: 0, params: tried("the params", () => host!.getParams(), {}), cutFrom: cutsEarly.find((c) => Math.abs(c.at - from) < 0.5)?.t }
+    const h: Hold = { from, to: Infinity, cancelled: false, loudest: 0, opened: state.hears ? Math.max(0, micFrom - from) : undefined, params: tried("the params", () => host!.getParams(), {}), cutFrom: cutsEarly.find((c) => Math.abs(c.at - from) < 0.5)?.t }
     allHolds.push(h)
     if (over) {
         const target = host.getBoard().target
@@ -818,9 +812,8 @@ export function endHold(): void {
     voiceMoment("key", h.to, { down: false })
     wordsSorted(whoFor)
     if (state.held === "talking") set({ held: "" })
-    lastHeld = Date.now()
-    micMayClose()
     magerie.voice.cut(h.to, false)
+    micMayClose()
     settleHolds()
 }
 
@@ -1008,11 +1001,7 @@ function startAgain(): void {
     }
     startedAgain = true
     if (held) beginHold(now())
-    else {
-        // They are about to say it again: the mic stays open as after a hold.
-        lastHeld = Date.now()
-        micMayClose()
-    }
+    else micMayClose()
     set({ lost })
 }
 
@@ -1033,8 +1022,6 @@ function stopCapture(): void {
     recorder = null
     talk = null
     dropHolds()
-    if (micTimer) clearTimeout(micTimer)
-    micTimer = null
     micWanted = false
     if (state.hears) set({ hears: false })
     micOff()
@@ -1186,7 +1173,7 @@ function openTalk(options: NonNullable<TalkOptions>): boolean {
     liveSkip = 0
     micWanted = options.listening ?? false
     usingMic = ""
-    lastHeld = 0
+    micFrom = -1
     const ok = magerie.voice.start({ wavPath: options.wavPath, scriptPath: options.scriptPath, realtime: options.realtime, names: options.names, listening: micWanted, modelDir: speechModelDir(), mic: state.mic?.id ?? "" }, onResult)
     if (!ok) return false
     talk = { told: -1, last: 0, lastEnd: 0 }

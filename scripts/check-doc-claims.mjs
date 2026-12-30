@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 // check-doc-claims.mjs: what a doc names exists (audit M32). --check: exit 1 on a miss.
 //
-// Docs: docs/ (not archive/, reviews/), READMEs. Fenced code skipped.
+// Docs: the root's pages, docs/ (not archive/, reviews/), READMEs. Fenced code skipped.
 //   LINK     ](target) is a tracked file or folder
 //   ANCHOR   #anchor is a heading (GitHub slug) or <a name|id>
 //   PATH     `repo/path` (top-level entry first, or ./ ../): from the doc's
 //            folder, an enclosing folder or the root; gitignored ok; :N in range
 //   BINDING  `magerie.a.b`: declared (magerie*.d.ts, script API) or registered natively
 //   NATIVE   `Class::Method`: in C++ / Objective-C++ source
-// PATH, BINDING, NATIVE: a line saying the thing is gone or planned is not a claim.
+//   UNPUBLISHED  in the public copy only (it has not-published.json): how
+//            often a page names a path that is not there, against
+//            unpublished-mentions.json, both ways (--write-mentions)
+//   SELECTOR `rotateWithEvent:`: a Mac method (or a `userLib:` prefix) in our own source
+// PATH, BINDING, NATIVE, SELECTOR: a line saying the thing is gone or planned is not a claim.
 // A record of the past opts out whole: <!-- doc-claims: skip (reason) -->
 
 import { execFileSync } from "node:child_process"
@@ -19,8 +23,11 @@ import { readText } from "./read-text.mjs"
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const P = path.posix
-// Notes and tools that are not in the public repository; older pages still name some.
-const NOT_PUBLISHED = JSON.parse(readText(path.join(ROOT, "scripts/not-published.json")))
+// Notes and tools the public copy leaves out; its older pages still name some.
+const listIn = (f, none) => fs.existsSync(path.join(ROOT, f)) ? JSON.parse(readText(path.join(ROOT, f))) : none
+const MENTIONS = "scripts/unpublished-mentions.json"
+const NOT_PUBLISHED = listIn("scripts/not-published.json", [])
+const isUnpublished = t => NOT_PUBLISHED.some(p => t.replace(/^(\.\.?\/)+/, "").startsWith(p) || p === `${t}/`)
 const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean)
 const fileSet = new Set(tracked)
 const dirSet = new Set()
@@ -28,6 +35,7 @@ for (const f of tracked) for (let d = P.dirname(f); d !== "."; d = P.dirname(d))
 const TOP = new Set(tracked.map(f => f.split("/")[0]))
 const VENDORED = /^src\/core\/(layout\/yoga|scripting\/quickjs|path\/libtess2|terminal\/libvterm)\//
 const docs = tracked.filter(f =>
+    /^[^/]+\.md$/.test(f) ||
     /(^|\/)CLAUDE\.md$/.test(f) ||
     /^docs\/(?!archive\/|reviews\/).*\.md$/.test(f) ||
     (/(^|\/)README\.md$/.test(f) && !VENDORED.test(f)))
@@ -81,11 +89,42 @@ const expand = (p) => {
 }
 
 const nativeSrc = tracked.filter(f => /\.(cpp|h|mm|hpp)$/.test(f) && !VENDORED.test(f)).map(read).join("\n")
+let jsText
+const jsSrc = () => jsText ??= tracked.filter(f => /^js\/src\/.*\.tsx?$/.test(f)).map(read).join("\n")
 const api = [...tracked.filter(f => /^js\/src\/magerie[^/]*\.d\.ts$/.test(f)), "js/src/nodes/scriptapi/types.ts"].map(read).join("\n")
 const declared = new Set(api.match(/\b[A-Za-z_$][\w$]*(?=\??\s*[:(<])/g))
 for (const m of nativeSrc.matchAll(/SetProperty\("(\w+)"/g)) declared.add(m[1])
 // `magerie.generators.gradient`: a registry key under a Record namespace.
 const records = new Set([...api.matchAll(/\b(\w+)\??\s*:\s*Record<string/g)].map(m => m[1]))
+
+// Every mention in a page of a path that is not published, in code marks or
+// not. Git-ignored ones (fixtures/) are what a script here makes.
+const MENTION = NOT_PUBLISHED.length && new RegExp(`(?<![\\w./-])(?:\\.\\.?/)*(?:${NOT_PUBLISHED.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})[\\w./-]*`, "g")
+function unpublishedIn(doc) {
+    const out = []
+    read(doc).split("\n").forEach((line, i) => {
+        for (const m of line.matchAll(MENTION)) {
+            const p = m[0].replace(/[.,/]+$/, ""), bare = p.replace(/^(\.\.?\/)+/, "")
+            if (exists(bare) || exists(P.normalize(P.join(P.dirname(doc), p))) || ignored(bare)) continue
+            out.push(`${doc}:${i + 1} ${p}`)
+        }
+    })
+    return out
+}
+function checkMentions() {
+    const now = Object.fromEntries(docs.map(doc => [doc, unpublishedIn(doc)]).filter(([, found]) => found.length))
+    if (process.argv.includes("--write-mentions")) {
+        const counts = Object.fromEntries(Object.entries(now).map(([doc, found]) => [doc, found.length]))
+        fs.writeFileSync(path.join(ROOT, MENTIONS), JSON.stringify(counts, null, 1) + "\n")
+    }
+    const known = listIn(MENTIONS, null)
+    if (!known) return
+    for (const doc of new Set([...Object.keys(now), ...Object.keys(known)])) {
+        const found = now[doc] ?? [], was = known[doc] ?? 0
+        if (found.length > was) misses.push(`UNPUBLISHED ${doc}: ${was} -> ${found.length} mentions of files that are not in this repository:${found.map(f => `\n           ${f}`).join("")}`)
+        if (found.length < was) misses.push(`FEWER    ${doc}: ${was} -> ${found.length}. Run: node scripts/check-doc-claims.mjs --write-mentions`)
+    }
+}
 
 const misses = []
 for (const doc of docs) {
@@ -120,17 +159,25 @@ for (const doc of docs) {
                 if (!new RegExp(`\\b${n[1]}::${n[2]}\\b|\\b${n[2]}\\b`).test(nativeSrc)) misses.push(`NATIVE   ${at} ${tok}`)
                 continue
             }
+            // Camel case and no space: `rotateWithEvent:`, `beginSheet:completionHandler:`.
+            if (/^[a-z]+[A-Z]\w*:(\w+:)*$/.test(tok)) {
+                const first = tok.slice(0, tok.indexOf(":") + 1)
+                if (!nativeSrc.includes(first) && !jsSrc().includes(first)) misses.push(`SELECTOR ${at} ${tok}`)
+                continue
+            }
             if (/[<>*()=@|\\[\]"'$]/.test(tok) || tok.includes("://")) continue
             const lm = tok.match(/^(.*?):(\d+)(?:-(\d+))?$/)
             for (const t of expand(lm ? lm[1] : tok)) {
                 const hit = resolvePath(t, doc)
-                if (hit === null && !NOT_PUBLISHED.some(p => t.replace(/^(\.\.?\/)+/, "").startsWith(p) || p === `${t}/`)) misses.push(`PATH     ${at} ${t}`)
+                if (hit === null && !isUnpublished(t)) misses.push(`PATH     ${at} ${t}`)
                 const last = lm && hit ? Number(lm[3] ?? lm[2]) : 0
                 if (last && fileSet.has(hit) && last > read(hit).split("\n").length) misses.push(`LINE     ${at} ${tok} (past the end of ${hit})`)
             }
         }
     })
 }
+
+if (MENTION) checkMentions()
 
 console.log(`doc claims: ${docs.length} docs, ${misses.length} miss(es)`)
 for (const m of misses) console.log(`  ${m}`)

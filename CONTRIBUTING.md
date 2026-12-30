@@ -5,11 +5,27 @@
 **Code is welcome.** Work on a branch off `origin/main`. If you branched from a different base, pass `--affected-base <ref>` or `-AffectedBase <ref>` when testing. A pull request that is easy to take:
 
 - does one thing. For something big, open an issue first, so we can agree on the way before you spend your time.
-- brings a test that fails without the change ([js/tests/README.md](js/tests/README.md)).
-- passes `./test.sh --affected` (Windows `.\test.ps1 -Affected`). Run `./test.sh` or `.\test.ps1` if asked or if you changed `src/` and no tests ran. [BUILD.md](BUILD.md#test) has examples. If you have only one of the two systems, say which one and we’ll try the other.
+- brings a test that fails without the change, in `js/tests/<name>.test.tsx`. Add `import "./<name>.test"` to `js/tests/index.tsx`, above `import "./bootstrap"`, or the run stops ([js/tests/README.md](js/tests/README.md)).
+- passes `./test.sh --affected` (Windows `.\test.ps1 -Affected`). Run `./test.sh` or `.\test.ps1` if it ends with exit 3, which means the change needs every test, or if you changed `src/` and no tests ran. [BUILD.md](BUILD.md#test) has examples. If you have only one of the two systems, say which one and we’ll try the other.
 - shows a picture or a short clip when something looks different.
 
-The [static checks](scripts/run-gates.mjs) enforce module boundaries, including imports through each module’s entry point. Avoid em dashes in Markdown, dates and history in comments, and links to missing files. Follow the instructions in any failed check.
+Before you push, these are quick on their own:
+
+```bash
+cd js
+npx tsc --noEmit    # types
+npm run lint        # the rules below
+```
+
+What the lint and the [static checks](scripts/run-gates.mjs) hold you to:
+
+- TypeScript: 4 spaces, double quotes, no semicolons. This one is by eye, no check does it.
+- Colors come from the theme, never a raw hex value.
+- A file stays under 1500 lines. A few older ones have their own limit.
+- Import another module only through its entry file.
+- No em dashes in Markdown or in the interface's text, no dates or history in comments, no links to missing files.
+
+A failed check says how to fix it.
 
 AI-written code is fine, if you have read it, tried it and can answer for it.
 

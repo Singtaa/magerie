@@ -87,6 +87,7 @@ const postBuild = listGates("--phase", "post-build")
 const combined = [...preBuild, ...postBuild].sort()
 check("build phases partition this platform's gates", combined.join(",") === allGates.sort().join(","), combined)
 check("harness identity runs after the build", postBuild.includes("harnessid"), postBuild)
+check("the macOS minimum runs after the Mac build only", postBuild.includes("macminimum") === (process.platform === "darwin"), postBuild)
 if (process.platform === "win32") check("the crash-dump gate runs after the build", postBuild.includes("crashdump"), postBuild)
 
 // The install step, through the real CLI over a stub installer and a stub gate, each logging that it ran.
@@ -120,6 +121,35 @@ try {
     check("a failed install: no gate starts, its message shows", failed.status === 1 && failed.ran === "deps" && failed.said.includes("npm error offline"), failed)
     const reported = cli("report")
     check("a failed install reads red over an older green run, with its message", reported.status === 1 && reported.stdout.includes("npm error offline"), reported.stdout)
+
+    // Drive this platform's test runner with no node_modules and no selected
+    // files. The selector needs TypeScript even when only the gates will run.
+    const win = process.platform === "win32"
+    const runner = win ? "test.ps1" : "test.sh"
+    copyFileSync(fileURLToPath(new URL("../" + runner, import.meta.url)), join(stubs, runner))
+    if (win) for (const f of ["quiet-error-mode.ps1", "shard-waves.ps1"]) copyWithImports(f)
+    copyWithImports("run-verdict.mjs")
+    writeFileSync(join(scripts, "affected-tests.mjs"), logs("select") + `console.log("AFFECTED_MODE=none")\n`)
+    writeFileSync(join(scripts, "run-gates.mjs"), `
+        import { appendFileSync } from "node:fs"
+        const mode = process.argv[2]
+        const install = mode === "run" && !process.argv.includes("--no-install")
+        appendFileSync(${JSON.stringify(log)}, (install ? "deps " : "") + mode + " ")
+    `)
+    const affected = (installer) => {
+        writeFileSync(log, "")
+        writeFileSync(join(scripts, "ensure-js-deps.mjs"), logs("deps") + installer)
+        const args = win ? ["-NoProfile", "-File", runner, "-Affected"] : [runner, "--affected"]
+        const r = spawnSync(win ? "pwsh" : "bash", args, {
+            cwd: stubs, encoding: "utf8", windowsHide: true, env: { ...process.env, MAGERIE_TEST_PORT_OFFSET: "0" },
+        })
+        const verdict = JSON.parse(readFileSync(join(stubs, "build/test-verdict.json"), "utf8"))
+        return { status: r.status, ran: readFileSync(log, "utf8").trim(), reasons: verdict.reasons, stderr: r.stderr }
+    }
+    const ready = affected("")
+    check("affected checks deps once before selection", ready.status === 0 && ready.ran === "deps select run report", ready)
+    const offline = affected("process.exit(1)\n")
+    check("failed setup stops before selection", offline.status === 1 && offline.ran === "deps" && offline.reasons.some(r => r.kind === "setup"), offline)
 } finally {
     rmSync(stubs, { recursive: true, force: true })
 }

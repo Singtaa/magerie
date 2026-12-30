@@ -8,6 +8,7 @@
 //   long     comment blocks over 25 lines
 //   todo     a TODO or FIXME without an issue number (#NNN)
 //   paths    a file path in a comment that resolves nowhere
+//   private  a file in someone's own Downloads or Desktop folder
 // Growth fails; a count below its baseline fails too, so the baseline stays
 // exact (--write-baseline after a cleanup).
 //
@@ -22,7 +23,7 @@ import { readText } from "./read-text.mjs"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const BASELINE = join(ROOT, "scripts/comment-hygiene-baseline.json")
-const KINDS = ["rules", "dated", "history", "long", "todo", "paths"]
+const KINDS = ["rules", "dated", "history", "long", "todo", "paths", "private"]
 
 const git = (args, input) => execFileSync("git", args, { cwd: ROOT, input, maxBuffer: 1 << 28 }).toString()
 const manifest = JSON.parse(readText(join(ROOT, "third-party/manifest.json"))).components
@@ -42,6 +43,7 @@ const RULE = /^(?!\.+$)[-=─━═_*~#+•.]{3,}$/
 const DATE = /\b20\d\d-[01]\d-[0-3]\d\b/
 const HISTORY = /\b(used to|no longer|previously|was changed)\b/i
 const TODO = /\b(TODO|FIXME)\s*[:(]/
+const PRIVATE = /~\/(Downloads|Desktop)\/\w/
 const PATH = /(?<![\w/.:@-])((?:\.\.?\/)*(?:[\w@-][\w.@-]*\/)+[\w-][\w.-]*\.(?:tsx?|mjs|cjs|js|json|md|c|cc|cpp|h|hpp|mm|m|metal|hlsl|sh|ps1|py|cmake|yml|yaml|mage|png|wav|mp4|m4a))(?![\w/])/g
 
 // A path resolves from the repo root, from the file's folder, as the tail of
@@ -63,6 +65,7 @@ for (const f of files) {
         if (DATE.test(text)) c.dated++
         if (HISTORY.test(text)) c.history++
         if (TODO.test(text) && !/#\d+/.test(text)) c.todo++
+        if (PRIVATE.test(text)) c.private++
         for (const m of text.matchAll(PATH)) {
             const p = m[1]
             if (!p.startsWith(".") && !FOLDERS.has(p.split("/")[0])) continue
@@ -112,7 +115,7 @@ if (grew.length) {
     console.log(`✗ comment hygiene grew in ${grew.length} place(s):`)
     console.log(grew.slice(0, 40).join("\n"))
     for (const d of deadPaths.filter(d => grew.some(g => g.includes(`paths: ${d.f} `))).slice(0, 20)) console.log(`    ${d.f}:${d.line} names ${d.p}`)
-    console.log("Fix: no rule-only lines, dates or history stories in comments; a TODO names its issue (#NNN); a named path must exist; long blocks become fragments.")
+    console.log("Fix: no rule-only lines, dates or history stories in comments; a TODO names its issue (#NNN); a named path must exist, and never in someone's Downloads or Desktop; long blocks become fragments.")
 }
 if (tighter.length) {
     console.log(`✗ comment hygiene baseline can tighten in ${tighter.length} place(s):`)

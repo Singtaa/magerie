@@ -24,7 +24,7 @@ export interface CommandLineOutcome {
 
 /** Who has a document open, from its owner file (core/storage/DocumentOwner.h). */
 export interface DocumentOwnerHolder {
-  /** The OS's name for that machine ("StudioPC"). */
+  /** The OS's name for that machine ("Workstation"). */
   machine: string
   pid: number
   /** Wall clock, ms since the epoch. */

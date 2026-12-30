@@ -5,7 +5,7 @@ AppKit-side application code. Uses NSDocument for document lifecycle management.
 ## Architecture
 
 ```
-NSDocumentController (default, not subclassed)
+MagerieDocumentController (NSDocumentController; differs only under --test)
   → MagerieDocument (NSDocument) owns file path + lifecycle
     → MagerieWindowController (NSWindowController) bridges document ↔ window
       → MagerieWindow (NSWindow) owns App, MetalRenderer, CoreTextEngine

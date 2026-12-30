@@ -15,13 +15,23 @@ import { getVoiceState, subscribeVoiceState, voiceNotesOn } from "./session"
  *  The site's two go with it: VOICE_NOTES_LIVE in
  *  website/src/templates/legal.tsx and `hidden` on the Handbook's
  *  talk-to-your-agent page. */
-const VOICE_NOTES_FOR_CUSTOMERS = false
+const VOICE_NOTES_FOR_CUSTOMERS = true
+
+/** Whether customers can also talk over other apps' windows (window.ts). Off: no
+ *  row in Settings, no key, no port, and a saved `voiceAnyApp` does nothing. */
+const ANY_APP_FOR_CUSTOMERS = false
 
 let forCustomers: boolean = VOICE_NOTES_FOR_CUSTOMERS
+let anyAppForCustomers: boolean = ANY_APP_FOR_CUSTOMERS
 
 /** This build shows nothing of Voice Notes, wherever it runs. */
 export function voiceNotesHidden(): boolean {
     return typeof magerie === "undefined" || !(magerie.isDevBuild || forCustomers)
+}
+
+/** This build shows nothing of talking over other apps' windows. */
+export function anyAppHidden(): boolean {
+    return typeof magerie === "undefined" || !(magerie.isDevBuild || anyAppForCustomers)
 }
 
 /** Voice Notes runs here, and is switched on. */
@@ -62,7 +72,12 @@ export function _setVoiceNotesForCustomersForTests(value: boolean): void {
     forCustomers = value
 }
 
+/** Tests: a customer's build that has talking over other apps, or not. */
+export function _setAnyAppForCustomersForTests(value: boolean): void {
+    anyAppForCustomers = value
+}
+
 registerSuiteGlobal("customers' Voice Notes", {
-    capture: () => forCustomers,
-    restore: value => { forCustomers = value },
+    capture: () => ({ forCustomers, anyAppForCustomers }),
+    restore: value => { ({ forCustomers, anyAppForCustomers } = value) },
 })

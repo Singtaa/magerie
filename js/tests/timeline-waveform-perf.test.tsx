@@ -1,7 +1,7 @@
 // #647: a long audio clip on a Video Timeline made the board unusable.
 //
 // Reported with a real file: "as soon as I dragged my audio on the Timeline,
-// everything became extremely laggy. I'm using ~/Downloads/Oakhaven.mp3".
+// everything became extremely laggy" (a narration of three minutes).
 //
 // Two causes, both fixed, and either alone would have been enough to feel it:
 //
@@ -87,7 +87,7 @@ function emptyBoard(): Graph {
     return {
         nodes: [
             {
-                id: "as1", type: "audioSource", x: 40, y: 320, width: 200, height: 120, label: "Oakhaven",
+                id: "as1", type: "audioSource", x: 40, y: 320, width: 200, height: 120, label: "Narration",
                 inputs: [], outputs: [{ id: "as1-out-video", name: "Audio", type: "video" as const }],
                 params: { assetRef: "assets/a1", sourceGuid: "gA", duration: DUR, codec: "mp3" },
             },

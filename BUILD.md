@@ -4,13 +4,13 @@
 
 | | macOS | Windows |
 |---|---|---|
-| System | macOS 15.5 or newer, Apple Silicon | Windows 11, x64 |
+| System | macOS 15.0 or newer, Apple Silicon | Windows 11, x64 |
 | Compiler | Full Xcode 16 or newer for the Metal compiler | Visual Studio 2022 17.5 or newer with "Desktop development with C++" for [C11 atomics](https://devblogs.microsoft.com/cppblog/c11-atomics-in-visual-studio-2022-version-17-5-preview-2/) |
 | Also | [Git](https://git-scm.com), [Node.js](https://nodejs.org) 22 or newer, [CMake](https://cmake.org) 3.20 or newer, [Rust](https://rustup.rs) | the same, and [PowerShell 7](https://aka.ms/powershell) |
 
 With Xcode 26 the Metal compiler is a separate download: `xcodebuild -downloadComponent MetalToolchain`. If `xcode-select -p` names the command line tools, point it at Xcode: `sudo xcode-select -s /Applications/Xcode.app`.
 
-Rust builds the spreadsheet engine. rustup fetches the pinned version on the first build.
+Rust builds the spreadsheet engine. Install it with rustup, not Homebrew: rustup fetches the pinned version on the first build.
 
 The first build downloads npm packages, Rust crates, libwebp and, on Windows, a few pinned libraries for `vendor/`. Keep apostrophes (`'`) out of the repository, build and Cargo home paths. If your home folder has one, set `CARGO_HOME` to a path without it before installing Rust.
 
@@ -24,10 +24,12 @@ cd magerie
 On Windows:
 
 - Use the app named PowerShell 7 (`pwsh`), not Windows PowerShell. Open a new window after installing the tools, so it finds them.
-- Install CMake from cmake.org even if Visual Studio brought its own: that one isn't on the PATH.
+- Install Visual Studio before Rust, which needs its compiler and linker.
+- Install CMake from cmake.org even if Visual Studio brought its own: that one isn't on the PATH. In the installer, choose to add CMake to the PATH.
+- If PowerShell says that running scripts is disabled, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 - If a build failed before Visual Studio was installed, delete the `build` folder and run again.
 
-Run the commands below from the repository root. For the golden path, use Node.js 22.13 or newer so `node:sqlite` is available without an experimental flag.
+Run the commands below from the repository root.
 
 ## Build and run
 
@@ -61,12 +63,15 @@ By default, sign-in, feedback, sharing and publishing use our servers. With `--d
 | One file, by name | `./test.sh --filter graph-model` | `.\test.ps1 -Filter graph-model` |
 | Affected tests and static checks | `./test.sh --affected` | `.\test.ps1 -Affected` |
 | Everything | `./test.sh` | `.\test.ps1` |
+| The golden path | `./golden-path.sh` | `.\golden-path.ps1` |
+
+The golden path starts the built app in a folder of its own and uses it like a person: it opens boards, paints, saves and quits. The tests never start the whole app, so run it after a change to startup, windows or files. It needs Node.js 22.13 or newer.
 
 Work on a branch off `origin/main`. The runner compares your work with the common ancestor of those branches. To use a different base, pass `--affected-base <ref>` or `-AffectedBase <ref>`. For example, if your local `main` holds the original code, run `./test.sh --affected --affected-base main` or `.\test.ps1 -Affected -AffectedBase main`.
 
 Run the full suite if the runner asks for it (exit 3), or if you changed `src/` and it selected no tests. In the latter case only static checks ran.
 
-On macOS, use Apple's Terminal app and allow System Audio Recording when prompted. The tests listen to Magerie's audio. From another shell, use `scripts/normal-prio.sh ./test.sh`. A full run measures timing, so leave the computer idle while it runs.
+On macOS, use Apple's Terminal app and allow System Audio Recording when prompted. The tests listen to Magerie's audio. From another shell, use `scripts/normal-prio.sh ./test.sh`: it opens a Terminal window for the run once the keyboard and mouse have been idle for two minutes. A full run measures timing, so leave the computer idle while it runs.
 
 On Windows a big run can use about 6 GB of memory, and on a slower PC it can hit the 600 second limit for each group of tests. Set `$env:MAGERIE_TEST_TIMEOUT = 1200` first.
 

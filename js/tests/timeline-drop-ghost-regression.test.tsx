@@ -52,7 +52,7 @@ const VIDEO_PROXY = {
 } as unknown as GraphNode
 
 const AUDIO_SOURCE = {
-    id: "as1", type: "audioSource", x: 60, y: 60, width: 200, height: 120, label: "Oakhaven",
+    id: "as1", type: "audioSource", x: 60, y: 60, width: 200, height: 120, label: "Narration",
     inputs: [], outputs: [{ id: "as1-out-video", name: "Audio", type: "video" as const }],
     params: { assetRef: "assets/a1", sourceGuid: "gAudio", duration: 180, codec: "mp3" },
 } as unknown as GraphNode

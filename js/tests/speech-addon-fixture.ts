@@ -18,7 +18,7 @@ function bytes(seed: string, n: number): ArrayBuffer {
 export function speechDescriptor(version = "1.0.0"): AddonDescriptor {
     const size = 400
     return {
-        id: SPEECH_ID, name: "Speech (English)", kind: "feature", feature: "speech", platforms: ["windows"], version, license: "Apache-2.0",
+        id: SPEECH_ID, name: "Speech (English)", kind: "feature", feature: "voice-notes", platforms: ["windows"], version, license: "Apache-2.0",
         builds: [{
             platform: "windows", runtime: "onnx", totalBytes: size,
             files: [{ path: "model.onnx", url: `test://speech/${version}`, sha256: magerie.crypto.sha256(bytes(version, size)), bytes: size }],

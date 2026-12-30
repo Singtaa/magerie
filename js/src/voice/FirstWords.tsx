@@ -1,41 +1,25 @@
-// What a person is told the first time the panel opens: that the board is
-// recorded, what is in a recording and what is not, where it is and how long it
-// stays. In the panel, under the line that is held to talk, which works all the
-// while. Where nothing records (record/hidden.ts) it says only where
-// the words go, that the sound is not kept, and when the mic is on. Once per person (settings, `voiceNotesTold`).
+// What a person is told the first time the panel opens, in a sentence or two:
+// that the board is recorded, where and for
+// how long. The rest is on the site's Voice Notes page. It sits under the line that is held to talk, which works
+// all the while. Where nothing records (record/hidden.ts) it says when the mic is on
+// and that the sound is not kept instead. Once per person (settings, `voiceNotesTold`).
 
 import React from "react"
 import { View, BodyText, Button } from "../components"
 import { useColors, useSpacing, useTypography } from "../theme"
-import { recordModeRuns, TALK_DAYS, TALKS_GB } from "../record"
-import { firstWordsRead, MIC_STAYS } from "./session"
-
-const AGENT = "What you say while you hold the key goes to your agent, with what you point at."
-/** The engine hears on this computer and writes no sound to disk. */
-const HERE = "Your speech becomes words on this computer; the sound is not kept."
-const MIC = `The mic is on while you hold the key and for about ${MIC_STAYS / 1000} seconds after.`
+import { recordModeRuns, TALK_DAYS } from "../record"
+import { firstWordsRead } from "./session"
 
 export function FirstWords() {
     const colors = useColors()
     const spacing = useSpacing()
     const typography = useTypography()
-    const records = recordModeRuns()
-    const words = { fontSize: typography.fontSizeBase, color: colors.text }
     return (
-        <View testID="voice-notes-first" style={{ gap: spacing.sm }}>
-            <BodyText testID="voice-notes-first-what" style={words}>
-                {records
-                    ? `While this is on the screen, your board is recorded: what you do on it, the text you type there and what you say, as words, not sound. Not what a Terminal shows, nor what is in a file you paste. ${MIC}`
-                    : `${AGENT} ${HERE} ${MIC}`}
+        <View testID="voice-notes-first" style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+            <BodyText testID="voice-notes-first-what" style={{ flex: 1, fontSize: typography.fontSizeBase, color: colors.text }}>
+                {recordModeRuns() ? `This board is recorded, only on this computer, for ${TALK_DAYS} days.` : "The mic is on only while you hold the key. The sound is not kept."}
             </BodyText>
-            {records && (
-                <BodyText testID="voice-notes-first-where" style={words}>
-                    {`Recordings stay on this computer, in ~/.magerie/recordings, for ${TALK_DAYS} days and ${TALKS_GB} GB at most. ${AGENT}`}
-                </BodyText>
-            )}
-            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-                <Button testID="voice-notes-first-ok" label="OK" variant="outline" onPress={firstWordsRead} />
-            </View>
+            <Button testID="voice-notes-first-ok" label="OK" variant="outline" onPress={firstWordsRead} />
         </View>
     )
 }

@@ -22,10 +22,11 @@ struct SpeechToken {
 class ISpeechDecoder {
 public:
     virtual ~ISpeechDecoder() = default;
-    // Mono samples, -1 to 1, one rate for the whole session.
+    // Mono samples, -1 to 1, one rate for the whole session. Never a run of zeros.
     virtual void Accept(const float* samples, size_t count, int rate) = 0;
-    // The part is over: decodes what is left of it.
-    virtual void Finish() = 0;
+    // The part is over: decodes what is left of it. `tail` is quiet that was not
+    // heard, at the same rate, for a decoder that needs sound after a last word.
+    virtual void Finish(const float* tail, size_t count) = 0;
     // After Finish, before the next part's first sample.
     virtual void NextPart() = 0;
     // The current sentence's tokens so far, in order.

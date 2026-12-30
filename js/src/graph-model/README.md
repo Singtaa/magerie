@@ -121,7 +121,7 @@ Default dimensions and visual styling (all in world/graph space):
 
 ## Port ids (`ports.ts`)
 
-Runtime port id: `"{nodeId}-{localPortId}"` (`"node-123-in-image"`), what the wire layers (`node-graph/DragConnectionsLayer.tsx`) look up. Definitions, params and some stored wires use the bare local id (`"in-image"`). See `fixtures/README.md` "Port ID prefix convention". Never strip or swap the prefix by hand:
+Runtime port id: `"{nodeId}-{localPortId}"` (`"node-123-in-image"`), what the wire layers (`node-graph/DragConnectionsLayer.tsx`) look up. Definitions, params and some stored wires use the bare local id (`"in-image"`). See `js/src/fixtures/README.md` "Port ID prefix convention". Never strip or swap the prefix by hand:
 
 - `toLocalPortId(nodeId, portId)` - local id; bare ids pass through
 - `isSamePortId(nodeId, a, b)` - same port, either id prefixed or bare

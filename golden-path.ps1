@@ -67,7 +67,7 @@ if (-not $NoBuild) {
     & node (Join-Path $Root "scripts\ensure-js-deps.mjs")
     if ($LASTEXITCODE -ne 0) { Stop-BeforeRun 1 "js/node_modules" }
     # The gitignored vendor trees the build uses, fetched pinned when one is
-    # missing (#893); the golden builds the direct channel, so vpkc too.
+    # missing (#893).
     & (Join-Path $Root "scripts\ensure-vendor-deps.ps1")
     if (-not (Test-Path $BuildDir)) { New-Item -ItemType Directory -Path $BuildDir | Out-Null }
     Push-Location $BuildDir

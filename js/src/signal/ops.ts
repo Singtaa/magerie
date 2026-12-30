@@ -165,8 +165,8 @@ function percentileOf(sorted: readonly number[], f: number): number {
  * than a number the user has to find.
  *
  * An absolute threshold only works on material whose noise floor happens to sit
- * below it. Measured on a real narration (Oakhaven.mp3, the file of the
- * report): in PEAK mode its 10th percentile is 0.133, so a 0.15/0.05 gate never
+ * below it. Measured on the narration of the report, three minutes long:
+ * in PEAK mode its 10th percentile is 0.133, so a 0.15/0.05 gate never
  * closes - it sits above the close point through 94% of the file, and the
  * graphic it drives never goes away. The level is not wrong and the gate is not
  * wrong; the threshold was a guess about someone else's recording.

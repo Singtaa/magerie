@@ -14,9 +14,9 @@
 // production file.
 //
 // Tests that manage their own scratch path (native-settings.test) must
-// restore to TEST_SETTINGS_PATH when done — never to "" (empty string
-// reverts the singleton to the PRODUCTION path for every test that runs
-// afterwards). The runner checks after every top-level suite, in every
+// restore to TEST_SETTINGS_PATH when done, never to "" (the native default
+// path: under --test a file in the run's own temp folder, but not the scratch
+// file the other suites use). The runner checks after every top-level suite, in every
 // shard, that the store is back on TEST_SETTINGS_PATH: it fails the run,
 // naming the suite that left it elsewhere, and re-points it (#822 item 15,
 // runner.ts checkSettingsStore).
@@ -46,7 +46,7 @@ if (typeof magerie !== "undefined" && magerie.settings) {
 }
 
 /** The path a suite left the settings store on, when it is not the
- *  scratch file ("" is the PRODUCTION path); null when isolated. */
+ *  scratch file ("" is the native default path); null when isolated. */
 export function leakedSettingsPath(): string | null {
     return currentPath === TEST_SETTINGS_PATH ? null : currentPath
 }

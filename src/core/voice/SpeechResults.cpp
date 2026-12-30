@@ -11,6 +11,8 @@ namespace {
 
 constexpr char kWordStart = ' ';
 constexpr double kFrameMs = SpeechLoudness::kFrameMs;
+// Quiet given to the decoder after a part, so the words still in it come out.
+constexpr int kTailSeconds = 1;
 // A word's last token to its end; the next word ends it sooner.
 constexpr double kWordTailMs = 300;
 // How far past a first word's guessed start the voice is looked for (as the Mac's).
@@ -54,7 +56,7 @@ void SpeechResults::Feed(const float* samples, size_t count) {
     }
     for (size_t i = 0; i < count;) i += _loud.Take(samples + i, count - i);
     _samples += count;
-    _decoder.Accept(samples, count, _rate);
+    _decoder.Accept(_floor.Fill(samples, count), count, _rate);
     Read();
     if (_decoder.AtPause()) {
         Flush();
@@ -67,7 +69,8 @@ void SpeechResults::Feed(const float* samples, size_t count) {
 
 void SpeechResults::EndPart() {
     if (!_inPart) return;
-    _decoder.Finish();
+    const std::vector<float> quiet(static_cast<size_t>(_rate) * kTailSeconds, 0.0f);
+    _decoder.Finish(_floor.Fill(quiet.data(), quiet.size()), quiet.size());
     Read();
     Flush();
     _closed = 0;

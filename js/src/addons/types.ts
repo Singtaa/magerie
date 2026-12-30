@@ -20,11 +20,12 @@ export type AddonOp = "background-removal" | "upscale" | "selection" | "inpaint"
 
 /** What the addon is: a model behind an op and its node, or a feature of the
  *  app that needs a download (no node). An app from before "feature" (0.1.17
- *  to 0.1.35) skips the entry, so it is listed on none of them. */
+ *  to 0.1.36) skips the entry, so it is listed on none of them. */
 export type AddonKind = "model" | "feature"
 
-/** What a feature addon turns on. "speech": Voice Notes' speech model. */
-export type AddonFeature = "speech"
+/** What a feature addon turns on. "voice-notes": its speech model. 0.1.37 knows a
+ *  feature "speech" and has no Voice Notes to turn on with it: none may be called that. */
+export type AddonFeature = "voice-notes"
 
 /** On-device inference runtime an addon build targets. */
 export type AddonRuntime = "coreml" | "onnx" | "mps"

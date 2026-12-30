@@ -146,7 +146,7 @@ if [ "$APP_MODE" = true ]; then
         if [ ! -f "$BUILD_DIR/Magerie.app/Contents/MacOS/Magerie" ] || [ "$FORCE_BUILD" = true ]; then
             echo -e "${YELLOW}▸ Building C++ app...${NC}"
             mkdir -p "$BUILD_DIR"
-            ( cd "$BUILD_DIR" && { [ -f CMakeCache.txt ] || cmake .. > /dev/null; } && nice -n 10 cmake --build . --parallel "$("$SCRIPT_DIR/scripts/build-jobs.sh")" 2>&1 | tail -5; exit "${PIPESTATUS[0]}" ) || {
+            ( cd "$BUILD_DIR" && cmake -DMAGERIE_STEAM_BUILD=OFF -DMAGERIE_EDGE_BUILD=0 -DMAGERIE_DEV_BUILD=ON -DMAGERIE_HOT_RELOAD=OFF .. > /dev/null && nice -n 10 cmake --build . --parallel "$("$SCRIPT_DIR/scripts/build-jobs.sh")" 2>&1 | tail -5; exit "${PIPESTATUS[0]}" ) || {
                 echo -e "${RED}✗ Failed to build C++ app${NC}"
                 exit 1
             }
@@ -192,9 +192,8 @@ if [ ! -f "$APP_PATH" ] || [ "$FORCE_BUILD" = true ]; then
     mkdir -p "$BUILD_DIR"
     cd "$BUILD_DIR"
 
-    if [ ! -f "CMakeCache.txt" ]; then
-        cmake .. > /dev/null
-    fi
+    # A dev build every time, as test.sh configures it.
+    cmake -DMAGERIE_STEAM_BUILD=OFF -DMAGERIE_EDGE_BUILD=0 -DMAGERIE_DEV_BUILD=ON -DMAGERIE_HOT_RELOAD=OFF .. > /dev/null || exit 1
 
     # pipefail: see the npm pipe above — a compile failure must not silently
     # bench the stale binary (#287 item 1).

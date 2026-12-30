@@ -294,16 +294,21 @@ if [ -d "$SCREENSHOT_DIR" ]; then
     find "$SCREENSHOT_DIR" -type f -name '*.png' ! -newermt '24 hours ago' -delete 2>/dev/null || true
 fi
 
+# Affected selection loads TypeScript before the usual build setup.
+ensure_js_deps() {
+    if ! node "$SCRIPT_DIR/scripts/ensure-js-deps.mjs"; then
+        red_reason setup "message=js/node_modules (scripts/ensure-js-deps.mjs)"
+        exit 1
+    fi
+}
+
 # --shard i/N: one shard of a full N-shard run, alone (docs/merge-gate.md:
 # the first step on a red full run). The same build and plan as the full run
 # (build.js --shards N), so the shard holds the same suites in the same order;
 # only the other shards are not running beside it. Like a filtered run it is
 # PARTIAL: it keeps no suite times, and the full-run-only guards stay off.
-# The affected test selector imports packages from js/node_modules.
-ensure_js_deps() {
-    node "$SCRIPT_DIR/scripts/ensure-js-deps.mjs" || { red_reason setup "message=js/node_modules (scripts/ensure-js-deps.mjs)"; exit 1; }
-}
 
+# scripts/affected-tests.mjs imports packages from js/node_modules, so they come first.
 if [ "$AFFECTED" = true ]; then
     if [ -n "$TEST_FILTER" ] || [ -n "$SHARD_ONE" ] || [ "$EXPLORE" = true ]; then
         echo -e "${RED}--affected picks the files itself: it takes no --filter, --shard or --explore.${NC}"
@@ -326,8 +331,8 @@ if [ "$AFFECTED" = true ]; then
             GATES_DIR="$BUILD_DIR/gates-affected"
             VERDICT_MODE=gates
             rm -rf "$GATES_DIR" && mkdir -p "$GATES_DIR"
-            node "$SCRIPT_DIR/scripts/run-gates.mjs" run --dir "$GATES_DIR" --skip harnessid > "$GATES_DIR/run.log" 2>&1
-            if node "$SCRIPT_DIR/scripts/run-gates.mjs" report --dir "$GATES_DIR" --style sh --skip harnessid; then
+            node "$SCRIPT_DIR/scripts/run-gates.mjs" run --no-install --dir "$GATES_DIR" --phase pre-build > "$GATES_DIR/run.log" 2>&1
+            if node "$SCRIPT_DIR/scripts/run-gates.mjs" report --dir "$GATES_DIR" --style sh --phase pre-build; then
                 write_verdict
                 echo -e "${GREEN}${BOLD}✓ GATES GREEN${NC} (no test file to run)${VERDICT_NOTE}"
                 exit 0
@@ -470,7 +475,9 @@ if [ "$PARTIAL" = false ] && [ -e "$SCRIPT_DIR/js/tests/fixtures/kernel-parity/.
     exit 2
 fi
 
-if [ "$AFFECTED" = false ]; then ensure_js_deps; fi
+if [ "$AFFECTED" = false ]; then
+    ensure_js_deps
+fi
 
 # Cleanup trap: remove temp files and kill background processes on exit
 TSC_PID=""
@@ -667,7 +674,7 @@ PRECHECK_ARGS=()
 if [ -n "${MAGERIE_PRECHECK_GATES:-}" ]; then
     PRECHECK_ARGS=(--reuse-prechecks "$MAGERIE_PRECHECK_GATES")
 fi
-node "$SCRIPT_DIR/scripts/run-gates.mjs" run --dir "$GATES_DIR" --phase pre-build "${PRECHECK_ARGS[@]}" > "$GATES_DIR/run.log" 2>&1 &
+node "$SCRIPT_DIR/scripts/run-gates.mjs" run --no-install --dir "$GATES_DIR" --phase pre-build "${PRECHECK_ARGS[@]}" > "$GATES_DIR/run.log" 2>&1 &
 GATES_PID=$!
 echo -e "${BLUE}▸ Lint + static gates (background, scripts/run-gates.mjs)...${NC}"
 else
@@ -824,17 +831,14 @@ else
     check_source_stamp --js-only || { red_reason build "message=build/ holds a binary built from other native sources"; exit 1; }
 fi
 
-# Harness identity gate: every harness launches the scripts/harness-app.mjs
-# clone (its own bundle id), never build/Magerie.app itself: macOS keys
-# preferences and caches by bundle id, not HOME, and a dev build's id
-# (com.magerie.app.dev since 2026-10-11, the real Magerie's before) is
-# still run.sh's. Started
-# after the C++ build, as it reads build/Magerie.app: started beside the
-# build it read the previous app, or a half-written one (#822 item 18).
+# Harness identity and the macOS minimum read build/Magerie.app. Run them
+# after the build so they see the finished bundle (#822 item 18).
+# The harness clone needs its own id because macOS keys preferences and
+# caches by bundle id, and run.sh still uses the dev app's id.
 if [ "$RUN_STATIC_GATES" = true ]; then
-    node "$SCRIPT_DIR/scripts/run-gates.mjs" run --dir "$GATES_DIR" --phase post-build > "$GATES_DIR/run-post.log" 2>&1 &
+    node "$SCRIPT_DIR/scripts/run-gates.mjs" run --no-install --dir "$GATES_DIR" --phase post-build > "$GATES_DIR/run-post.log" 2>&1 &
     GATES_POST_PID=$!
-    echo -e "${BLUE}▸ Harness identity check (background)...${NC}"
+    echo -e "${BLUE}▸ Harness identity and macOS minimum checks (background)...${NC}"
 fi
 
 # Step 3: Install test bundle(s)

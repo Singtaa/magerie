@@ -119,12 +119,12 @@ if (-not (Test-Path $BuildDir)) {
 }
 Push-Location $BuildDir
 try {
-    if (-not (Test-Path "CMakeCache.txt")) {
-        & cmake .. | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "X CMake configure failed" -ForegroundColor Red
-            exit 1
-        }
+    # Configured every time as a dev build, like test.ps1: without the flag a
+    # fresh copy builds the real app's identity.
+    & cmake "-DMAGERIE_STEAM_BUILD=OFF" "-DMAGERIE_EDGE_BUILD=0" "-DMAGERIE_DEV_BUILD=ON" "-DMAGERIE_HOT_RELOAD=OFF" .. | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "X CMake configure failed" -ForegroundColor Red
+        exit 1
     }
     $BuildJobs = & (Join-Path $PSScriptRoot "scripts\build-jobs.ps1")
     . (Join-Path $PSScriptRoot "scripts\build-guard.ps1")

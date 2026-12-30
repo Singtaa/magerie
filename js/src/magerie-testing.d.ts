@@ -531,11 +531,12 @@ declare module "./magerie" {
      *  decoder reports one once fed that far.
      *  `parts` are [ms, loudness] of a tone. `opens`: a file of the model's
      *  folder held open while loaded. `modelDir`: any other fails the load.
+     *  `overZeros`: a word it makes up in every run of zeros it is given.
      *  A `mic` with `lost` goes away after its parts; the next of the list
      *  opens in its place, within `reopenMs` (200), as it does at each `listen(true)`. */
     _fakeSpeechForTests?(script: {
         tokens?: [text: string, ms: number][]; pauseMs?: number; lateMs?: number; loadMs?: number; unloadMs?: number
-        loadError?: string; modelDir?: string; opens?: string; throwAtMs?: number; reopenMs?: number
+        loadError?: string; modelDir?: string; opens?: string; throwAtMs?: number; reopenMs?: number; overZeros?: string
         mic?: FakeSpeechMic | FakeSpeechMic[]
         mics?: { id: string; name: string; isDefault?: boolean; isVirtual?: boolean; muted?: boolean; volume?: number }[]
     } | null): void;

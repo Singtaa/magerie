@@ -1,5 +1,19 @@
 {
     "scans": {
+        "Fabric030": {
+            "page": "https://ambientcg.com/a/Fabric030",
+            "file": "Fabric030_2K-JPG.zip",
+            "sha256": "7fc77fde6203911713a2fa41fa54f41f400c2670f7f7a3f4d57567dfdbf733e8",
+            "licence": "CC0-1.0",
+            "licenceText": "https://docs.ambientcg.com/license/"
+        },
+        "PaintedPlaster017": {
+            "page": "https://ambientcg.com/a/PaintedPlaster017",
+            "file": "PaintedPlaster017_2K-JPG.zip",
+            "sha256": "a61330b10b1aa58410f8b60632f667e7a6d84d521bbd85cec4c4de7136d282d2",
+            "licence": "CC0-1.0",
+            "licenceText": "https://docs.ambientcg.com/license/"
+        },
         "Paper001": {
             "page": "https://ambientcg.com/a/Paper001",
             "file": "Paper001_2K-JPG.zip",
@@ -38,40 +52,22 @@
     },
     "pictures": {
         "assets/brush-grains/charcoal.jpg": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take charcoal-coarse-3: words only, no picture given to the model",
-            "sha256": "99dc6baeff22fea8a635d7083f431d001a6719468e0dd1539fef6d8202172403",
-            "fingerprint": "74b41b49aa6fd159:9cacdb85a85971bf",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "Coarse handmade watercolour paper caught by low light: mostly dark, with many small separate bright peaks and crumbs scattered evenly, about one hundred across the picture. About one third of the surface is bright. A flat scan seen straight from above, filling the whole square from edge to edge. The surface is the same everywhere: no focal point, no large blotch, no crease, no darker corners, even light. Black and white only, sharp down to the smallest grain. No text, no logo, no border, no watermark.",
-                "sha256": "f851408f8a340b0261511a3463f669801e99fbf64c9219d07793a15ea51dd6e5"
-            }
+            "licence": "CC0-1.0",
+            "source": "scripts/brush-textures/cuts.py, chalk_grain: cut from https://ambientcg.com/a/Paper001, https://ambientcg.com/a/PaintedPlaster017",
+            "sha256": "6e8d8368532e8e316328064f44535d0c71a2577ec17cf8794f9cc7a2fa842444",
+            "fingerprint": "55cd88cf754c5444:d8412cef4bf4a67c"
         },
         "assets/brush-grains/charcoal_coarse.jpg": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take charcoal-coarse-2: words only, no picture given to the model",
-            "sha256": "8da325a15c3be61dd3ccb9e4d49a9ba7fc09540c391a18117d1ffad060a9167a",
-            "fingerprint": "14a69bb95a2755e5:105021e8e633e3bf",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "Coarse handmade watercolour paper caught by low light: mostly dark, with many small separate bright peaks and crumbs scattered evenly, about one hundred across the picture. About one third of the surface is bright. A flat scan seen straight from above, filling the whole square from edge to edge. The surface is the same everywhere: no focal point, no large blotch, no crease, no darker corners, even light. Black and white only, sharp down to the smallest grain. No text, no logo, no border, no watermark.",
-                "sha256": "410d7927dcbf130ad9fde0d006c4d1bbc750ff7e316a883e2699e2df8d4878d8"
-            }
+            "licence": "CC0-1.0",
+            "source": "scripts/brush-textures/cuts.py, coarse_grain: cut from https://ambientcg.com/a/Paper001, https://ambientcg.com/a/PaintedPlaster017",
+            "sha256": "b12e35877ae9f3ffaf66e9fee69e38044ffc0e4a0e383343ac94bd8639d5a4c7",
+            "fingerprint": "8d7459cd2184542b:c9122c5c797c32f7"
         },
         "assets/brush-grains/graphite.jpg": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take graphite-2: words only, no picture given to the model",
-            "sha256": "13ecdfb9d12eb019de5860e7a9bca8b781b0557f62a21306549fd019c0700f75",
-            "fingerprint": "0aaa561253995c45:8c4cc8ee99ddd814",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "The tooth of fine drawing paper after soft graphite was rubbed lightly over it: tiny pale raised fibres and small dark hollows, close together, about two hundred across the picture, with a very gentle rise and fall between them. A flat scan seen straight from above, filling the whole square from edge to edge. The surface is the same everywhere: no focal point, no large blotch, no crease, no darker corners, even light. Black and white only, sharp down to the smallest grain. No text, no logo, no border, no watermark.",
-                "sha256": "c771a9bc4f1ded254c7733b8a52d679c770e1db0859d31d7115614491dee01c1"
-            }
+            "licence": "CC0-1.0",
+            "source": "scripts/brush-textures/cuts.py, graphite: cut from https://ambientcg.com/a/Paper001, https://ambientcg.com/a/Plaster002",
+            "sha256": "d72bbddcd0154f75cd6c2b4465c381899088f894d938664a23c23ef99f1a2d0c",
+            "fingerprint": "941d1255d0baaa2a:af4f4bf918343a2d"
         },
         "assets/brush-grains/paint_cloud.png": {
             "licence": "own",
@@ -92,47 +88,29 @@
             "fingerprint": "0020ecd0c0e86800:00007c3c7e7e3000"
         },
         "assets/brush-shapes/brick-1.png": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take pencil-tip-2: words only, no picture given to the model",
-            "sha256": "912aad0af9b82d5578df45a711f40cd1fe84dce17e3065448921a1e9131755ec",
-            "fingerprint": "00684c7060406800:003c3c3c3c3c3c00",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "The print left by the flat worn face of a carpenter's pencil pressed once: one upright solid block, about half as wide as the picture and eight tenths as tall, with softly rounded corners, a slightly rough grainy outline and very fine even pores all over. Seen straight from above as a flat scan. The mark is white on a pure black background, alone and centred, with an empty black margin of at least one tenth of the picture on every side. Black and white only, sharp down to the smallest speck. No text, no logo, no frame, no watermark, no shadow, no paper visible.",
-                "sha256": "d8f0a6eac4bc206697c848212055f38fc36994e3538466cee613d5ce2c7e79c4"
-            },
-            "generic": "a plain upright block; its fine detail matches no old block"
+            "licence": "CC0-1.0",
+            "source": "scripts/brush-textures/cuts.py, lead: cut from https://ambientcg.com/a/Paper001",
+            "sha256": "1ebf97322acc5fa626dfeaa40dea2b58217d92a006d589478db2fd085b6c1471",
+            "fingerprint": "00644c6054507400:003c3c3c3c3c3c00",
+            "generic": "a plain upright block, cut from a scan by our own script"
         },
         "assets/brush-shapes/chalk-dots.png": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take chalk-tip-3: words only, no picture given to the model",
-            "sha256": "4b77f1401e1d5e6f0353016ca5a77a9ebca4350dcb5360eb191c2319e9c5c11d",
-            "fingerprint": "0010785044580800:0010381c26181000",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "The print of a flat piece of blackboard chalk pressed once through linen cloth: a round soft-edged patch about eight tenths of the picture wide, made of powder that shows the fine square weave of the threads, uneven where less powder came through. Seen straight from above as a flat scan. The mark is white on a pure black background, alone and centred, with an empty black margin of at least one tenth of the picture on every side. Black and white only, sharp down to the smallest speck. No text, no logo, no frame, no watermark, no shadow, no paper visible.",
-                "sha256": "cc61cf8c1251bb7648a2e1c8abcdf9c77a21cc23417795da75f4c31ac6de1c6e"
-            }
+            "licence": "CC0-1.0",
+            "source": "scripts/brush-textures/cuts.py, cloth: cut from https://ambientcg.com/a/Plaster002, https://ambientcg.com/a/Fabric030",
+            "sha256": "77677af023c6b90a37080f593fbe6a4df4560f2898e99fefd255e1c17b065d52",
+            "fingerprint": "00501a684c0c1200:00083e2c222e0000"
         },
         "assets/brush-shapes/charcoal.jpg": {
             "licence": "own",
-            "source": "scripts/brush-textures/mix.py, charcoal: drawn from noise, seeds 6160, 6161, 6162, 6163",
+            "source": "scripts/brush-textures/mix.py, charcoal: drawn from seeded numbers, seeds 6160, 6161, 6162, 6163",
             "sha256": "0afdd43a6286c3335ecb33acd7d176f95be2eccc64b80a17ca9b648783d22bce",
             "fingerprint": "002850e0d0e87010:00003c3e3c381000"
         },
         "assets/brush-shapes/charcoal_1.png": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take charcoal-tip-1: words only, no picture given to the model",
-            "sha256": "2e4587fdf21cdb4dcc44ca0e099219e92cc442fd57a4e6e1b8650739dd7fa0ca",
-            "fingerprint": "003058d4a8d82800:00147e7e7e6c3400",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "The print left by the blunt end of a thick stick of willow charcoal pressed once on toothy paper: a compact rounded patch about seven tenths of the picture wide, dense and gritty in the middle, breaking into loose crumbs at an uneven chipped rim. Seen straight from above as a flat scan. The mark is white on a pure black background, alone and centred, with an empty black margin of at least one tenth of the picture on every side. Black and white only, sharp down to the smallest speck. No text, no logo, no frame, no watermark, no shadow, no paper visible.",
-                "sha256": "4f342c481c797bb60b4fa7a9a0a5893ac63d5d83c782405fb91bd1c6a4fffed0"
-            }
+            "licence": "CC0-1.0",
+            "source": "scripts/brush-textures/cuts.py, charcoal_stick: cut from https://ambientcg.com/a/Paper001, https://ambientcg.com/a/PaintedPlaster017",
+            "sha256": "09380c21a65cc46808907710f4368caf728855656607ef2039d3905d0a07ef26",
+            "fingerprint": "003868ac90e03000:001878787c3c0800"
         },
         "assets/brush-shapes/glow.png": {
             "licence": "own",
@@ -156,17 +134,11 @@
             "generic": "a plain disc"
         },
         "assets/brush-shapes/ink.jpg": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take ink-tip-1: words only, no picture given to the model",
-            "sha256": "0be73a92e24dc5a0d9b1ca375db6c7fb18e25f6e33dedc028d362aea25a802a3",
-            "fingerprint": "0040d08084c06000:003c7e7e7e7e3c00",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "One full wet drop of drawing ink dried on smooth paper: a single round pool about seven tenths of the picture wide, almost solid white, its edge clean but gently uneven, a little thinner in one or two soft areas inside. No splashes, no droplets around it. Seen straight from above as a flat scan. The mark is white on a pure black background, alone and centred, with an empty black margin of at least one tenth of the picture on every side. Black and white only, sharp down to the smallest speck. No text, no logo, no frame, no watermark, no shadow, no paper visible.",
-                "sha256": "1f8dd2507e688a9f18f0cbac4315392941e7a45937cd3165aae054ca968d3550"
-            },
-            "generic": "a nearly plain disc"
+            "licence": "own",
+            "source": "scripts/brush-textures/drops.py, ink: drawn from seeded numbers, seed 6140",
+            "sha256": "90f2bae886cf9d39727153dfabf4dadb9a4af7bae3d6217254b342400c3feb21",
+            "fingerprint": "0060808084c46000:003c7e7e7e7e3c00",
+            "generic": "a nearly plain disc, drawn by our own script"
         },
         "assets/brush-shapes/medium-hard.png": {
             "licence": "own",
@@ -203,28 +175,16 @@
             "generic": "a plain soft disc"
         },
         "assets/brush-shapes/spray-fine.jpg": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take spray-fine-tip-2: words only, no picture given to the model",
-            "sha256": "f241ea5c1fd331d9d7c6781711d9090849e85b851ea5ff75e22196e997df4914",
-            "fingerprint": "7ab0e0f8f0f4f45a:00183e7e3e1c0000",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "One short burst from an airbrush held close: a soft round cloud of thousands of extremely fine dots, dense in the centre and thinning smoothly to nothing well before the edge of the picture. No large drops. Seen straight from above as a flat scan. The mark is white on a pure black background, alone and centred, with an empty black margin of at least one tenth of the picture on every side. Black and white only, sharp down to the smallest speck. No text, no logo, no frame, no watermark, no shadow, no paper visible.",
-                "sha256": "0ccec38a916043d49aeafd00b32d6447e1f7f054ac70744b52e05658b72856a6"
-            }
+            "licence": "own",
+            "source": "scripts/brush-textures/drops.py, spray_fine: drawn from seeded numbers, seed 6156",
+            "sha256": "f4ab6abef9fd1b4f628f7bfc83983614669e09148be5af7bd583f28f480abe6c",
+            "fingerprint": "2d68f0f0f0f0a9b0:002c3e7c7c3c0000"
         },
         "assets/brush-shapes/spray-medium.jpg": {
-            "licence": "generated",
-            "source": "scripts/brush-textures/generated.py, from the take spray-coarse-tip-2: words only, no picture given to the model",
-            "sha256": "d13f14e156823b6775eb5d2582c2aacea5bc9c24f9ee4442c0d9384a6b765917",
-            "fingerprint": "6cd0f0e0b0f06230:00283c3c3e7c4c00",
-            "made": {
-                "model": "gemini-nano-banana-3",
-                "at": "2026-12-27",
-                "prompt": "One short burst from a spray can held far away: a round scatter of separate paint dots, mostly small with a few larger ones, denser towards the centre and thinning outward to nothing well before the edge of the picture. Seen straight from above as a flat scan. The mark is white on a pure black background, alone and centred, with an empty black margin of at least one tenth of the picture on every side. Black and white only, sharp down to the smallest speck. No text, no logo, no frame, no watermark, no shadow, no paper visible.",
-                "sha256": "287eaed4b6e434cdb10506cf7b4561e874d0257172359ac6000ac9dc7c8e5135"
-            }
+            "licence": "own",
+            "source": "scripts/brush-textures/drops.py, spray_medium: drawn from seeded numbers, seed 6151",
+            "sha256": "fe63574b03af4a833a565e5ecbbdfb48044392290d6cd979fe1a5aa1336f50e7",
+            "fingerprint": "026274f0e0714860:003c7c7e3c1cbc08"
         },
         "assets/brush-shapes/ultra-soft.png": {
             "licence": "own",

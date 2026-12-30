@@ -50,6 +50,7 @@
     "scripts/release-mac.sh",
     "scripts/release-steam.ps1",
     "scripts/release-windows.ps1",
+    "scripts/test-update-refusal-mac.mjs",
     "src/core/mesh/body/",
     "website/"
 ]

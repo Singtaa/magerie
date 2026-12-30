@@ -35,6 +35,7 @@ import { peekSheetForNode, releaseAllSheets, seedSpreadsheetFromPaste } from "..
 import type { SpreadsheetElement } from "../src/magerie"
 import { createMockContext } from "./test-helpers"
 import { NodeGraphWithProviders } from "./node-graph-utils"
+import { NodeGraphTestWrapper } from "./node-graph-test-providers"
 import type { Graph } from "../src/node-graph/types"
 import { isWindowsPlatform } from "../src/utils"
 
@@ -366,6 +367,38 @@ describe("spreadsheet node - editing", () => {
         expect(magerie.sheet!.content(sheet, 0, 1, 1)).toBe("")
         log.redo()
         expect(magerie.sheet!.formattedValue(sheet, 0, 1, 1)).toBe("42")
+    })
+
+    test("with the grid focused, Cmd+Z takes the last cell back, Cmd+Shift+Z and Cmd+Y put it back", async () => {
+        const log = new ActionLog()
+        // The board's Undo and Redo wired to the log, as App wires them.
+        const node = createGraphNode({ type: "spreadsheet", x: 40, y: 40, id: "undo1", label: "Sheet" })
+        mountTestHarness(<NodeGraphTestWrapper initialGraph={{ nodes: [node], connections: [] }} actionLog={log} graphUndo={() => log.undo()} graphRedo={() => log.redo()} />)
+        flushAll()
+        const sheet = peekSheetForNode("undo1")!
+        await selectAndFocus("undo1")
+        key("7")
+        await editorFocused("undo1")
+        key("Enter")
+        await gridFocused("undo1")
+        // Back on the cell, so the formula bar shows what it holds.
+        key("ArrowUp")
+        const shown = () => [getText("spreadsheet-address-undo1"), getText("spreadsheet-content-undo1"), magerie.sheet!.content(sheet, 0, 1, 1)]
+        expect(shown()).toEqual(["A1", "7", "7"])
+
+        pressKey("z", "KeyZ", primaryModifier())
+        flushAll()
+        expect(shown()).toEqual(["A1", "", ""])
+        pressKey("z", "KeyZ", primaryModifier() | magerie.Modifier.Shift)
+        flushAll()
+        expect(shown()).toEqual(["A1", "7", "7"])
+        pressKey("z", "KeyZ", primaryModifier())
+        flushAll()
+        pressKey("y", "KeyY", primaryModifier())
+        flushAll()
+        expect(shown()).toEqual(["A1", "7", "7"])
+        // The keys stay the grid's.
+        expect(magerie.getFocusedTestId()).toBe("spreadsheet-grid-undo1")
     })
 
     test("Escape closes the editor and leaves the cell and the history as they were", async () => {

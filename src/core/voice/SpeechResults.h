@@ -6,6 +6,7 @@
 // of its own. A session may run for hours: what it keeps of the sound is bounded.
 
 #include "voice/SpeechDecoder.h"
+#include "voice/SpeechFloor.h"
 #include "voice/SpeechLoudness.h"
 
 #include <functional>
@@ -56,6 +57,7 @@ private:
     std::string _shown;           // the last volatile text
     int _seq = 0;
     SpeechLoudness _loud;
+    SpeechFloor _floor;
     size_t _samples = 0;
     double _partFrom = 0;         // ms of audio
     bool _inPart = false;         // it has sound

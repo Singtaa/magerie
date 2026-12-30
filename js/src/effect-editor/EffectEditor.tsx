@@ -96,7 +96,7 @@ function OpenEffectEditor({ editor, session }: { editor: EffectEditorController;
 
     useScope("edit:effect", true, { modal: true })
     useOverlayFocus("effect-editor-viewport")
-    useEffectKey("effect.play", () => editor.setPlaying(!editor.playing))
+    useEffectKey("effect.playPreview", () => editor.setPlaying(!editor.playing))
     const motionRef = useRef(editor.motion)
     motionRef.current = editor.motion
     useEffectKey("effect.frame", () => frameStage(view.current, motionRef.current), { when: () => !(view.current?.isNavigating() ?? false) })

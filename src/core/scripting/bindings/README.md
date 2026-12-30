@@ -180,7 +180,7 @@ Native file system operations.
 JS ↔ native bridge for the NSDocument-based document lifecycle.
 
 **API** (`magerie.document` namespace):
-- `magerie.document.setDirty(bool)` - Drives `setDocumentEdited:` and save-on-close sheet
+- `magerie.document.setDirty(bool)` - Drives `updateChangeCount:` (macOS) and the save-on-close sheet
 - `magerie.document.setFilePath(string)` - Drives `setRepresentedURL:` (proxy icon)
 - `magerie.document.onSaveRequested(callback)` - Register handler for when native requests a save
 - `magerie.document.completeSave(bool)` - JS tells native the save result

@@ -7,7 +7,7 @@
 //       [--mode full|filtered|shard] [--shard i/N] [--filter f | --filter-file <file holding f>] [--parallel N] [--repeat N]
 //       [--instrument metal-api|metal-shader] ... [--static-gates skipped] [--pri <file>] [--reason <kind> [key=value ...]] ...
 //       [--timing judged=true|false load=<peak> max=<threshold> waited=<min>]
-//       [--waves N --wave shards=1/6,2/6,3/6 seconds=<s> build=<hash> [cut=2/6] ...]
+//       [--waves N --wave shards=1/6,2/6,3/6 seconds=<s> build=<hash> [cut=2/6] [held=<stops>] ...]
 //   node scripts/run-verdict.mjs golden --out <file> --reason <kind> [key=value ...]
 //
 // test.sh and test.ps1 name each reason where their SUITE RED line does; the
@@ -21,9 +21,9 @@
 // that left lint and the static gates to the plain full) is kept as `staticGates`. `--pri` is run-pri.mjs's per process list
 // (a full run's harness priority across the run), kept as `pri`. golden: a wrapper that stopped before
 // golden-path.mjs ran. A test verdict that counted no test (passed, failed and
-// skipped all 0) and stopped only on timeout, no-results, no-tests or aborted
+// skipped all 0) and stopped only on timeout, no-results, no-tests, aborted or held
 // carries `ranNothing: true`: no verdict on the tree. `--timing`: the run's load (parseTiming).
-// `--waves` (test.ps1's shards): kept as `waves`, with the slowest suites (wavesProblem: what is red).
+// `--waves` (test.ps1's shards): kept as `waves`, with the slowest suites (wavesProblem: what is red); `held`: scripts/shard-waves.ps1.
 
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
@@ -98,7 +98,7 @@ export function mustRunTests(blocks) {
     return out
 }
 
-const NUMERIC = new Set(["code", "run"])
+const NUMERIC = new Set(["code", "run", "stop", "stops"])
 /** `--timing judged=... load=... max=... waited=...` (test.sh --timing): the run's load. Not
  *  judged (the load passed its threshold, #1261) is neither a pass nor a fail: its tests give
  *  no reason and `green` is null (a gate, tsc or build red still makes it false). */
@@ -114,7 +114,7 @@ function parseTiming(args) {
     return { judged: t.judged !== false, load: t.load ?? null, max: t.max ?? null, waitedMin: t.waited ?? 0 }
 }
 /** The reasons a run that counted no test can stop on and still be no verdict (`ranNothing`). */
-const RAN_NOTHING_KINDS = new Set(["timeout", "no-results", "no-tests", "aborted"])
+const RAN_NOTHING_KINDS = new Set(["timeout", "no-results", "no-tests", "aborted", "held"])
 
 /** `--reason kind key=value ...` groups, in order. */
 function parseReasons(args) {
@@ -132,7 +132,7 @@ function parseReasons(args) {
     return reasons
 }
 
-/** `--wave shards=... seconds=... build=... [cut=...]` groups, in order. */
+/** `--wave shards=... seconds=... build=... [cut=...] [held=...]` groups, in order. */
 export function parseWaves(args) {
     const waves = []
     for (let i = 0; i < args.length; i++) {
@@ -143,7 +143,7 @@ export function parseWaves(args) {
             w[k] = v.join("=")
         }
         const list = s => s ? s.split(",") : []
-        waves.push({ shards: list(w.shards), seconds: Number(w.seconds ?? NaN), build: w.build ?? null, cut: list(w.cut) })
+        waves.push({ shards: list(w.shards), seconds: Number(w.seconds ?? NaN), build: w.build ?? null, cut: list(w.cut), ...(w.held ? { held: Number(w.held) } : {}) })
     }
     return waves
 }

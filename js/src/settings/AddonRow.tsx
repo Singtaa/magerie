@@ -36,12 +36,12 @@ const OP_LABEL: Record<AddonOp, string> = {
     inpaint: "Inpaint",
 }
 const FEATURE_LABEL: Record<AddonFeature, string> = {
-    speech: "Speech for Voice Notes",
+    "voice-notes": "Speech for Voice Notes",
 }
 
 /** Once it is on: where in the app the person finds what it turned on. */
 const FEATURE_NEXT: Record<AddonFeature, string> = {
-    speech: "Voice Notes is ready. Close Settings and move the pointer to the bottom left of the board: its mic button shows up there.",
+    "voice-notes": "Voice Notes is ready. Close Settings and move the pointer to the bottom left of the board: its mic button shows up there.",
 }
 
 /** What the addon is for: its op's name, or its feature's. */

@@ -39,10 +39,10 @@ function speechReady(): boolean {
     if (!magerie.voice.needsModel()) return true
     source ??= getAddonsManager()
     if (!attached) {
-        attached = source.watchFeature("speech", { changed: tell, letGo, inUse: () => recording.now() || holdsFiles() })
+        attached = source.watchFeature("voice-notes", { changed: tell, letGo, inUse: () => recording.now() || holdsFiles() })
         void source.ensureLoaded().catch(() => {})
     }
-    return source.isFeatureReady("speech")
+    return source.isFeatureReady("voice-notes")
 }
 
 /** Why Voice Notes cannot run here, "" when it can. */
@@ -66,7 +66,7 @@ export function askSpeechAddonName(): void {
     asked = true
     source ??= getAddonsManager()
     const from = source
-    void from.featureAddonName("speech").then((name) => {
+    void from.featureAddonName("voice-notes").then((name) => {
         if (from !== source || name === speechAddon) return
         speechAddon = name
         tell()
@@ -85,12 +85,12 @@ export function setSpeechUse(use: { now(): boolean; over(): Promise<void> }): vo
 
 /** The installed speech model's folder; "" for an engine that needs none. */
 export function speechModelDir(): string {
-    return attached ? source?.featureDir("speech") ?? "" : ""
+    return attached ? source?.featureDir("voice-notes") ?? "" : ""
 }
 
 /** A recording started: the addon is in use, so the clean-up takes others first. */
 export function markSpeechUsed(): void {
-    if (attached) source?.markFeatureUsed("speech")
+    if (attached) source?.markFeatureUsed("voice-notes")
 }
 
 /** Tests: an addons module of the test's own; null puts the app's back. */

@@ -17,10 +17,11 @@ import { View, Text, TextInput, Button, isContextClick, useContextMenuOptional, 
 import { useColors, useNodeGraph, useSizing, useTypography } from "../../theme"
 import { useKeybindingsCommandsOptional, useScope, useShortcut } from "../../keybindings"
 import type { ActionLog } from "../../actions"
-import { useRunCommand } from "../../commands"
+import { CMD, useRunCommand } from "../../commands"
 import { localPointer, isWindowsPlatform, commandKeyHeld, pressTime, isDoublePress } from "../../utils"
 import type { PressTime } from "../../utils"
 import { SpreadsheetGrid, sheetForNode, copySelection, commitSheetChange } from "../../spreadsheet"
+import { onSheetChange } from "../../sheet"
 import type { SpreadsheetElement, TextInputElement } from "../../magerie"
 import type { SharedTransform, PointerEvent, KeyboardEvent, ScrollEvent } from "../../styles"
 import type { SpreadsheetNodeParams } from "../../node-types"
@@ -180,6 +181,8 @@ const SpreadsheetNode = memo(function SpreadsheetNode({
     // change renders it with this tick (the grid itself needs none).
     const [, setViewTick] = useState(0)
     const refresh = useCallback(() => setViewTick(t => t + 1), [])
+    // A change made elsewhere (Undo and Redo, an agent's edit) shows in it too.
+    useEffect(() => onSheetChange((id) => { if (id === node.id) refresh() }), [node.id, refresh])
     // A menu's change: one undo step, then the formula bar repaints.
     const run = useCallback((label: string, change: (id: string) => boolean | number) => {
         commitSheetChange(actionLog, node.id, label, change)
@@ -340,7 +343,7 @@ const SpreadsheetNode = memo(function SpreadsheetNode({
         if (cmd && (key === "z" || key === "y")) {
             e.stopPropagation()
             e.preventDefault()
-            runCommand(key === "y" || e.shiftKey ? "edit.redo" : "edit.undo")
+            runCommand(key === "y" || e.shiftKey ? CMD.GRAPH_REDO : CMD.GRAPH_UNDO)
             return
         }
         // The board's copy and paste (nodes) are held off too: these are the

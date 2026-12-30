@@ -10,7 +10,8 @@ watches the recording. Esc while it is held cancels. The panel shows what went
 the board. A note pokes the agent, one of those running `magerie voice --listen` with the line
 that reads it, `magerie voice --read N`. It runs on a Mac with macOS 26, or on Windows while its speech
 addon is installed and on. A customer's build has it with `VOICE_NOTES_FOR_CUSTOMERS`
-(`hidden.ts`), off until the version that ships it.
+(`hidden.ts`); talking over other apps' windows has one of its own there
+(`ANY_APP_FOR_CUSTOMERS`), off.
 
 ## The talk key
 
@@ -25,7 +26,8 @@ or a stroke was, `session.ts` makes a note of each hold.
 - With nothing on the screen a hold opens the small line, which stays, and the
   recording begins.
 - The mic opens at the key's down, before it is known whether it is a tap, and
-  closes 20 s after the last hold (`MIC_STAYS`).
+  closes when it is let go, once the last word is out, 1.5 s later at most. A hold
+  that begins before that keeps it open. How long it took to open is in the log.
 - G and V while it is held pick the laser and the pointer though a Terminal or a
   text field has the keyboard (`pickBoardTool`); any other key goes its usual way.
 - At the key's down and up the engine cuts the sound in two
@@ -54,10 +56,10 @@ or a stroke was, `session.ts` makes a note of each hold.
 - A stroke belongs to a hold when it was drawn in it or still showed at its start.
 - Settings > Integrations > Talk key picks another key.
 
-The first time a person's panel opens, it says that the board is recorded, what is in
-a recording, where it is and how long it stays (`FirstWords.tsx`, once: the setting
-`voiceNotesTold`). Where nothing records (Windows) it says only where the words go and when
-the mic is on, and Settings has no Saved talks. That time a hold opens the panel, not the small line.
+The first time a person's panel opens, it says in two sentences that the board is recorded,
+only on this computer and for how long, and when the mic turns off (`FirstWords.tsx`, once: the
+setting `voiceNotesTold`). Where nothing records (Windows) it says that the sound is not kept, and
+Settings has no Saved talks. That time a hold opens the panel, not the small line.
 
 ## In a take
 
@@ -188,6 +190,7 @@ the button.
   said in one flow, the newest words in view, and scrolling back
   (section 10.2j). Rows are measured once and only those near the view mount.
 - `VoiceNotesPanel.tsx`: the corner button (fades in near it) and the panel or its small line; neither where Voice Notes does not run, and no button in a replay window.
+- `StartAgain.tsx`: the button under a talk that ended by itself. Try again, or while the mic is refused the system's page for it: macOS asks only once.
 - `gate.ts`: can the speech run here; for an engine that needs a model
   (`magerie.voice.needsModel`), is the addon there. The addon goes mid-talk: the
   panel closes as its X does, the note still goes, and the files wait for it.

@@ -175,7 +175,7 @@
   "src/platform/windows/WindowsVideoInternal.h": 1,
   "src/platform/windows/WindowsWindow.cpp": 1,
   "test.ps1": 6,
-  "test.sh": 7
+  "test.sh": 6
  },
  "history": {
   "golden-path.ps1": 1,
@@ -1314,5 +1314,6 @@
   "src/tools/route/call.cpp": 1,
   "test.ps1": 2,
   "test.sh": 2
- }
+ },
+ "private": {}
 }

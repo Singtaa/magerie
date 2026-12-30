@@ -24,6 +24,9 @@
 // fails the run - publishing a registry with silently-dropped builds is worse
 // than failing here.
 //
+// An addon for a part of the app (`feature`, no `op`) has Windows files alone:
+// `windowsFiles`, each by its SHA-256, in <modelsDir>/<id>/.
+//
 // The emitted shape MUST satisfy js/src/addons/manifest.ts `parseAddonManifest`.
 // selfValidate() below mirrors that validator so a bad run fails loudly here
 // rather than 404/parse-failing in the app. Keep the two in sync; the contract
@@ -62,6 +65,7 @@ function loadPublished() {
 }
 
 const VALID_OPS = new Set(["background-removal", "upscale", "selection", "inpaint"])
+const VALID_FEATURES = new Set(["voice-notes"])
 
 function parseArgs(argv) {
     const a = {
@@ -160,9 +164,42 @@ function buildWindows(model, opts) {
     return { platform: "windows", runtime: "onnx", files, totalBytes: files[0].bytes }
 }
 
+// A feature addon's windows build: the files the app opens by name, each the
+// very bytes the config pins.
+function buildFeatureFiles(model, opts) {
+    const files = Object.entries(model.windowsFiles ?? {}).map(([name, want]) => {
+        const abs = join(opts.modelsDir, model.id, name)
+        let file
+        try {
+            file = stageFile(abs, name, model, opts)
+        } catch {
+            throw new Error(`${model.id}: file not found: ${abs} (get it from ${model.source}/${name})`)
+        }
+        if (file.sha256 !== want) throw new Error(`${model.id}: ${abs} is another file: sha256 ${file.sha256}, not ${want}`)
+        return file
+    })
+    if (files.length === 0) throw new Error(`${model.id}: no windowsFiles`)
+    return { platform: "windows", runtime: "onnx", files, totalBytes: files.reduce((s, f) => s + f.bytes, 0) }
+}
+
+function buildFeatureDescriptor(model, opts) {
+    return {
+        id: model.id,
+        name: model.name,
+        kind: "feature",
+        feature: model.feature,
+        platforms: model.platforms,
+        version: model.version,
+        license: model.license,
+        description: model.description,
+        builds: [buildFeatureFiles(model, opts)],
+    }
+}
+
 // Build one AddonDescriptor (all declared platform builds) and stage its
 // files into the publish tree.
 function buildDescriptor(model, opts) {
+    if (model.feature) return buildFeatureDescriptor(model, opts)
     const builds = [buildMac(model, opts)]
     if (model.onnx) builds.push(buildWindows(model, opts))
 
@@ -189,8 +226,13 @@ function selfValidate(manifest) {
         if (ids.has(d.id)) fail(`duplicate id "${d.id}"`)
         ids.add(d.id)
         if (!d.name) fail(`${d.id}: missing name`)
-        if (d.kind !== "model") fail(`${d.id}: bad kind`)
-        if (!VALID_OPS.has(d.op)) fail(`${d.id}: bad op "${d.op}"`)
+        if (d.kind === "feature") {
+            if (!VALID_FEATURES.has(d.feature)) fail(`${d.id}: unknown feature "${d.feature}"`)
+            if (!Array.isArray(d.platforms) || d.platforms.length === 0) fail(`${d.id}: no platforms`)
+        } else {
+            if (d.kind !== "model") fail(`${d.id}: bad kind`)
+            if (!VALID_OPS.has(d.op)) fail(`${d.id}: bad op "${d.op}"`)
+        }
         if (!d.version) fail(`${d.id}: missing version`)
         if (!d.license) fail(`${d.id}: missing license`)
         if (!Array.isArray(d.builds) || d.builds.length === 0) fail(`${d.id}: no builds`)
@@ -227,7 +269,7 @@ function main() {
     for (const d of addons) {
         for (const b of d.builds) {
             const mb = (b.totalBytes / (1024 * 1024)).toFixed(1)
-            console.log(`  ${d.id} v${d.version}  ${b.platform}/${b.runtime}  (${d.op}, ${b.files.length} files, ${mb} MB)`)
+            console.log(`  ${d.id} v${d.version}  ${b.platform}/${b.runtime}  (${d.op ?? d.feature}, ${b.files.length} files, ${mb} MB)`)
         }
     }
     console.log(`  Staged publish tree: ${opts.stageDir}/  ->  upload to R2:<bucket>/models/`)

@@ -19,7 +19,9 @@
 #   -Gates                Run every gate on a filtered run too
 #   -Affected             Run static checks and tests selected from changes since origin/main
 #   -AffectedBase REF     Compare with another branch or commit
-#   -Parallel N           Split tests into N shards, up to $ShardsAtOnce at a time
+#   -Parallel N           Split tests into N shards, up to $ShardsAtOnce at a time.
+#                         MAGERIE_WAVE_HOLD=<file> stops and repeats a wave while
+#                         the file says hold (scripts\shard-waves.ps1: a hot PC)
 #   -Serial               One process, no shards (same as -Parallel 1)
 #   -Shard i/N            Run shard i of a full N-shard run, alone: the same
 #                         build and suite plan as -Parallel N, no other shard
@@ -118,6 +120,7 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 # Every process this run starts inherits a quiet error mode: a missing DLL
 # fails the launch, never a "System Error" box on the person's desktop.
 . (Join-Path $ScriptDir "scripts\quiet-error-mode.ps1")
+. (Join-Path $ScriptDir "scripts\shard-waves.ps1")
 $null = Set-QuietErrorMode
 $BuildDir  = Join-Path $ScriptDir "build"
 # A self-test that runs this script keeps the run's files (verdict, filter
@@ -340,10 +343,6 @@ Remove-Item $VerdictFile -Force -ErrorAction SilentlyContinue
 $script:verdictReasons = @()
 $script:verdictMode = ""
 $script:verdictInput = ""
-# Shard runs only: how many waves the run needs, and each one that ran.
-$script:waveCount = 0
-$script:verdictWaves = @()
-$script:waveBuilds = @()
 $script:verdictDone = $false
 $script:verdictNote = ""
 $script:testStepStarted = $false
@@ -373,6 +372,7 @@ function Write-RunVerdict {
     if ($script:waveCount) { $nodeArgs += @("--waves", "$($script:waveCount)") + $script:verdictWaves }
     $nodeArgs += $script:verdictReasons
     & node @nodeArgs
+    if ($script:heldWaves.Count -gt 0) { Write-Host ("> Held waves: shards {0}" -f ($script:heldWaves -join "; ")) -ForegroundColor Yellow }
     $script:verdictNote = if ($LASTEXITCODE -eq 0) { "  verdict: build/test-verdict.json" } else { "  (verdict not written)" }
 }
 # A red run's log outlives the next run (#964): the next test.ps1 rewrites
@@ -385,7 +385,7 @@ function Save-RedLogs {
     # Before the test step the logs on disk are the last run's, not this one's.
     if (-not $script:testStepStarted) { return }
     try {
-        $logs = @(@($OutputFile) + @($shardLogs) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
+        $logs = @(@($OutputFile) + @($shardLogs) + $script:heldLogs | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
         if ($logs.Count -eq 0) { return }
         $files = $logs + @(@($VerdictFile) | Where-Object { Test-Path -LiteralPath $_ })
         $redRoot = Join-Path $BuildDir "test-logs\red"
@@ -493,6 +493,15 @@ if ($env:MAGERIE_TEST_PORT_OFFSET -and $env:MAGERIE_TEST_PORT_OFFSET -ne "0") {
 # `-Explore` implies `-Filter explore` (matches test.sh)
 if ($Explore -and -not $Filter) { $Filter = "explore" }
 
+# Affected selection loads TypeScript before the usual build setup.
+function Initialize-JsDependencies {
+    & node (Join-Path $ScriptDir "scripts\ensure-js-deps.mjs")
+    if ($LASTEXITCODE -ne 0) {
+        Add-RunReason setup "message=js/node_modules (scripts\ensure-js-deps.mjs)"
+        Exit-Run 1
+    }
+}
+
 # -Shard i/N: one shard of a full N-shard run, alone (docs/merge-gate.md: the
 # first step on a red full run; matches test.sh --shard). The same build and
 # plan as the full run (build.js --shards N), so the shard holds the same
@@ -501,19 +510,16 @@ if ($Explore -and -not $Filter) { $Filter = "explore" }
 # are not running beside it. Like a filtered run it is PARTIAL: it keeps no
 # suite times, the full-run-only guards stay off, and the gates run only with
 # -Gates.
-# The affected test selector imports packages from js/node_modules.
-function Install-JsDependencies {
-    & node (Join-Path $ScriptDir "scripts\ensure-js-deps.mjs")
-    if ($LASTEXITCODE -ne 0) { Add-RunReason setup "message=js/node_modules (scripts\ensure-js-deps.mjs)"; Exit-Run 1 }
-}
 
+# scripts\affected-tests.mjs imports packages from js\node_modules, so they come first.
 if ($AffectedBase) { $Affected = [switch]$true }
 if ($Affected) {
     if ($Filter -or $Shard -or $Explore) {
         Write-Host "X -Affected picks the files itself: it takes no -Filter, -Shard or -Explore." -ForegroundColor Red
         Exit-Run 2
     }
-    Install-JsDependencies
+    # The -Lane child repeats selection after the parent checked dependencies.
+    if (-not $Lane -or $env:MAGERIE_TEST_LANE -ne "1") { Initialize-JsDependencies }
     $base = if ($AffectedBase) { $AffectedBase } else { "origin/main" }
     $sel = @{}
     foreach ($line in (& node (Join-Path $ScriptDir "scripts\affected-tests.mjs") --shell --base $base)) {
@@ -536,7 +542,7 @@ if ($Affected) {
         $dir = Join-Path $BuildDir "gates-affected"
         Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force $dir | Out-Null
-        node (Join-Path $ScriptDir "scripts\run-gates.mjs") run --dir $dir --phase pre-build *>&1 | Out-File -FilePath (Join-Path $dir "run.log") -Encoding utf8
+        node (Join-Path $ScriptDir "scripts\run-gates.mjs") run --no-install --dir $dir --phase pre-build *>&1 | Out-File -FilePath (Join-Path $dir "run.log") -Encoding utf8
         node (Join-Path $ScriptDir "scripts\run-gates.mjs") report --dir $dir --style ps1 --phase pre-build
         if ($LASTEXITCODE -eq 0) {
             Write-RunVerdict
@@ -705,7 +711,7 @@ Write-Host ""
 $SteamFlag   = if ($Steam) { "ON" } else { "OFF" }
 $FlavourName = if ($Steam) { "Magerie, Steam" } else { "Magerie" }
 
-if (-not $Affected) { Install-JsDependencies }
+if (-not $Affected) { Initialize-JsDependencies }
 
 # The gitignored vendor trees the build uses (ConPTY, ONNX Runtime, vpkc),
 # fetched pinned when one is missing, so a fresh clone or worktree runs
@@ -795,7 +801,7 @@ $GatesDir = Join-Path ([System.IO.Path]::GetTempPath()) ("magerie-gates-" + [gui
 New-Item -ItemType Directory -Path $GatesDir | Out-Null
 $GatesJob = Start-Job -ScriptBlock {
     param($repoDir, $dir)
-    node (Join-Path $repoDir "scripts\run-gates.mjs") run --dir $dir --phase pre-build *>&1 | Out-File -FilePath (Join-Path $dir "run.log") -Encoding utf8
+    node (Join-Path $repoDir "scripts\run-gates.mjs") run --no-install --dir $dir --phase pre-build *>&1 | Out-File -FilePath (Join-Path $dir "run.log") -Encoding utf8
     return $LASTEXITCODE
 } -ArgumentList $PSScriptRoot, $GatesDir
 Write-Host "> Lint + static gates (background, scripts\run-gates.mjs)..." -ForegroundColor Blue
@@ -1011,7 +1017,7 @@ if (-not $JsOnly) {
 if (-not $FastLane) {
     $GatesPostJob = Start-Job -ScriptBlock {
         param($repoDir, $dir)
-        node (Join-Path $repoDir "scripts\run-gates.mjs") run --dir $dir --phase post-build *>&1 | Out-File -FilePath (Join-Path $dir "run-post.log") -Encoding utf8
+        node (Join-Path $repoDir "scripts\run-gates.mjs") run --no-install --dir $dir --phase post-build *>&1 | Out-File -FilePath (Join-Path $dir "run-post.log") -Encoding utf8
         return $LASTEXITCODE
     } -ArgumentList $PSScriptRoot, $GatesDir
     Write-Host "> Checks requiring the built app (background)..." -ForegroundColor Blue
@@ -1266,31 +1272,8 @@ function Invoke-MagerieTest {
     return $proc
 }
 
-# Wait for a test process until $Deadline, in short slices. A test process
-# shares the console and exits on a Ctrl-C itself, which ends a long wait at
-# once; the slices keep a Ctrl-C prompt even when one does not (a hung
-# process), since PowerShell acts on it only between statements. The finally
-# below then stops the run's processes (#822 item 28).
-function Wait-TestProcess {
-    param($Proc, [datetime]$Deadline)
-    while (-not $Proc.WaitForExit(250)) {
-        if ((Get-Date) -ge $Deadline) { return $false }
-    }
-    return $true
-}
-
-# Stop every test process this run started that still runs, with its child
-# processes (taskkill /T: a test that spawns a shell or node leaves no
-# orphan; Process.Kill($true) needs .NET Core). Every way out of the test
-# step runs it: a Ctrl-C, an exit, a timeout.
-function Stop-TestProcessTree {
-    param($Proc)
-    if ($null -ne $Proc -and -not $Proc.HasExited) {
-        & taskkill.exe /T /F /PID $Proc.Id 2>&1 | Out-Null
-        # ExitCode throws until the process has exited.
-        $null = $Proc.WaitForExit(10000)
-    }
-}
+# Stop every test process this run started that still runs. Every way out of
+# the test step runs it: a Ctrl-C, an exit, a timeout.
 function Stop-TestProcesses {
     foreach ($tp in @($testProcs)) { Stop-TestProcessTree $tp }
 }
@@ -1316,14 +1299,9 @@ $script:testStepStarted = $true
 
 $shardLogs = @()
 $shardPlanExit = 0
-$shardCodes = @()
-$shardTimedOut = @()
-$timedOut = $false
 # Each test process that wrote its results but was still running at the
 # deadline ("shard 3/4", "the test binary"): red as exit-hang, counts kept.
 $exitHangs = @()
-# The test processes this run started; their pids name their temp folders.
-$testProcs = @()
 
 # Shard logs live outside build\Release: a run that dies before the merge
 # below leaves them, and a stray file in the payload tree fails the next
@@ -1332,6 +1310,7 @@ $ShardLogDir = Join-Path $BuildDir ("test-logs{0}" -f $SlotTag)
 if ($shardSet.Count -gt 0 -and -not (Test-Path $ShardLogDir)) {
     New-Item -ItemType Directory -Path $ShardLogDir | Out-Null
 }
+Remove-Item (Join-Path $ShardLogDir "*.stopped*.txt") -ErrorAction SilentlyContinue
 
 # A Ctrl-C or an exit inside this step runs the finally: no test process,
 # display hold or background job outlives the run (#822 item 28). A run cut
@@ -1360,47 +1339,11 @@ try {
                 Exit-Run 1
             }
         }
-        $script:waveCount = [int][math]::Ceiling($shardSet.Count / $ShardsAtOnce)
-        # A red wave does not stop the run: the next one's results still count.
-        for ($w = 0; $w -lt $script:waveCount; $w++) {
-            $first = $w * $ShardsAtOnce
-            $last = [math]::Min($first + $ShardsAtOnce, $shardSet.Count) - 1
-            $waveBuild = Get-WaveBuild $shardBundles
-            $script:waveBuilds += $waveBuild
-            $waveStart = Get-Date
-            $waveProcs = @()
-            foreach ($k in $first..$last) {
-                $shardLog = Join-Path $ShardLogDir ("magerie_test_output-{0}-{1}.txt" -f $shardSet[$k], $shardTotal)
-                Remove-Item $shardLog -ErrorAction SilentlyContinue
-                $shardLogs += $shardLog
-                # Into $testProcs at once: the finally stops what it lists.
-                $proc = Invoke-MagerieTest -BundlePath $shardBundles[$k] -LogPath $shardLog
-                $testProcs += $proc
-                $waveProcs += $proc
-            }
-            Write-RunPriority $waveProcs
-            # One deadline a wave: its shards run at the same time.
-            $deadline = $waveStart.AddSeconds($TIMEOUT_SECONDS)
-            $waveCut = @()
-            for ($k = $first; $k -le $last; $k++) {
-                $p = $waveProcs[$k - $first]
-                if (Wait-TestProcess $p $deadline) {
-                    $shardTimedOut += $false
-                } else {
-                    Stop-TestProcessTree $p
-                    $shardTimedOut += $true
-                    $timedOut = $true
-                    $waveCut += "{0}/{1}" -f ($shardSet[$k] + 1), $shardTotal
-                }
-                $shardCodes += $p.ExitCode
-            }
-            $waveSeconds = [int]((Get-Date) - $waveStart).TotalSeconds
-            $waveNames = @($first..$last | ForEach-Object { "{0}/{1}" -f ($shardSet[$_] + 1), $shardTotal }) -join ","
-            $script:verdictWaves += @("--wave", "shards=$waveNames", "seconds=$waveSeconds", "build=$waveBuild")
-            if ($waveCut.Count -gt 0) { $script:verdictWaves += "cut=$($waveCut -join ',')" }
-            Write-Host ("> Wave {0} of {1}: shards {2} in {3} s of {4}{5}" -f ($w + 1), $script:waveCount, $waveNames, $waveSeconds, $TIMEOUT_SECONDS,
-                $(if ($waveCut.Count -gt 0) { ", cut: $($waveCut -join ', ')" })) -ForegroundColor $(if ($waveCut.Count -gt 0) { "Red" } else { "Blue" })
-        }
+        $shardLogs = @($shardSet | ForEach-Object { Join-Path $ShardLogDir ("magerie_test_output-{0}-{1}.txt" -f $_, $shardTotal) })
+        $shardLogs | ForEach-Object { Remove-Item $_ -ErrorAction SilentlyContinue }
+        Invoke-ShardWaves -Names @($shardSet | ForEach-Object { "{0}/{1}" -f ($_ + 1), $shardTotal }) -Logs $shardLogs -AtOnce $ShardsAtOnce -Seconds $TIMEOUT_SECONDS -HoldFile "$env:MAGERIE_WAVE_HOLD" `
+            -Start { param($k) Invoke-MagerieTest -BundlePath $shardBundles[$k] -LogPath $shardLogs[$k] } `
+            -Build { Get-WaveBuild $shardBundles } -Started { param($procs) Write-RunPriority $procs }
         # The first non-zero shard code carries into the verdict, like the serial
         # binary's (a shard exits non-zero whenever one of its tests fails). A
         # shard stopped at the deadline has taskkill's code, not its own: the
@@ -1511,6 +1454,12 @@ if ($shardSet.Count -gt 0) {
     for ($k = 0; $k -lt $shardSet.Count; $k++) {
         $i = $shardSet[$k]
         $shardOut = ""
+        # The hold ended the run before this shard ran whole (Stop-HeldRun).
+        if ($k -ge $shardCodes.Count) {
+            [void]$merged.AppendLine(("[test.ps1] shard {0}/{1} (not run: held)" -f ($i + 1), $shardTotal))
+            $shardDead = $true
+            continue
+        }
         if (Test-Path $shardLogs[$k]) { $shardOut = Get-Content $shardLogs[$k] -Raw }
         if (-not $shardOut) { $shardOut = "" }
         $codeText = if ($shardTimedOut[$k]) { "stopped at the {0}s deadline" -f $TIMEOUT_SECONDS } else { "exit {0}" -f $shardCodes[$k] }
@@ -1544,6 +1493,7 @@ if ($shardSet.Count -gt 0) {
     Save-LastRunLog
     foreach ($f in $shardLogs) { Remove-Item $f -ErrorAction SilentlyContinue }
     if ($shardDead) {
+        if ($script:heldOut) { Write-Host ("X RUN HELD, not whole: {0}" -f $script:heldOut) -ForegroundColor Red }
         Write-Host ("Every shard's log: {0}" -f $OutputFile) -ForegroundColor Yellow
         Stop-BackgroundChecks
         $script:verdictInput = $OutputFile
@@ -1996,6 +1946,8 @@ if ($binExit -ne 0 -and $failed -eq 0) {
 # wording as test.sh.
 $redReasons = @()
 if ($failed -ne 0) { Add-Red ("{0} test(s) failed" -f $failed) "tests" }
+# Its verdict reasons were added at the stop (scripts\shard-waves.ps1).
+if ($script:heldReds.Count -gt 0) { $redReasons += "{0} red(s) in a wave the hold stopped, first: {1}" -f $script:heldReds.Count, $script:heldReds[0] }
 if ($tscExit -ne 0) {
     if ($tscSilent) { Add-Red "tsc (no output: the job, $tscJobState)" "tsc" "output=empty" "job=$tscJobState" }
     else { Add-Red "tsc" "tsc" }
@@ -2031,7 +1983,7 @@ foreach ($h in $exitHangs) {
 # to inspect, and the next run's dead-pid prune sweeps them. Start-Process
 # returns the Magerie process itself, so its pid names the folder.
 $runTempDirs = @()
-foreach ($testProc in $testProcs) {
+foreach ($testProc in @($testProcs) + $script:heldProcs) {
     if ($null -ne $testProc) {
         $runTempDirs += Join-Path ([System.IO.Path]::GetTempPath()) ("magerie-test-{0}" -f $testProc.Id)
     }

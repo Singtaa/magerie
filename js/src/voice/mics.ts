@@ -42,7 +42,7 @@ export function micSilence(mics: readonly VoiceMic[], pick: VoiceMicPick | null,
 }
 
 /** A hold, for the log: how long, on which mic, how loud. Never what was said. */
-export function holdLine(ms: number, mic: string, loudest: number, words: number): string {
+export function holdLine(ms: number, mic: string, loudest: number, words: number, opened = 0): string {
     const loud = loudest > 0 ? `loudest ${Math.round(20 * Math.log10(loudest))} dB` : "no sound"
-    return `[voice] hold ${(ms / 1000).toFixed(1)} s on ${mic || "the system's mic"}: ${loud}, ${words} ${words === 1 ? "word" : "words"}`
+    return `[voice] hold ${(ms / 1000).toFixed(1)} s on ${mic || "the system's mic"}: ${loud}, ${words} ${words === 1 ? "word" : "words"}${opened > 0 ? `, the mic opened in ${Math.round(opened)} ms` : ""}`
 }

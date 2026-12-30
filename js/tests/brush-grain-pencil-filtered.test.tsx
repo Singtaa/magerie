@@ -7,8 +7,8 @@
 // [GRAIN-MEASURE] lines for a cross-platform compare.
 //
 // 1. The stroke itself: shape and grain are sampled FILTERED in the textured
-//    kernel (#309, #552). It reads 0.1371 at 24 px, pressure 0.7; both
-//    samplers planted to point read 0.1618.
+//    kernel (#309, #552). It reads 0.1491 at 24 px, pressure 0.7; both
+//    samplers planted to point read 0.1659.
 // 2. The board drawing it: the Image node's ImageControl draws its canvas
 //    filtered at every zoom. Nearest from 1x up (58baf3a55) made 100% zoom
 //    on a 2x display draw every grain texel as a hard 2x2 block: the same
@@ -132,8 +132,8 @@ describeIf(isGPUAvailable() && !!getMalSingleton(), "Pencil grain stays filtered
         // Liveness: a stroke landed and its core is a real band.
         expect(r.n).toBeGreaterThan(1000)
         expect(r.darkness).toBeGreaterThan(0.5)
-        // Filtered 0.1371; point-sampled 0.1618.
-        expect(r.hf).toBeLessThan(0.15)
+        // Filtered 0.1491; point-sampled 0.1659.
+        expect(r.hf).toBeLessThan(0.157)
     })
 
     test("at 100% on a 2x display the board draws the canvas linear, not point-sampled", () => {

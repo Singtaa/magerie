@@ -9,6 +9,7 @@
 #include "voice/SpeechEngine.h"
 #include "voice/StreamingSpeechEngine.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -43,13 +44,18 @@ public:
     }
     ~ScriptedDecoder() override { Wait(_script->NumberOr("unloadMs", 0)); }
 
-    void Accept(const float*, size_t count, int rate) override {
+    void Accept(const float* samples, size_t count, int rate) override {
+        _rate = rate;
         _samples += count;
         _fedMs = static_cast<double>(_samples) * 1000 / rate;
+        MakeUp(samples, count);
         if (_fedMs >= _script->NumberOr("throwAtMs", 1e12)) throw std::runtime_error("scripted");
     }
     // The words begun before the end; one that begins at it is the next part's.
-    void Finish() override { _tailMs = _script->NumberOr("lateMs", 0); }
+    void Finish(const float* tail, size_t count) override {
+        MakeUp(tail, count);
+        _tailMs = _script->NumberOr("lateMs", 0);
+    }
     void NextPart() override {
         NextSentence();
         _tailMs = 0;
@@ -68,8 +74,22 @@ public:
     void NextSentence() override { _sentence += Tokens().size(); }
 
 private:
+    // `overZeros`: a word nobody said, 200 ms into every run of zeros (under half a 16-bit step), as the real model's.
+    void MakeUp(const float* samples, size_t count) {
+        const std::string word = _script->StringOr("overZeros", "");
+        if (word.empty()) return;
+        for (size_t i = 0; i < count; ++i) {
+            _zeros = std::abs(samples[i]) < 1.0f / 65536 ? _zeros + 1 : 0;
+            if (_zeros != static_cast<size_t>(_rate) / 5) continue;
+            const auto next = std::find_if(_tokens.begin(), _tokens.end(), [&](const SpeechToken& t) { return t.ms > _fedMs; });
+            _tokens.insert(next, {word, _fedMs});
+        }
+    }
+
     const std::shared_ptr<const json::Value> _script;
     std::vector<SpeechToken> _tokens;
+    size_t _zeros = 0;
+    int _rate = 16000;
     std::ifstream _open;
     size_t _sentence = 0;
     size_t _samples = 0;

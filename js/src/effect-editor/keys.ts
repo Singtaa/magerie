@@ -16,7 +16,8 @@ export const keyTables: KeyTable[] = [
         scopes: ["edit:effect"],
         handbook: "effect",
         keys: [
-            { command: "effect.play", chord: "Space", label: "Play or stop the preview", fixed: true, repeat: false },
+            // Its own id: effect.play is the selected node's Enter.
+            { command: "effect.playPreview", chord: "Space", label: "Play or stop the preview", fixed: true, repeat: false },
             { command: "effect.start", chord: "Home", label: "Back to the start (stops the preview)", fixed: true },
             { command: "effect.stepBack", chord: "Left", label: "A frame back (stops the preview)", fixed: true },
             { command: "effect.stepForward", chord: "Right", label: "A frame on (stops the preview)", fixed: true },

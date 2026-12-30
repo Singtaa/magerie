@@ -35,11 +35,11 @@ Both build the app and open it. A build of your own never updates itself. More: 
 |---|---|
 | `src/` | The app in C++: elements, painting, pipeline, video, meshes, and one folder per system in `src/platform/` |
 | `js/src/` | The interface and the nodes in TypeScript and React, running on QuickJS |
-| `shaders/` | The base Metal pipeline in `metal/Primitives.metal`. Most shaders live in `src/platform/apple/shared/`, `src/platform/windows/` and `js/src/nodes/` |
+| `shaders/` | The base Metal pipeline in `shaders/metal/Primitives.metal`. Most shaders live in `src/platform/apple/shared/`, `src/platform/windows/` and `js/src/nodes/` |
 | `js/tests/` | The tests: `./test.sh`, or `.\test.ps1` on Windows |
 | `docs/` | Guides. Start with [adding a node](docs/adding-a-node.md) and [the architecture](docs/architecture.md) |
 
-Comments sometimes name a page, a release script or an issue number that is not here. Those are notes from before the code was public.
+Comments and a few guides name a page, a release script or an issue number that is not here. Those are notes from before the code was public.
 
 ## Taking part
 

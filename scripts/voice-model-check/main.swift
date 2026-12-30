@@ -175,7 +175,7 @@ func again(_ locale: Locale) async -> Bool {
         print("the person's language \(Locale.preferredLanguages[0]), the app's locale \(Locale.current.identifier)")
         let had = await state("before", locale)
         guard had != missing else { print("RED: wrong start"); exit(2) }
-        guard mg_speech_start(wav, 1, "Magerie", 1, hear, nil) == 1 else { print("RED: did not start"); exit(1) }
+        guard mg_speech_start(wav, 1, "Magerie", 1, "", hear, nil) == 1 else { print("RED: did not start"); exit(1) }
         var from = 0, came = true
         if missing {
             let coming = await waited(20, "model")

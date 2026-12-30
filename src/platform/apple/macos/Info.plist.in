@@ -23,7 +23,7 @@
     <key>CFBundleVersion</key>
     <string>@MACOSX_BUNDLE_BUNDLE_VERSION@</string>
     <key>LSMinimumSystemVersion</key>
-    <string>15.0</string>
+    <string>@CMAKE_OSX_DEPLOYMENT_TARGET@</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2024-2026 DragonGround LLC. GPL-3.0.</string>
     <!-- Basename without .icns; macOS appends it. -->

@@ -28,8 +28,8 @@ import { isWindowsPlatform } from "../src/utils"
 
 const WINDOWS = isWindowsPlatform()
 
-// Another machine, played by hand: a name no real machine here has (the
-// Windows box is StudioPC, so that name would be this machine there).
+// Another machine, played by hand: a name no
+// real machine has, or it would be this machine there.
 const OTHER = "OtherMachine"
 
 

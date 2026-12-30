@@ -28,5 +28,7 @@ export { createCursorClaim, useCursorClaim, claimedCursor } from "./cursorClaims
 
 export { registerSuiteGlobal } from "./suiteGlobals"
 
+export { isWindowFocused, onWindowFocusChange } from "./windowFocus"
+
 export { parseFieldMath, resolveTypedNumber, shownNumber } from "./fieldMath"
 export type { SuiteGlobal } from "./types"

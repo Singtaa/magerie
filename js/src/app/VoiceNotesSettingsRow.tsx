@@ -24,8 +24,8 @@ export function VoiceNotesSettingsRow() {
     if (!useVoiceNotesSwitch()) {
         const why = voiceNotesHidden() ? "" : voiceUnavailable()
         // Where the speech comes from an addon (Windows), a customer's build says
-        // nothing until that addon is on the public list.
-        if (!why || (!magerie.isDevBuild && magerie.voice?.needsModel())) return null
+        // nothing until that addon is on the public list, and then names it.
+        if (!why || (!magerie.isDevBuild && magerie.voice?.needsModel() && !(why === SPEECH_OFF && addon))) return null
         const says = why === SPEECH_OFF && addon ? `Voice Notes lets you talk to your agent about your board. Turn on "${addon}" in Addons to get it.` : why
         return (
             <View testID="settings-voice-unavailable" style={{ paddingVertical: spacing.sm }}>

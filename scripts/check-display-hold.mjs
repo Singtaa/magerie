@@ -20,6 +20,9 @@
 // (display-hold.sh says why); --signals prints the three and the answer.
 // The wiring: test.sh's own selection line, run for each kind of run, asks
 // --screen for a full run and --shard 1/N alone only; golden-path.sh asks it.
+// The words golden-path.mjs prints when no window of the app is up
+// (screen-state.mjs, #1530) name the same answer: "unlocked" on a locked Mac
+// sent the reader away from the cause.
 // Run by test.sh with the other static gates (scripts/run-gates.mjs).
 
 import fs from "node:fs"
@@ -28,6 +31,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { readText } from "./read-text.mjs"
+import { screenState } from "./screen-state.mjs"
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const HOLD = path.join(ROOT, "scripts", "display-hold.sh")
@@ -60,6 +64,9 @@ fs.writeFileSync(path.join(bin, "lsappinfo"), [
 ].join("\n") + "\n", { mode: 0o755 })
 fs.writeFileSync(path.join(bin, "caffeinate"), `#!/bin/bash\necho "$*" >> "$FAKE_LOG"\n`, { mode: 0o755 })
 
+// osascript answers the display question alone, as a real one would.
+fs.writeFileSync(path.join(bin, "osascript"), '#!/bin/bash\necho "$FAKE_DISPLAY"\n', { mode: 0o755 })
+
 const PID = String(process.pid)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const lines = () => fs.existsSync(LOG) ? fs.readFileSync(LOG, "utf8").split("\n").filter(Boolean) : []
@@ -68,7 +75,7 @@ const lines = () => fs.existsSync(LOG) ? fs.readFileSync(LOG, "utf8").split("\n"
 // loginwindow in front, IOConsoleLocked false); "console" is IOConsoleLocked
 // alone; "stale flag" is the flag set while another app is in front (as read
 // that night); "other user" is a locked session not on the console.
-function run(args, { locked, dark }) {
+function stubEnv({ locked, dark, display }) {
     const flag = locked === true || locked === "stale flag" || locked === "other user"
     const lock = {
         FAKE_SCREEN_LOCKED: flag ? "true" : "false",
@@ -76,10 +83,21 @@ function run(args, { locked, dark }) {
         FAKE_ON_CONSOLE: locked === "other user" ? "false" : "true",
         FAKE_FRONT: locked === true || locked === "other user" ? "loginwindow" : "Google Chrome",
     }
-    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...lock, FAKE_LOG: LOG }
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...lock, FAKE_LOG: LOG, FAKE_DISPLAY: display ?? "awake" }
     delete env.MAGERIE_DISPLAY_DARK
     if (dark) env.MAGERIE_DISPLAY_DARK = "1"
-    return spawnSync("/bin/bash", [HOLD, ...args], { env, encoding: "utf8" })
+    return env
+}
+const run = (args, state) => spawnSync("/bin/bash", [HOLD, ...args], { env: stubEnv(state), encoding: "utf8" })
+
+// screenState() as golden-path.mjs calls it, in this process, on the stubs.
+function words(state) {
+    const own = { ...process.env }
+    Object.assign(process.env, stubEnv(state))
+    try { return screenState() } finally {
+        for (const k of Object.keys(process.env)) if (!(k in own)) delete process.env[k]
+        Object.assign(process.env, own)
+    }
 }
 
 // One call: the caffeinate lines it started (in the background, so waited for).
@@ -125,6 +143,12 @@ want("--signals, the lock screen up", run(["--signals"], { locked: true }).stdou
 want("--signals, unlocked", run(["--signals"], { locked: false }).stdout.trim(), "console unlocked (IOConsoleLocked false, screen lock flag false, front Google Chrome)")
 want("--locked, unlocked", String(run(["--locked"], { locked: false }).status), "1")
 want("--locked, unlocked, the night switch set", String(run(["--locked"], { locked: false, dark: true }).status), "1")
+want("screenState, the lock screen up, the display asleep", words({ locked: true, display: "asleep" }), "console locked (IOConsoleLocked false, screen lock flag true, front loginwindow), display asleep")
+want("screenState, IOConsoleLocked alone", words({ locked: "console" }), "console locked (IOConsoleLocked true, screen lock flag false, front Google Chrome), display awake")
+want("screenState, unlocked", words({ locked: false }), "console unlocked (IOConsoleLocked false, screen lock flag false, front Google Chrome), display awake")
+const goldenPath = readText(path.join(ROOT, "scripts", "golden-path.mjs"))
+want("golden-path.mjs prints screenState's words when no window is up", String(/^import \{ screenState \} from "\.\/screen-state\.mjs"$/m.test(goldenPath) && /no window of the app is up [^\n]*\$\{WIN \? "" : screenState\(\)\}/.test(goldenPath)), "true")
+want("golden-path.mjs reads the lock nowhere else", String(/CGSSessionScreenIsLocked|CGSessionCopyCurrentDictionary/.test(goldenPath)), "false")
 // Every case above started a caffeinate (the liveness gate), and none took -u.
 const all = lines()
 want("caffeinate calls noted", String(all.length), "12")

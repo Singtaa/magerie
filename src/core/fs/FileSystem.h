@@ -373,7 +373,7 @@ public:
     virtual std::string BundleIdentifier() const { return std::string{}; }
 
     // This machine's name as its OS gives it (macOS: the Computer Name, e.g.
-    // "Ana’s MacBook Pro (2)"; Windows: the DNS host name, e.g. "AnaDesktop"),
+    // "Ana’s MacBook Pro (2)"; Windows: the DNS host name, e.g. "Workstation"),
     // as UTF-8. "" when unknown. The document's owner file names it.
     virtual std::string MachineName() const { return std::string{}; }
 

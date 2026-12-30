@@ -11,10 +11,11 @@ import { View, Text, BodyText, Pressable, Button, GlassPill, Icon } from "../com
 import { useColors, useOverlay, useSizing, useSpacing, useTypography } from "../theme"
 import { replayWindow, useRecordState } from "../record"
 import {
-    copyListenLine, foldVoicePanel, endVoiceNotes, getVoiceState, openVoiceNotes, startVoiceNote, subscribeVoiceState, voiceNotesOn,
+    copyListenLine, foldVoicePanel, endVoiceNotes, getVoiceState, openVoiceNotes, subscribeVoiceState, voiceNotesOn,
 } from "./session"
 import { MicFade } from "./MicFade"
 import { FirstWords } from "./FirstWords"
+import { StartAgain } from "./StartAgain"
 import { WindowRow } from "./WindowRow"
 import { TalkFlow } from "./TalkFlow"
 import { AgentSelect, MicSelect, NO_MODEL, TalkRow, MiniBar, talkStatus, talksTo } from "./TalkPanel"
@@ -195,7 +196,7 @@ function Panel({ state }: { state: VoiceState }) {
 
             {/* The recording ended by itself: the mic was refused, the speech model could not be got. */}
             {state.phase === "ready" && state.error !== "" && state.unavailable === "" && (
-                <Button testID="voice-notes-again" label="Try again" variant="outline" onPress={() => { startVoiceNote() }} />
+                <StartAgain />
             )}
 
             {state.unavailable === "" && <MicSelect state={state} />}

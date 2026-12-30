@@ -322,10 +322,13 @@ std::unique_ptr<Settings>& MutableGlobal() {
     return instance;
 }
 
-std::string ProductionSettingsPath() {
+std::string DefaultSettingsPath() {
     // ~/.magerie, or ~/.magerie-dev for a dev launch (runtime/AppDataDir.h).
+    // Under --test the run's own temp folder: loading sets an unreadable file
+    // aside, so no test, bench or fixture run opens the person's, whatever the
+    // build.
     auto& fs = GetFileSystem();
-    const std::string dir = AppData::Dir(fs);
+    const std::string dir = AppData::ScriptDir(fs);
     if (dir.empty()) return std::string{};
     return fs.Join({dir, "settings.json"});
 }
@@ -334,7 +337,7 @@ std::string ProductionSettingsPath() {
 Settings* GetSettings() {
     auto& global = MutableGlobal();
     if (!global) {
-        std::string path = ProductionSettingsPath();
+        std::string path = DefaultSettingsPath();
         if (path.empty()) return nullptr;
         global = Settings::Create(path);
         global->Load();

@@ -15,7 +15,7 @@
 #   With no --out, the .mage lands at the spec's default path (usually
 #   `fixtures/<name>.mage` relative to the repo root). With --out, the
 #   override wins. The override may be:
-#     • a full file path (e.g. ~/Desktop/my-dirt.mage)
+#     • a full file path (e.g. ~/boards/my-dirt.mage)
 #     • a directory (e.g. ~/Documents/Mage\ files/) — the script appends
 #       `<name>.mage` automatically
 #   `~` is expanded; the parent directory is created if missing.
@@ -131,9 +131,9 @@ APP_PATH="$BUILD_DIR/Magerie.app/Contents/MacOS/Magerie"
 echo -e "${YELLOW}▸ Building C++ app...${NC}"
 mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
-if [ ! -f "CMakeCache.txt" ]; then
-    cmake .. > /dev/null
-fi
+# Configured every time as a dev build, like test.sh: without the flag a fresh
+# copy builds the real app's identity.
+cmake -DMAGERIE_STEAM_BUILD=OFF -DMAGERIE_EDGE_BUILD=0 -DMAGERIE_DEV_BUILD=ON -DMAGERIE_HOT_RELOAD=OFF .. > /dev/null || exit 1
 set -o pipefail
 # Bounded parallel compile at nice 10 (scripts/build-jobs.sh).
 if ! nice -n 10 cmake --build . --parallel "$("$SCRIPT_DIR/scripts/build-jobs.sh")" 2>&1 | tail -20; then

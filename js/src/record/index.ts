@@ -7,7 +7,7 @@ export { isTakePath, replayAvailable, replayWindow, replayTakePath, openReplayWi
 export { replayReport, replayHeld, replayCost } from "./replayCheck"
 export {
     recordAvailable, setRecordHost, savedTakesFolder, startTake, stopTake, recoverTakes,
-    noteTimeline, noteAgentCall, notePaste, notePasteImage, noteWebSnapshot, noteTerminalSession, noteVoice, takeNowMs, saveTalk, talkSaved, turnTalkFile, talksFolder, TALK_DAYS, TALKS_GB, stopTakeForBoardSwitch, carryOnTake,
+    noteTimeline, noteAgentCall, notePaste, notePasteImage, noteWebSnapshot, noteTerminalSession, noteVoice, takeNowMs, saveTalk, talkSaved, turnTalkFile, talksFolder, TALK_DAYS, stopTakeForBoardSwitch, carryOnTake,
     RECORDER_PANEL_TEST_ID,
 } from "./session"
 export { getRecordState, subscribeRecordState } from "./store"

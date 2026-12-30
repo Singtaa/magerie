@@ -95,6 +95,17 @@ describe("verifyAndParseSignedRegistry (logic)", () => {
         if (r.ok) expect(r.manifest.addons).toHaveLength(0)
     })
 
+    test("a feature this version does not know is skipped, and the addons around it stay", () => {
+        const list = JSON.parse(SIGNED)
+        const model = list.addons[0]
+        const speech = (feature: string) => ({ ...model, id: `speech-${feature}`, kind: "feature", feature, op: undefined, platforms: ["windows"] })
+        // "speech": what 0.1.37 knows. A later app's feature is to this one what "voice-notes" is to 0.1.37.
+        const signed = JSON.stringify({ ...list, addons: [speech("from-a-later-app"), model, speech("speech"), speech("voice-notes"), { ...model, id: "last" }] })
+        const r = verifyAndParseSignedRegistry(outer({ signed }), { trustedKeys: TRUSTED, verify: okVerify, now: BEFORE_EXPIRY, trustedUrlPrefix: PREFIX })
+        expect(r.ok).toBe(true)
+        if (r.ok) expect(r.manifest.addons.map(d => d.id)).toEqual(["esrgan-upscale", "speech-voice-notes", "last"])
+    })
+
     test("rejects a missing signature or signed payload", () => {
         const noSig = JSON.stringify({ schema: 2, keyId: KEY_ID, signed: SIGNED })
         const noPayload = JSON.stringify({ schema: 2, keyId: KEY_ID, signature: SIG_B64 })

@@ -7,19 +7,27 @@
 // rejects, an op the registry uses but the parser doesn't know), this fails.
 //
 // Keep `generatedRegistryText()` byte-shaped like the generator's output:
-//   schema 1, one inpaint addon, a mac/coreml build (.mlpackage expressed as
+//   schema 1, one feature addon and one inpaint addon, a mac/coreml build (.mlpackage expressed as
 //   N files with nested install-relative paths) + a windows/onnx build (one
 //   self-contained .onnx file, #355).
 
 import { describe, test, expect } from "./framework"
-import { parseAddonManifest, selectBuild } from "../src/addons"
+import { isForPlatform, parseAddonManifest, selectBuild } from "../src/addons"
 
 // A plausible 64-hex sha256 (the generator emits real hashes; shape is what matters).
 const SHA = "28511aa49a8a51b6422b7a091782ebbd0a6c12e32ffd471a2333d361df6d7fa4"
 
-// Mirrors scripts/gen-model-registry.mjs output, shrunk to one addon (Big-LaMa,
-// inpaint). The live zero-bundle registry (#473) carries all three models; a
-// single entry is enough to pin the generator<->parser field contract.
+// The files WindowsSpeechDecoder.cpp opens, by the names it opens them by.
+const SPEECH_FILES = [
+    { path: "encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx", bytes: 71083163 },
+    { path: "decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx", bytes: 1307236 },
+    { path: "joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx", bytes: 259335 },
+    { path: "tokens.txt", bytes: 5048 },
+]
+
+// Mirrors scripts/gen-model-registry.mjs output, shrunk to one model (Big-LaMa,
+// inpaint) and the speech addon. The live registry (#473) carries all three
+// models; one is enough to pin the generator<->parser field contract.
 function generatedRegistryText(): string {
     const files = [
         { path: "biglama_512.mlpackage/Data/com.apple.CoreML/model.mlmodel", bytes: 1379301 },
@@ -38,6 +46,7 @@ function generatedRegistryText(): string {
         sha256: SHA,
         bytes: 208000000,
     }
+    const speechFiles = SPEECH_FILES.map(f => ({ ...f, url: `https://dl.magerie.com/models/speech-en/1.0.0/${f.path}`, sha256: SHA }))
     return JSON.stringify({
         schema: 1,
         publishedAt: "2026-06-17T00:00:00Z",
@@ -55,6 +64,17 @@ function generatedRegistryText(): string {
                     { platform: "windows", runtime: "onnx", files: [onnxFile], totalBytes: onnxFile.bytes },
                 ],
             },
+            {
+                id: "speech-en",
+                name: "Speech (English)",
+                kind: "feature",
+                feature: "voice-notes",
+                platforms: ["windows"],
+                version: "1.0.0",
+                license: "Apache-2.0",
+                description: "Turns your voice into words on this computer, for Voice Notes.",
+                builds: [{ platform: "windows", runtime: "onnx", files: speechFiles, totalBytes: speechFiles.reduce((s, f) => s + f.bytes, 0) }],
+            },
         ],
     })
 }
@@ -65,7 +85,7 @@ describe("addon registry generator contract (#361)", () => {
         expect(result.ok).toBe(true)
         if (!result.ok) return
         expect(result.manifest.schema).toBe(1)
-        expect(result.manifest.addons).toHaveLength(1)
+        expect(result.manifest.addons).toHaveLength(2)
         expect(result.manifest.addons[0].id).toBe("lama-inpaint")
         expect(result.manifest.addons[0].op).toBe("inpaint")
     })
@@ -82,6 +102,17 @@ describe("addon registry generator contract (#361)", () => {
         // totalBytes is the denormalized sum the UI / GC reads.
         const sum = build.files.reduce((s, f) => s + f.bytes, 0)
         expect(build.totalBytes).toBe(sum)
+    })
+
+    test("the speech addon: a feature for Windows alone, its four files", () => {
+        const result = parseAddonManifest(generatedRegistryText())
+        expect(result.ok).toBe(true)
+        if (!result.ok) return
+        const desc = result.manifest.addons[1]
+        expect([desc.kind, desc.feature, desc.op]).toEqual(["feature", "voice-notes", undefined])
+        expect([isForPlatform(desc, "windows"), isForPlatform(desc, "mac")]).toEqual([true, false])
+        expect(selectBuild(desc, "windows")?.files.map(f => f.path)).toEqual(SPEECH_FILES.map(f => f.path))
+        expect(selectBuild(desc, "mac")).toBeUndefined()
     })
 
     test("both platform builds are selectable (#355)", () => {

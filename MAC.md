@@ -15,7 +15,7 @@ Under `src/platform/apple/`, `macos/` contains the app and window code, `shared/
 ## Bundle ids: dev builds and try builds
 
 - Every `MAGERIE_DEV_BUILD=ON` build (run.sh, test.sh, golden-path.sh) is `com.magerie.app.dev` with no Sparkle, so launching one never writes the preferences, caches or update state of the installed Magerie (macOS keys those by bundle id, not HOME). Release lanes build `OFF` and keep the real id.
-- Path-keyed data follows the same split at runtime (`src/core/runtime/AppDataDir.h`): a dev build that does not carry the real id keeps its settings, recents and User Library in `~/.magerie-dev`, its crash backups in `$TMPDIR/magerie-session-dev` and its drafts as `magerie-dev-draft-*`, so a `./run.sh` with the real HOME never fills the installed app's recents or offers a dead dev instance. A staged build (real id) uses `~/.magerie`. Agent discovery (`~/.magerie/run`, the MCP token) is shared by every build.
+- Path-keyed data follows the same split at runtime (`src/core/runtime/AppDataDir.h`): a dev build that does not carry the real id keeps its settings, recents and User Library in `~/.magerie-dev`, its crash backups in `~/.magerie-dev/session` and its drafts as `magerie-dev-draft-*`, so a `./run.sh` with the real HOME never fills the installed app's recents or offers a dead dev instance. A staged build (real id) uses `~/.magerie`. Agent discovery (`~/.magerie/run`, the MCP token) is shared by every build.
 
 ## Window Resize Animations
 
@@ -223,6 +223,6 @@ if (app->IsPointInWindowDraggableRegion(point.x, point.y)) {
 - Pinch-to-zoom comes through `magnifyWithEvent:`
 - `magnification` is a delta (positive = zoom in)
 
-**Key insight:** macOS consumes trackpad gestures at system level. Use high-level gesture events (`scrollWheel:`, `magnifyWithEvent:`, `rotateWithEvent:`).
+**Key insight:** macOS consumes trackpad gestures at system level. Use high-level gesture events (`scrollWheel:`, `magnifyWithEvent:`).
 
 Windows counterparts of the custom chrome and input handling: the code in `src/platform/windows/`; the measurements behind it are in [docs/windows-notes.md](docs/windows-notes.md).

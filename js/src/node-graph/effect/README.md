@@ -36,4 +36,4 @@ this folder's.
 
 `effect` (the effect, the play state, the preview render), `actions` (the
 journal's type), node-graph's shell hooks, `NodePanelLayer`'s
-`useNodePanelBoard` (where the body is on screen), `../windowFocus.ts` (the window's focus, from native).
+`useNodePanelBoard` (where the body is on screen), `../../utils` `windowFocus.ts` (the window's focus, from native).

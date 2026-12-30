@@ -60,4 +60,22 @@ describe("settings isolation", () => {
             magerie.settings.remove(sentinel)
         }
     })
+
+    // A fixture or bench bundle never loads settings-isolation.ts, so the
+    // native default itself must stay out of the person's data folder. Only
+    // read here: a red run writes nothing of theirs either.
+    test("the native default path under --test is the run's own folder", () => {
+        if (!magerie.settings) throw new Error("magerie.settings not bound")
+        const dir = magerie.fs.appDataDir
+        const file = magerie.fs.join(dir, "settings.json")
+        expect(magerie.fs.mkdir(dir).ok || magerie.fs.exists(dir)).toBe(true)
+        expect(magerie.fs.writeFile(file, JSON.stringify({ __defaultPathPin: 7 })).ok).toBe(true)
+        try {
+            magerie.settings._setPathForTests("")
+            expect(magerie.settings.get("__defaultPathPin")).toBe("7")
+        } finally {
+            magerie.settings._setPathForTests(TEST_SETTINGS_PATH)
+            magerie.fs.delete(file)
+        }
+    })
 })

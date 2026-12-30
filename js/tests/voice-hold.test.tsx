@@ -76,7 +76,12 @@ function scriptedEngine() {
         return list
     }
     const final = (list: ReturnType<typeof speak>) => { open = null; send({ kind: "final", seq: n++, text: ` ${list.map((w) => w.w).join(" ")}`, words: list }); allSaid() }
-    return { did, speak, final, fail: (message: string) => send({ kind: "error", message }), cut: (at: number, x: number) => send({ kind: "cut", at, t: x }), said: (at: number) => send({ kind: "said", at }), loud: (ms: number) => level(ms, 0.1), dead: (ms: number) => { t += ms }, silent: (ms: number) => level(ms, 0), quiet: (ms: number) => { level(ms, 0.001); if (!open) allSaid() }, say(words: string, quiet = 1300) { const l = speak(words); level(quiet, 0.001); final(l); level(100, 0.001) }, now: () => t }
+    // A mic that opens and closes when the test says, as a real one does some time after it is asked.
+    const slowMic = () => {
+        stubNative(magerie.voice, "listen", (on) => { did.push(on ? "listen" : "close") })
+        return { opens: () => send({ kind: "mic", open: true, at: t }), closes: () => send({ kind: "mic", open: false, at: t }) }
+    }
+    return { did, speak, final, slowMic, fail: (message: string) => send({ kind: "error", message }), cut: (at: number, x: number) => send({ kind: "cut", at, t: x }), said: (at: number) => send({ kind: "said", at }), loud: (ms: number) => level(ms, 0.1), dead: (ms: number) => { t += ms }, silent: (ms: number) => level(ms, 0), quiet: (ms: number) => { level(ms, 0.001); if (!open) allSaid() }, say(words: string, quiet = 1300) { const l = speak(words); level(quiet, 0.001); final(l); level(100, 0.001) }, now: () => t }
 }
 
 /** Voice Notes on, an agent listening, `body` under test. */
@@ -360,7 +365,7 @@ describeIf(MAC, "the talk key: what goes to the agent", () => {
         expect(getVoiceState().pieces.length).toBe(1)
     })
 
-    test("the panel opens with the mic closed; the key opens it, a tap closes it at once, after a hold it stays a while", async () => {
+    test("the panel opens with the mic closed; the key opens it, let go it closes, after a tap and after a hold", async () => {
         const engine = talk()
         // Longer than a tap's close takes to come.
         const turns = async () => { const until = Date.now() + 100; await settle("some turns pass", () => Date.now() > until) }
@@ -380,8 +385,83 @@ describeIf(MAC, "the talk key: what goes to the agent", () => {
         engine.speak("make it red")
         endHold()
         await turns()
-        expect(engine.did.slice(3)).toEqual(["listen"])
+        expect(engine.did.slice(3)).toEqual(["listen", "close"])
+        expect(getVoiceState().hears).toBe(false)
+    })
+
+    // The mic opens anew for each hold: earbuds may take a second or two.
+    for (const ms of [300, 1000, 2000]) {
+        test(`a mic that needs ${ms} ms to open: the line says so until it hears, then the first word is there, at every hold`, () => {
+            const engine = talk(<View style={{ width: 900, height: 700 }}><VoiceNotesPanel /></View>)
+            const mic = engine.slowMic()
+            const lines: string[] = []
+            stubNative(console, "log", (line: string) => { lines.push(line) })
+            void waitForVoicePoke("sh-1", "Builder", 30000, "site")
+            startVoiceNote()
+            for (const words of ["make it red", "now blue"]) {
+                beginHold(holdMayBegin())
+                advanceFrames(2)
+                expect(getText("voice-notes-talk-line")).toContain("Opening the mic")
+                engine.dead(ms)
+                mic.opens()
+                advanceFrames(2)
+                expect(getText("voice-notes-talk-line")).toContain("Esc cancels")
+                const said = engine.speak(words)
+                endHold()
+                engine.quiet(100)
+                mic.closes()
+                engine.final(said)
+                expect(getVoiceState().hears).toBe(false)
+            }
+            expect(getVoiceState().pieces.map((p) => p.text)).toEqual(["make it red", "now blue"])
+            expect(lines.filter((l) => l.includes(`the mic opened in ${ms} ms`)).length).toBe(2)
+        })
+    }
+
+    test("let go before a slow mic opened: it still closes, nothing is told, and the next hold is heard", async () => {
+        const engine = talk()
+        const mic = engine.slowMic()
+        void waitForVoicePoke("sh-1", "Builder", 30000, "site")
+        startVoiceNote()
+        beginHold(holdMayBegin())
+        engine.dead(400)
+        endHold()
+        expect(engine.did).toEqual(["start", "listen", "close"])
+        engine.dead(600)
+        mic.opens()
+        engine.quiet(100)
+        mic.closes()
+        await settle("told", () => getVoiceState().nothing)
+        expect(getVoiceState().hears).toBe(false)
+        beginHold(holdMayBegin())
+        mic.opens()
+        const said = engine.speak("next")
+        endHold()
+        engine.final(said)
+        expect(getVoiceState().pieces.map((p) => p.text)).toEqual(["next"])
+    })
+
+    test("held again before the mic has closed: it stays open, no word is lost and the line never says that it opens", () => {
+        const engine = talk(<View style={{ width: 900, height: 700 }}><VoiceNotesPanel /></View>)
+        const mic = engine.slowMic()
+        void waitForVoicePoke("sh-1", "Builder", 30000, "site")
+        startVoiceNote()
+        beginHold(holdMayBegin())
+        mic.opens()
+        const a = engine.speak("the first")
+        endHold()
+        expect(engine.did.slice(-1)).toEqual(["close"])
+        // Its last word is not out yet: the engine still hears, and the key comes down.
+        beginHold(holdMayBegin())
+        advanceFrames(2)
+        expect(engine.did.slice(-2)).toEqual(["close", "listen"])
         expect(getVoiceState().hears).toBe(true)
+        expect(getText("voice-notes-talk-line")).toContain("Esc cancels")
+        engine.final(a)
+        const b = engine.speak("the second")
+        endHold()
+        engine.final(b)
+        expect(getVoiceState().pieces.map((p) => p.text)).toEqual(["the first", "the second"])
     })
 
     test("held and let go again and again: each hold is a note of its own, in order, and they wait while the agent works", async () => {
@@ -530,8 +610,8 @@ describeIf(MAC, "the talk key: what goes to the agent", () => {
         engine.said(engine.now())
         engine.quiet(5000)
         expect(getVoiceState().pieces.map((p) => p.text)).toEqual(["a quick one"])
-        // The mic stays on a while; the line stays until it is closed.
-        expect(engine.did).toEqual(["start"])
+        // The mic goes off with the key; the line stays until it is closed.
+        expect(engine.did).toEqual(["start", "close"])
         expect(getVoiceState().phase).toBe("listening")
         expect(getVoiceState().folded).toBe(true)
     })
@@ -698,6 +778,37 @@ describeIf(MAC, "the talk key: what the viewers see", () => {
         auditLayout("voice-notes-panel")
         click("voice-notes-close")
         expect(getVoiceState().phase).toBe("off")
+    })
+
+    test("the mic refused: the button opens the system's mic page, and starts again once it is allowed", async () => {
+        const engine = talk(<VoiceNotesPanel />)
+        const opened: string[] = []
+        let permission = "denied"
+        let focus: (focused: boolean) => void = () => {}
+        stubNative(magerie.shell, "openUrl", (url: string) => { opened.push(url) })
+        stubNative(magerie.voice, "micPermission", () => permission)
+        stubNative(magerie, "onWindowFocusChange", (fn: ((focused: boolean) => void) | null) => { if (fn) focus = fn })
+        advanceFrames(2)
+        openVoiceNotes()
+        engine.fail("Magerie cannot hear the microphone. Turn it on in System Settings, Privacy and Security, Microphone.")
+        await settle("the talk is over", () => getVoiceState().phase === "ready")
+        advanceFrames(2)
+        expectElement("voice-notes-again").toBeVisible()
+        expectElement("voice-notes-again").toBeInsideOf("voice-notes-panel")
+        expect(getText("voice-notes-again-label")).toBe("Open Settings")
+        click("voice-notes-again")
+        expect(opened).toEqual([magerie.platform === "windows" ? "ms-settings:privacy-microphone" : "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"])
+        expect(getVoiceState().phase).toBe("ready")
+
+        permission = "granted"
+        focus(true)
+        advanceFrames(2)
+        expect(getText("voice-notes-again-label")).toBe("Try again")
+        click("voice-notes-again")
+        expect(opened.length).toBe(1)
+        expect(getVoiceState().phase).toBe("listening")
+        advanceFrames(2)
+        expect(elementExists("voice-notes-again")).toBe(false)
     })
 })
 

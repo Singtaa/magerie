@@ -19,24 +19,30 @@
 //
 // Instrument: the real StrokeCoordinator (explicit time, catch-up on as in
 // usePainting, 33ms ticks) into a real native stroke session (MAL shape +
-// grain resolved); read the live composite mid-stroke. Gap = pen to the
-// nearest column at >= 10% of the brush's converged body alpha. 2400px/s:
-// an invisible tail scales with speed, a visible one doesn't.
+// grain resolved); read the live composite mid-stroke. Two gaps, both pen to
+// the nearest column: `trace` where the ink is >= 2% of the body's, `visible`
+// where it is >= 10%. 2400px/s: an invisible tail scales with speed, a
+// visible one doesn't.
+//
+// Charcoal is averaged over strokes on different grain: at its pointed end the
+// last 15px are single faint dots between the grain's holes, so one stroke
+// reads where a dark dot happens to fall (pressure .35, 24 places: 24 to 44px
+// with the tip picture of 0.1.37, 26 to 48px with the one after it).
 //
 // Brushes by MAL node id (`mal-<category>-brush`, rebuild-mal.ts): a display
 // rename can't empty the pin.
 //
-// Measured 2026-10-20 (radius 15, pressures .5/.35, worst case, js = native):
-//   Ink (reference)              24px
-//   Charcoal / Pencil shipped    20 / 23px   0.83 / 0.96 -> bound 1.15
-//   Charcoal + #310's taper      73px        3.0         -> floor 1.4
-//   Charcoal + #310's fix        26px        1.08
-//   Sliders toward pointed (#931), before -> after the live tip:
-//     Charcoal Taper .75/.9/1   52/52/92px -> 22-24px
-//     Pencil Point Sharp        66px -> 24px
-//     Ink Taper 1               28px -> 24px
-//   With the brush pictures of 0.1.37: Charcoal Taper .75/.9/1 reads
-//   23/24/26px, 1.08 at worst.
+// Measured 2026-12-28 (radius 15, pressures .5/.35, worst case, js = native),
+// trace / visible:
+//   Ink (reference)                  24 / 24px
+//   Charcoal, Pencil shipped         19 / 20, 23 / 23px
+//   Charcoal + #310's taper          65 / 68px   2.7x
+//   Sliders toward pointed (#931), before -> now:
+//     Charcoal Taper .75             26 / 49 -> 23 / 23px
+//     Charcoal Taper .9              50 / 74 -> 24 / 24px
+//     Charcoal Taper 1               74 / 84 -> 24 / 44px (34 with 0.1.37's tip)
+//     Pencil Point Sharp             53 / 61 -> 24 / 24px
+//     Ink Taper 1                    24 / 24px
 
 import { describeIf, test, expect, repoPath } from "./framework"
 import { hasArchive } from "../src/document"
@@ -61,10 +67,13 @@ const TICK_MS = 33          // usePainting's paint timer cadence
 const SIM_END_S = 0.4
 const BRUSH_RADIUS = 15
 const PRESSURES = [0.5, 0.35]
-const CANVAS_W = 1100
-const CANVAS_H = 64
 const START_X = 60
 const CENTER_Y = 32
+const CANVAS_W = 1300
+const CANVAS_H = 64
+// How far right each averaged stroke starts, across one 256px grain tile.
+const SHIFTS = [0, 101, 202, 47, 148, 249]
+const FRONT_PX = 120        // how far behind the pen the front is looked for
 
 const REFERENCE = "ink"
 const PINNED = ["charcoal", "pencil"]
@@ -76,23 +85,35 @@ const TAPER_SLIDERS = [
     { slug: "pencil", macro: "point", pointedEnd: 0 },
     { slug: "ink", macro: "taper", pointedEnd: 1 },
 ]
+// The same sliders' pointed ends as they were before #931: a tip of size 0,
+// and an opacity taper. Planted, so the instrument is seen to catch them.
+const PRE_931: { label: string; slug: string; params: Partial<BrushDefinition> }[] = [
+    ...[0.75, 0.9, 1].map(t => ({
+        label: `charcoal taper=${t}`, slug: "charcoal",
+        params: { taperStartLength: 0.3 * t, taperEndLength: 0.35 * t, taperSize: t, taperTip: 0, taperOpacity: 0.6 * t, taperPressure: 0.4 * t },
+    })),
+    {
+        label: "pencil point=0", slug: "pencil",
+        params: { sizeMin: 0.11, taperStartLength: 0.2, taperEndLength: 0.25, taperSize: 1, taperTip: 0, taperOpacity: 0.5, taperPressure: 0.3 },
+    },
+]
 // Fractions of the way to the pointed end; Charcoal lagged from 0.75.
 const TOWARD_POINTED = [0.75, 0.9, 1]
 const PASS_RATIO = 1.15
+// The visible gap's bound for Charcoal at its most pointed, whose last dots
+// are fainter than 10% by design; its trace gap keeps PASS_RATIO.
+const POINTED_DOTS_RATIO = 2
 const DISCRIMINATION_RATIO = 1.4
 
-/** Distance (px) from the pen to the nearest column whose rendered alpha
- *  reaches 10% of the brush's own converged body alpha, measured on the
- *  LIVE composite (no commit, no lift — the lift freeze would fill the
- *  tail; mid-stroke is what the user sees while drawing). */
-function measureOnsetGapPx(engine: StrokeEngineName, settings: BrushSettings, pressure: number): number {
-    const opts = brushSettingsToCanvasStrokeOpts(settings)
+/** One live stroke, no commit and no lift (the lift freeze would fill the
+ *  tail). `front[k]` is the highest alpha in the column k px behind the pen;
+ *  `body` the mean of that over a converged window far behind it (past the
+ *  start taper, older than any catch-up). */
+function liveFront(engine: StrokeEngineName, settings: BrushSettings, pressure: number, startX: number): { front: number[]; body: number } {
     const handle = magerie.canvas!.create(CANVAS_W, CANVAS_H)!
     const layer = handle.addLayer()
     try {
-        if (!handle.beginStroke(layer, opts)) {
-            throw new Error("beginStroke failed")
-        }
+        if (!handle.beginStroke(layer, brushSettingsToCanvasStrokeOpts(settings))) throw new Error("beginStroke failed")
         const coord = coordinatorOn(engine, (d) => {
             handle.dab(d.x, d.y, d.size, d.dabOpacity, d.rotation)
         })
@@ -101,11 +122,11 @@ function measureOnsetGapPx(engine: StrokeEngineName, settings: BrushSettings, pr
         // harness measures nothing. Must precede beginStroke (catchupActive
         // is derived there).
         coord.setCatchupEnabled(true)
-        coord.beginStroke(START_X, CENTER_Y, pressure, settings, "live-gap-sim", 0)
-        let penX = START_X
+        coord.beginStroke(startX, CENTER_Y, pressure, settings, "live-gap-sim", 0)
+        let penX = startX
         let lastTickMs = 0
         for (let t = SAMPLE_DT_S; t <= SIM_END_S + 1e-9; t += SAMPLE_DT_S) {
-            penX = START_X + SPEED_PX_S * t
+            penX = startX + SPEED_PX_S * t
             coord.strokeTo(penX, CENTER_Y, pressure, t)
             const tMs = t * 1000
             if (tMs - lastTickMs >= TICK_MS) {
@@ -115,35 +136,40 @@ function measureOnsetGapPx(engine: StrokeEngineName, settings: BrushSettings, pr
         }
         const tex = magerie.gpu!.readbackTexture(handle.compositeTextureId())
         if (!tex) throw new Error("composite readback failed")
+        const pen = Math.round(penX)
         const colMax = (x: number): number => {
             let m = 0
-            for (let y = CENTER_Y - 20; y <= CENTER_Y + 20; y++) {
-                m = Math.max(m, tex.data[(y * tex.width + x) * 4 + 3])
-            }
+            for (let y = CENTER_Y - 20; y <= CENTER_Y + 20; y++) m = Math.max(m, tex.data[(y * tex.width + x) * 4 + 3])
             return m
         }
-        // Converged body alpha: median over a well-converged window far
-        // behind the pen (past the start taper, older than any catch-up).
-        const bodySamples: number[] = []
-        for (let x = Math.round(penX - 400); x <= Math.round(penX - 200); x += 4) {
-            bodySamples.push(colMax(x))
-        }
-        bodySamples.sort((a, b) => a - b)
-        const body = bodySamples[Math.floor(bodySamples.length / 2)]
-        const threshold = Math.max(4, body * 0.1)
-        let frontX = 0
-        for (let x = 0; x < tex.width; x++) {
-            if (colMax(x) >= threshold && x > frontX) frontX = x
-        }
-        return penX - frontX
+        let body = 0
+        let n = 0
+        for (let x = pen - 400; x <= pen - 200; x += 8, n++) body += colMax(x)
+        return { front: Array.from({ length: FRONT_PX }, (_, k) => colMax(pen - k)), body: body / n }
     } finally {
         handle.cancelStroke()
         handle.release()
     }
 }
 
-function worstGap(engine: StrokeEngineName, settings: BrushSettings): number {
-    return Math.max(...PRESSURES.map(pr => measureOnsetGapPx(engine, settings, pr)))
+interface Gaps { trace: number; visible: number }
+
+/** Pen to the nearest column with ink, worst over PRESSURES; FRONT_PX when
+ *  there is none. */
+function gapsPx(engine: StrokeEngineName, slug: string, def: BrushDefinition): Gaps {
+    const settings = brushDefinitionToSettings(def, BRUSH_RADIUS, { r: 0, g: 0, b: 0 }, 1)
+    const worst: Gaps = { trace: 0, visible: 0 }
+    for (const pressure of PRESSURES) {
+        const strokes = (slug === "charcoal" ? SHIFTS : [0]).map(dx => liveFront(engine, settings, pressure, START_X + dx))
+        const mean = (of: (s: { front: number[]; body: number }) => number) => strokes.reduce((sum, s) => sum + of(s), 0) / strokes.length
+        const body = mean(s => s.body)
+        if (body < 20) throw new Error(`${slug}'s body reads ${body.toFixed(1)} of 255: nothing painted`)
+        const front = Array.from({ length: FRONT_PX }, (_, k) => mean(s => s.front[k]))
+        const gap = (share: number) => { const k = front.findIndex(a => a >= body * share); return k < 0 ? FRONT_PX : k }
+        worst.trace = Math.max(worst.trace, gap(0.02))
+        worst.visible = Math.max(worst.visible, gap(0.1))
+    }
+    return worst
 }
 
 /** `run` with the shipped MAL brushes, by node id (`mal-<slug>-brush`). */
@@ -171,50 +197,57 @@ function macroOf(slug: string, key: string): BrushMacroDef {
     return macro
 }
 
-function gapPx(engine: StrokeEngineName, def: BrushDefinition): number {
-    return worstGap(engine, brushDefinitionToSettings(def, BRUSH_RADIUS, { r: 0, g: 0, b: 0 }, 1))
+interface Row { label: string; gaps: Gaps; visibleRatio?: number }
+
+const show = (r: Row) => `${r.label} ${r.gaps.trace}/${r.gaps.visible}px`
+
+/** Why the row reads as lag against the reference; null when it doesn't. */
+function lag(r: Row, ref: Gaps): string | null {
+    const over = ([["trace", PASS_RATIO], ["visible", r.visibleRatio ?? PASS_RATIO]] as const)
+        .filter(([level, bound]) => r.gaps[level] > ref[level] * bound)
+        .map(([level, bound]) => `${level} ${(r.gaps[level] / ref[level]).toFixed(2)}x ${REFERENCE}'s (bound ${bound})`)
+    return over.length ? `${r.label}: the live front trails the pen, ${over.join(", ")}` : null
 }
 
 for (const engine of STROKE_ENGINES) describeIf(nativeReady, `Live front lag (#310) [${engine}]`, () => {
     test("shipped Charcoal and Pencil fronts track the pen like Ink's; #310's taper still measures as lag", () => {
         withShippedBrushes(definition => {
-            const gap = (def: BrushDefinition) => gapPx(engine, def)
-            const refGap = gap(definition(REFERENCE))
-            const pinned = PINNED.map(slug => ({ slug, gap: gap(definition(slug)) }))
-            const brokenGap = gap({ ...definition("charcoal"), ...PRE_310_TAPER })
-            const detail = [`${REFERENCE} ${refGap.toFixed(0)}px`, ...pinned.map(p => `${p.slug} ${p.gap.toFixed(0)}px`),
-                `charcoal + #310's taper ${brokenGap.toFixed(0)}px`].join(", ")
-
-            for (const p of pinned) {
-                if (p.gap > refGap * PASS_RATIO) {
-                    throw new Error(`${p.slug}'s live front trails the pen ${(p.gap / refGap).toFixed(2)}x ` +
-                        `${REFERENCE}'s (bound ${PASS_RATIO}): reads as lag. ${detail}`)
-                }
-            }
-            if (brokenGap < refGap * DISCRIMINATION_RATIO) {
-                throw new Error(`Instrument blind: #310's taper measures ${(brokenGap / refGap).toFixed(2)}x ` +
-                    `the reference (need >= ${DISCRIMINATION_RATIO}); engine changed, recalibrate. ${detail}`)
+            const ref = gapsPx(engine, REFERENCE, definition(REFERENCE))
+            const pinned: Row[] = PINNED.map(slug => ({ label: slug, gaps: gapsPx(engine, slug, definition(slug)) }))
+            const broken: Row = { label: "charcoal + #310's taper", gaps: gapsPx(engine, "charcoal", { ...definition("charcoal"), ...PRE_310_TAPER }) }
+            const detail = [{ label: REFERENCE, gaps: ref }, ...pinned, broken].map(show).join(", ")
+            const lags = pinned.map(r => lag(r, ref)).filter(Boolean)
+            if (lags.length) throw new Error(`${lags.join("; ")}. Trace/visible: ${detail}`)
+            if (Math.min(broken.gaps.trace / ref.trace, broken.gaps.visible / ref.visible) < DISCRIMINATION_RATIO) {
+                throw new Error(`Instrument blind: #310's taper is under ${DISCRIMINATION_RATIO}x the reference; ` +
+                    `engine changed, recalibrate. Trace/visible: ${detail}`)
             }
         })
     })
 
     test("each taper slider keeps a live front toward its pointed end (#931)", () => {
         withShippedBrushes(definition => {
-            const refGap = gapPx(engine, definition(REFERENCE))
-            const rows = TAPER_SLIDERS.flatMap(s => TOWARD_POINTED.map(p => {
+            const ref = gapsPx(engine, REFERENCE, definition(REFERENCE))
+            const rows: Row[] = TAPER_SLIDERS.flatMap(s => TOWARD_POINTED.map(p => {
                 const t = s.pointedEnd === 1 ? p : +(1 - p).toFixed(2)
                 return {
                     label: `${s.slug} ${s.macro}=${t}`,
-                    gap: gapPx(engine, { ...definition(s.slug), ...macroOf(s.slug, s.macro).apply(t) }),
+                    gaps: gapsPx(engine, s.slug, { ...definition(s.slug), ...macroOf(s.slug, s.macro).apply(t) }),
+                    visibleRatio: s.slug === "charcoal" && p === 1 ? POINTED_DOTS_RATIO : undefined,
                 }
             }))
-            const detail = [`${REFERENCE} ${refGap.toFixed(0)}px`, ...rows.map(r => `${r.label} ${r.gap.toFixed(0)}px`)].join(", ")
-            for (const r of rows) {
-                if (r.gap > refGap * PASS_RATIO) {
-                    throw new Error(`${r.label}: live front trails the pen ${(r.gap / refGap).toFixed(2)}x ` +
-                        `${REFERENCE}'s (bound ${PASS_RATIO}): reads as lag. ${detail}`)
-                }
-            }
+            // The same ends before #931 must each still read as lag, by the
+            // same bounds.
+            const before: Row[] = PRE_931.map(o => ({
+                label: o.label,
+                gaps: gapsPx(engine, o.slug, { ...definition(o.slug), ...o.params }),
+                visibleRatio: rows.find(r => r.label === o.label)!.visibleRatio,
+            }))
+            const detail = `${[{ label: REFERENCE, gaps: ref }, ...rows].map(show).join(", ")}; before #931: ${before.map(show).join(", ")}`
+            const lags = rows.map(r => lag(r, ref)).filter(Boolean)
+            if (lags.length) throw new Error(`${lags.join("; ")}. Trace/visible: ${detail}`)
+            const missed = before.filter(r => !lag(r, ref)).map(r => r.label)
+            if (missed.length) throw new Error(`Instrument blind: ${missed.join(", ")} as before #931 passes. Trace/visible: ${detail}`)
         })
     })
 })

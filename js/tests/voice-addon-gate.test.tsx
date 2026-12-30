@@ -14,6 +14,7 @@ import {
 import { _dropVoiceNotesForTests, _setVoiceGateForTests, _setVoiceNotesForCustomersForTests, _setVoiceSkillHomeForTests } from "../src/voice/testing"
 import { createMCPContext, createMCPServer, handleCliRequest } from "../src/mcp"
 import type { MCPAppRefs } from "../src/mcp"
+import type { AddonDescriptor } from "../src/addons"
 import { hasNativeFS } from "../src/fs"
 import { _setCustomersTalksRecordedForTests, _setRecordModeHiddenForTests } from "../src/record/testing"
 import {
@@ -53,11 +54,17 @@ function mountBoard(): void {
     advanceFrames(2)
 }
 
-/** The Windows rules with the fake speech addon, installed or not. */
-async function onWindows(install = true) {
+/** How often the list answered what the speech addon is called. */
+let named = 0
+
+/** The Windows rules with the fake speech addon, installed or not; `addons`: what the list has. */
+async function onWindows(install = true, addons?: AddonDescriptor[]) {
     const engine = stubSpeechEngine()
-    const speech = speechManager()
+    const speech = speechManager({ addons })
     undo.push(speech.drop)
+    named = 0
+    const name = speech.manager.featureAddonName.bind(speech.manager)
+    speech.manager.featureAddonName = async (feature) => { const n = await name(feature); named++; return n }
     await speech.manager.fetchRegistry()
     if (install) await speech.manager.install(SPEECH_ID)
     _setVoiceGateForTests(speech.manager)
@@ -263,7 +270,7 @@ describeIf(NATIVE, "voice notes: on Windows with the speech addon", () => {
         expect(shown()).toEqual(ALL)
     })
 
-    test("a customer's build: all of it with the addon; without it, nothing, and Settings says nothing either", async () => {
+    test("a customer's build: all of it with the addon; without it, only a line in Settings that names it", async () => {
         const { manager } = await onWindows(false)
         // Liveness: a development build says what to turn on.
         expect(has("settings-voice-unavailable")).toBe(true)
@@ -277,8 +284,19 @@ describeIf(NATIVE, "voice notes: on Windows with the speech addon", () => {
         await settle("the button went", () => !has("voice-notes-button"))
         advanceFrames(1)
         expect(shown()).toEqual(NONE)
-        expect(has("settings-voice-unavailable")).toBe(false)
+        await settle("the list's name for it", () => has("settings-voice-unavailable"))
+        expect(getText("settings-voice-unavailable-text")).toBe('Voice Notes lets you talk to your agent about your board. Turn on "Speech (English)" in Addons to get it.')
         expect((await cli({ listener: "sh-x", name: "Builder", wait: 0 })).body).toBe(`magerie: Voice Notes is off. ${SPEECH_OFF}`)
+    })
+
+    test("a customer's build while the addon is on no list: Settings says nothing", async () => {
+        stubNative(magerie, "isDevBuild", false)
+        _setVoiceNotesForCustomersForTests(true)
+        await onWindows(false, [])
+        await settle("the list has answered", () => named > 0)
+        advanceFrames(2)
+        expect(shown()).toEqual(NONE)
+        expect(has("settings-voice-unavailable")).toBe(false)
     })
 
     test("a customer's build of a version without Voice Notes: nothing, addon or not", async () => {

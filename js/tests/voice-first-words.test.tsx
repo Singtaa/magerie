@@ -1,5 +1,5 @@
-// The first time Voice Notes' panel opens it says that the board is recorded,
-// what is in a recording, where it is and how long it stays
+// The first time Voice Notes' panel opens it says in two sentences that the board is
+// recorded, where and for how long, and when the mic turns off
 // (js/src/voice/FirstWords.tsx). Once per person, and a hold goes on under it.
 
 import React from "react"
@@ -12,7 +12,7 @@ import { voiceEngine, type VoiceEngine } from "./test-helpers/voiceEngine"
 import { closeVoicePanel, endVoiceNotes, getVoiceState, openVoiceNotes, resetVoiceDelivery, setVoiceHost, VoiceNotesPanel } from "../src/voice"
 import { _dropVoiceNotesForTests } from "../src/voice/testing"
 import { loadSettings, saveSettingsKeys } from "../src/settings"
-import { TALK_DAYS, TALKS_GB, talksFolder } from "../src/record"
+import { TALK_DAYS } from "../src/record"
 import { View } from "../src/magerie-react"
 
 const MAC = typeof magerie.voice !== "undefined" && magerie.isDevBuild
@@ -42,21 +42,19 @@ describeIf(MAC, "voice notes: the first time the panel opens", () => {
         advanceFrames(2)
     }
 
-    test("it says what is recorded, what is not, where and for how long; OK, and never again", () => {
+    test("it says that the board is recorded, where and for how long, in a few words; OK, and never again", () => {
         mount()
         openVoiceNotes()
         advanceFrames(3)
-        const what = getText("voice-notes-first-what"), where = getText("voice-notes-first-where")
-        for (const part of ["your board is recorded", "what you do on it", "the text you type", "what you say, as words, not sound", "Not what a Terminal shows", "a file you paste", "20 seconds after"]) expect(what).toContain(part)
-        // The folder and the limits, as the recordings have them.
-        const folder = magerie.fs.join(magerie.fs.basename(magerie.fs.dirname(talksFolder())), magerie.fs.basename(talksFolder()))
-        for (const part of [`${TALK_DAYS} days`, `${TALKS_GB} GB`, folder.slice(folder.indexOf("/")), "goes to your agent"]) expect(where).toContain(part)
-        for (const id of ["voice-notes-first-what", "voice-notes-first-where", "voice-notes-first-ok"]) {
+        const what = getText("voice-notes-first-what")
+        for (const part of ["This board is recorded", "only on this computer", `${TALK_DAYS} days`]) expect(what).toContain(part)
+        // A few words only.
+        expect(what.split(" ").length <= 22).toBe(true)
+        for (const id of ["voice-notes-first-what", "voice-notes-first-ok"]) {
             expectElement(id).toBeVisible()
             expectElement(id).toBeInsideOf("voice-notes-panel")
         }
         expectElement("voice-notes-first-what").toMeetWCAG("AA")
-        expectElement("voice-notes-first-where").toMeetWCAG("AA")
         expect(auditLayout("voice-notes-panel").filter((i) => i.severity === "error")).toHaveLength(0)
 
         click("voice-notes-first-ok")
@@ -78,9 +76,8 @@ describeIf(MAC, "voice notes: the first time the panel opens", () => {
         openVoiceNotes()
         advanceFrames(3)
         const what = getText("voice-notes-first-what")
-        for (const part of ["goes to your agent, with what you point at", "becomes words on this computer; the sound is not kept", "The mic is on while you hold the key", "20 seconds after"]) expect(what).toContain(part)
+        for (const part of ["The mic is on only while you hold the key", "The sound is not kept"]) expect(what).toContain(part)
         expect(/record|days|GB/i.test(what)).toBe(false)
-        expect(elementExists("voice-notes-first-where")).toBe(false)
         expectElement("voice-notes-first-what").toBeVisible()
         expectElement("voice-notes-first-what").toMeetWCAG("AA")
         expectElement("voice-notes-first-ok").toBeInsideOf("voice-notes-panel")

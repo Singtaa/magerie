@@ -18,7 +18,7 @@ import {
 } from "../../effect"
 import { effectOpStep } from "./effectOpStep"
 import type { EffectInfo, ImageElement, TextElement } from "../../magerie"
-import { isWindowFocused, onWindowFocusChange } from "../windowFocus"
+import { isWindowFocused, onWindowFocusChange } from "../../utils"
 import { useScope } from "../../keybindings"
 import { useNodeKey } from "../nodeKeys"
 import { useNodeShell, useResize } from "../hooks"

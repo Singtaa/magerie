@@ -45,7 +45,7 @@ export function buildSpeechGateSubgraph(x: number, y: number): GraphNode {
     const media = createGraphNode({ type: "clipMedia", x: 0, y: 120, label: "Clip Audio" })
     media.exported = true
     // RMS, not peak: peak's noise floor is high, so narration pauses still
-    // peak above any fixed threshold (Oakhaven.mp3 10th percentile: 0.133
+    // peak above any fixed threshold (a real narration's 10th percentile: 0.133
     // peak, 0.052 RMS). The gate derives its own threshold and needs
     // separation, which RMS gives.
     const level = createGraphNode({ type: "audioLevel", x: 220, y: 120, params: { hz: 30, mode: "rms", gain: 1, offset: 0 } })

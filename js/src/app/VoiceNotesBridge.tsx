@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from "react"
 import { keepVoiceLog, listenForTalkKey, setVoiceHost, setVoiceNotesOn, useVoiceNotesSwitch, voiceBoardChanged, voiceWindowOff, voiceWindowOn } from "../voice"
-import { onWindowFocusChange } from "../node-graph"
+import { onWindowFocusChange } from "../utils"
 import { useSettingsOptional } from "../settings"
 import type { ActiveTool } from "../document"
 import { currentInstance, targetId } from "../mcp"

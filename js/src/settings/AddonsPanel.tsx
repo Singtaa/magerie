@@ -54,7 +54,7 @@ export function AddonsPanel({
         refresh, install, cancel, remove, setPinned, setEnabled, enableAnyway, rollback,
     } = useAddons(controller)
     const [query, setQuery] = useState("")
-    const speech = entries.some(e => e.descriptor.feature === "speech")
+    const speech = entries.some(e => e.descriptor.feature === "voice-notes")
     const about = description ?? `Download on-device models for background removal, upscale, ${speech ? "Voice Notes, " : ""}and more. Free, private, offline.`
 
     const onAction = (a: AddonRowAction) => {

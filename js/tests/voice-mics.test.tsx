@@ -61,6 +61,7 @@ describe("voice notes: what is said of a mic", () => {
 
     test("the log's line has the mic and how loud, no words", () => {
         expect(holdLine(1240, "Desk", 0.1, 3)).toBe("[voice] hold 1.2 s on Desk: loudest -20 dB, 3 words")
+        expect(holdLine(1240, "Desk", 0.1, 3, 312.4)).toBe("[voice] hold 1.2 s on Desk: loudest -20 dB, 3 words, the mic opened in 312 ms")
         expect(holdLine(900, "", 0, 0)).toBe("[voice] hold 0.9 s on the system's mic: no sound, 0 words")
     })
 })

@@ -71,7 +71,8 @@ The Effect editor opens an Effect node over the board. For an example, see
 - **Keys** (`keys.ts`, bound by `effectKeys.ts`, in the modal `edit:effect`
   scope): Space plays or stops, F frames, Cmd+Z and Cmd+Shift+Z run the
   board's history, Escape leaves. The Handbook's table is generated from
-  `keys.ts`.
+  `keys.ts`. An id here is never one of the node's (`nodes/3d/effect/keys.ts`):
+  the registry keeps one row an id.
 
 ## Files
 

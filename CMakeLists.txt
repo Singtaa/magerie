@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.20)
 
 # Enable OBJCXX only on Apple platforms
 if(APPLE)
+    # Set before project() so compiler detection, the app and both tools agree.
+    if(NOT IOS AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version for Magerie" FORCE)
+    endif()
     project(Magerie VERSION 0.1.37 LANGUAGES C CXX OBJCXX)
     set(CMAKE_OBJCXX_STANDARD 20)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
@@ -32,6 +36,11 @@ if(APPLE)
         set(MAGERIE_PLATFORM "ios")
     else()
         set(MAGERIE_PLATFORM "macos")
+        # Custom commands do not inherit CMake's deployment flags. Rebuild
+        # their outputs on a minimum change even with Unix Makefiles.
+        set(MAGERIE_MAC_MIN_STAMP "${CMAKE_BINARY_DIR}/macos-minimum.stamp")
+        file(CONFIGURE OUTPUT "${MAGERIE_MAC_MIN_STAMP}" CONTENT "${CMAKE_OSX_DEPLOYMENT_TARGET}\n")
+        set(MAGERIE_METAL_TARGET "-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
     endif()
 elseif(WIN32)
     set(MAGERIE_PLATFORM "windows")
@@ -72,6 +81,12 @@ option(MAGERIE_UPDATES "Update from magerie.com's feed" OFF)
 if(MAGERIE_STEAM_BUILD OR MAGERIE_DEV_BUILD)
     set(MAGERIE_UPDATES OFF)
 endif()
+
+# A Mac release stops at configure when it would leave out Voice Notes' speech
+# library (no macOS 26 SDK). OFF by default: anyone else's build goes on
+# without it, and a dev build does even in a folder a release configured.
+# scripts/check-speech-library.mjs asks the finished app the same.
+option(MAGERIE_REQUIRE_SPEECH "Refuse a Mac build without Voice Notes' speech library. Release lanes pass ON" OFF)
 
 # The Creature body parts (Torso, Arm, Leg, Hand, Foot, Head), not
 # part of the app: src/core/mesh/body/, js/src/nodes/3d/body/ and their tests. OFF
@@ -615,6 +630,7 @@ set(CORE_SOURCES
     src/core/inference/InferenceRuntime.cpp
     src/core/scripting/bindings/InferenceBindings.cpp
     src/core/voice/SpeechEngine.cpp
+    src/core/voice/SpeechFloor.cpp
     src/core/voice/SpeechIntake.cpp
     src/core/voice/SpeechLoudness.cpp
     src/core/voice/SpeechResults.cpp
@@ -1240,8 +1256,8 @@ if(MAGERIE_PLATFORM STREQUAL "macos" OR MAGERIE_PLATFORM STREQUAL "ios")
 
     add_custom_command(
         OUTPUT ${SHADER_AIR}
-        COMMAND xcrun -sdk macosx metal -c ${SHADER_SOURCE} -o ${SHADER_AIR}
-        DEPENDS ${SHADER_SOURCE}
+        COMMAND xcrun -sdk macosx metal ${MAGERIE_METAL_TARGET} -c ${SHADER_SOURCE} -o ${SHADER_AIR}
+        DEPENDS ${SHADER_SOURCE} ${MAGERIE_MAC_MIN_STAMP}
         COMMENT "Compiling Metal shaders"
     )
 
@@ -1418,8 +1434,8 @@ if(MAGERIE_PLATFORM STREQUAL "macos" OR MAGERIE_PLATFORM STREQUAL "ios")
             foreach(_i RANGE ${_models_last})
                 string(JSON _entry GET "${_models_json}" models ${_i})
                 string(JSON _delivery GET "${_entry}" delivery)
-                string(JSON _pkg GET "${_entry}" pkg)
                 if(_delivery STREQUAL "bundled")
+                    string(JSON _pkg GET "${_entry}" pkg)
                     if(EXISTS ${CMAKE_SOURCE_DIR}/assets/models/${_pkg})
                         list(APPEND _models_cmds
                             COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -1455,6 +1471,12 @@ if(NOT MAGERIE_CARGO)
                         "src/core/sheet/engine/rust-toolchain.toml pins the version and rustup fetches it.")
 endif()
 set(SHEET_ENGINE_TARGET_DIR "${CMAKE_BINARY_DIR}/cargo")
+if(MAGERIE_PLATFORM STREQUAL "macos")
+    # Cargo 1.88 reuses objects across MACOSX_DEPLOYMENT_TARGET changes.
+    # Give each deployment target its own cache.
+    string(APPEND SHEET_ENGINE_TARGET_DIR "/macos-${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    set(MAGERIE_CARGO_ENV ${CMAKE_COMMAND} -E env "MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+endif()
 if(WIN32)
     set(SHEET_ENGINE_LIB "${SHEET_ENGINE_TARGET_DIR}/release/magerie_sheet.lib")
 else()
@@ -1495,7 +1517,7 @@ list(JOIN SHEET_REMAPS ", " SHEET_REMAPS_TOML)
 file(CONFIGURE OUTPUT "${SHEET_ENGINE_TARGET_DIR}/rustflags.stamp" CONTENT "${SHEET_REMAPS_TOML}\n")
 add_custom_command(
     OUTPUT "${SHEET_ENGINE_LIB}"
-    COMMAND "${MAGERIE_CARGO}" build --release --locked
+    COMMAND ${MAGERIE_CARGO_ENV} "${MAGERIE_CARGO}" build --release --locked
             --manifest-path "${SHEET_ENGINE_DIR}/Cargo.toml"
             --target-dir "${SHEET_ENGINE_TARGET_DIR}"
             --config "build.rustflags = [${SHEET_REMAPS_TOML}]"
@@ -1576,8 +1598,8 @@ if(MAGERIE_PLATFORM STREQUAL "macos")
     # Apple's on-device transcriber is a Swift-only, macOS 26 API, so it builds
     # on its own into libMagerieSpeech.dylib against a macOS 26 SDK, with
     # swiftc (Unix Makefiles cannot compile Swift), and AppleSpeechEngine.mm
-    # loads it with dlopen. The app itself keeps its SDK and runs on macOS 15,
-    # where the library does not load and Voice Notes is not offered. The SDK
+    # loads it with dlopen only on macOS 26 or later. The library shares the
+    # app's deployment target and guards its macOS 26 APIs in Swift. The SDK
     # is the default one when it is 26 or later, else the Command Line Tools'
     # (Xcode 16 has none); without either the library is left out.
     execute_process(COMMAND xcrun --show-sdk-version OUTPUT_VARIABLE MAGERIE_DEFAULT_SDK_VERSION
@@ -1624,13 +1646,13 @@ if(MAGERIE_PLATFORM STREQUAL "macos")
             list(APPEND MAGERIE_SPEECH_COMMANDS
                 COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/speech/${arch}"
                 COMMAND ${MAGERIE_SPEECH_ENV} xcrun --sdk "${MAGERIE_SPEECH_SDK}" swiftc -O -emit-library -module-name MagerieSpeech
-                    -target ${arch}-apple-macos26.0 -Xlinker -install_name -Xlinker @rpath/libMagerieSpeech.dylib
+                    -target ${arch}-apple-macos${CMAKE_OSX_DEPLOYMENT_TARGET} -Xlinker -install_name -Xlinker @rpath/libMagerieSpeech.dylib
                     ${MAGERIE_SPEECH_SOURCES} -o "${slice}")
         endforeach()
         add_custom_command(OUTPUT "${MAGERIE_SPEECH_DYLIB}"
             ${MAGERIE_SPEECH_COMMANDS}
             COMMAND lipo -create ${MAGERIE_SPEECH_SLICES} -output "${MAGERIE_SPEECH_DYLIB}"
-            DEPENDS ${MAGERIE_SPEECH_SOURCES}
+            DEPENDS ${MAGERIE_SPEECH_SOURCES} ${MAGERIE_MAC_MIN_STAMP}
             COMMENT "Building libMagerieSpeech.dylib (Voice Notes, macOS 26 SDK)"
             VERBATIM)
         add_custom_target(MagerieSpeech DEPENDS "${MAGERIE_SPEECH_DYLIB}")
@@ -1643,6 +1665,8 @@ if(MAGERIE_PLATFORM STREQUAL "macos")
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MAGERIE_SPEECH_DYLIB}"
                 "$<TARGET_BUNDLE_CONTENT_DIR:Magerie>/Frameworks/libMagerieSpeech.dylib"
             COMMENT "Embedding libMagerieSpeech.dylib in app bundle")
+    elseif(MAGERIE_REQUIRE_SPEECH AND NOT MAGERIE_DEV_BUILD)
+        message(FATAL_ERROR "No macOS 26 SDK, so this release would ship without Voice Notes' speech library. Install Xcode 26 or its Command Line Tools, then build again.")
     else()
         message(STATUS "No macOS 26 SDK: Voice Notes' speech library is left out (the feature says so in the app).")
     endif()

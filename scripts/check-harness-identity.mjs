@@ -16,6 +16,7 @@
 //     launches build/Magerie.app's executable itself;
 //   - another script launches the app headless (--test) or through `open -a`
 //     without being listed here (a new harness must use the clone);
+//   - a script configures CMake without saying dev build or not;
 //   - (macOS) harness-app.mjs, run on a synthetic bundle, does not give the
 //     copy its own id and Sparkle's checks off, or touches the source;
 //   - (macOS) build/Magerie.app is a dev build (it carries the dev-build
@@ -88,6 +89,21 @@ for (const rel of candidates) {
     if (/\s--test\b|open\s+-a\b|"-a",/.test(src)) {
         problems.push(`${rel}: launches a Magerie app bundle and is not a listed harness (add it to HARNESSES and launch the harness-app.mjs clone)`)
     }
+}
+
+// Every configure names the kind of build. Left to CMake's default, a fresh
+// copy's first bench or fixture build was the real app: same bundle id, and
+// ~/.magerie as its data folder.
+const configures = [
+    ...readdirSync(ROOT).filter(f => /\.(sh|ps1)$/.test(f)),
+    ...readdirSync(join(ROOT, "scripts"), { recursive: true }).map(f => String(f).replaceAll("\\", "/")).filter(f => /\.(sh|ps1)$/.test(f)).map(f => `scripts/${f}`),
+]
+for (const rel of configures) {
+    if (rel === "build.sh") continue // builds the plain app and never launches it
+    read(rel).split("\n").forEach((line, i) => {
+        if (/^\s*(#|echo\b|Write-Host\b)/.test(line) || line.includes("-DMAGERIE_DEV_BUILD=")) return
+        if (/\bcmake\b(?! --build)[^|;&]*\s(\.\.|-S)(\s|$)/.test(line)) problems.push(`${rel}:${i + 1}: configures CMake without -DMAGERIE_DEV_BUILD=ON or OFF (a fresh copy would build the real app's identity)`)
+    })
 }
 
 // The helper itself, on a synthetic bundle (macOS: PlistBuddy, clonefile).

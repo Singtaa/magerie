@@ -1482,7 +1482,7 @@ VolumeKind WindowsFileSystem::VolumeOf(const std::string& path) {
 }
 
 std::string WindowsFileSystem::MachineName() const {
-    // The DNS host name, case as set ("StudioPC"); the NetBIOS name
+    // The DNS host name, case as set ("Workstation"); the NetBIOS name
     // (COMPUTERNAME) is upper-cased.
     DWORD size = 0;
     GetComputerNameExW(ComputerNameDnsHostname, nullptr, &size);
