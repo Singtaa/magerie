@@ -15,6 +15,7 @@ from `Tick()` each frame.
   JS gates on `magerie.video.isAvailable()` (== `capabilities().playback`).
 - **Bindings:** `core/scripting/bindings/VideoBindings.cpp` (`magerie.video.*`)
 - **Proxy cache (#1086):** `ProxyCache.h` (keys, lookup, trim, adoption; both engines file their proxies through it)
+- **Proxy queue (#1536):** `ProxyQueue.h`, Windows: two proxy jobs run at a time, the rest wait without a thread, and a waiting one can be cancelled. Pinned in `js/tests/video-proxy-queue.test.tsx`
 - **Descriptor model (#819):** `Descriptor.h` is a descriptor as written
   (`ReadDescriptor`, `DescriptorRead.cpp`, through the core JSON reader in
   `core/json`) and `LowerDescriptor` (`DescriptorLowering.cpp`) turns it into
@@ -105,6 +106,16 @@ ends, a `[video]` line says why, the session reports it
 Engine teardown waits for a retired session's threads with a bound too, and
 leaves Media Foundation up for process exit if one outlives it. Pinned in
 `js/tests/video-audio-read-bound.test.tsx`.
+
+A track's edit list (`EditListStamps.h`, Windows, #1536): the file says what its
+presentation skips (AAC priming, a B-frame film's first two frames) and any
+delay before it, and the decoder's first timestamp says what became of that.
+Windows 11 takes the skip off, Windows 10 adds it, so there a film's sound and
+picture came two skips late (after a delay both take it off). One rule for
+both tracks, never by the Windows version; a
+stamp that fits nothing changes nothing and is logged once. Pure, pinned in
+`js/tests/edit-list-stamps.test.tsx`; every road through the engine is
+`js/tests/flash-beep.test.tsx`.
 
 The sound wait (`audioread::kSoundWaitMs`, both platforms, #1099): a play's
 clock waits for its sound to start 500 ms at most, then goes without it. On
@@ -212,17 +223,21 @@ OS cache folder, never in the document (#1086): the user Caches domain on the
 Mac (`Magerie/VideoProxies`; regenerable, so Caches not Application Support),
 `%LOCALAPPDATA%\DragonGround\Magerie\VideoProxies` on Windows; both stay out
 of backups and sync by default. `ProxyCache.{h,cpp}` owns the rest for both
-engines: each proxy is `<key>.mp4`, the key
-`<size>-<modified seconds>-<32 hex>` (a SHA-256 over the recipe version, the
-height and four sampled MiB of the source), made on the job's thread and
-stored in the node's params, so a lookup (`Find`, two stats) needs no read of
+engines: each proxy is `<key>.mp4` (`<key>.r<n>.mp4` past recipe 1), the key
+`<size>-<modified seconds>-<32 hex>` (a SHA-256 over the height and four
+sampled MiB of the source), made on the job's thread and
+stored in the node's params, so a lookup (`Find`, a few stats) needs no read of
 the source and tells one changed in place (size or time moved) from the one
 the proxy was made from. A job finding its key's entry already there answers
 it without a transcode. Each job writes to a temp (`<key>.mp4.tmp`, Windows
 `<key>.mp4.writing.mp4`) and renames on success, so a crash never leaves a
 valid-looking entry. `Trim` evicts least-recently-used entries to a cap,
 never a key an open document uses; `Adopt` files a proxy an older document
-carried inside it. A video a document holds (the Video node) is played from
+carried inside it. When proxies must be made another way (`ProxyRecipe`: 2 on
+Windows, #1536), the recipe is in the file's name and never in the key: beside
+its source an older file counts as missing and the node rebuilds it, with
+nothing in the document changing; without the source the older file still
+plays, and only `Trim`'s cap ever removes it. A video a document holds (the Video node) is played from
 the same folder: `ExtractEmbedded` streams its asset out of the `.mage` on a
 read-only connection (`BlobStore::ReadAssetChunks`, a chunk row at a time),
 hashing as it writes a temp it renames only when the bytes match, as

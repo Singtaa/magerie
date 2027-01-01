@@ -18,7 +18,7 @@ import { releaseAllMeshes } from "../src/mesh"
 import { ExtensionHost } from "../src/extensions"
 import type { ExtensionBoard, ExtensionRunEnv } from "../src/extensions"
 import type { ExtensionFolderGrant } from "../src/settings"
-import { PNG_SIGNATURE, pngChunk, u32be, zlibStored } from "./test-helpers"
+import { PNG_SIGNATURE, folderLink, pngChunk, u32be, zlibStored } from "./test-helpers"
 
 interface World {
     graph: () => Graph
@@ -315,9 +315,6 @@ describe("access: an extension reaches its own folder, and saves only where the 
     commands.add({ id: "list", label: "List", args: path, run({ args }) { return JSON.stringify(listFolder(args.path)) } })
 }
 `
-
-    /** A folder link: a symbolic link, or on Windows a junction, which needs no Developer Mode. */
-    const folderLink = (target: string, at: string): boolean => isWindowsPlatform() ? fs()._junctionForTests(target, at) : fs()._symlinkForTests(target, at)
 
     test("links of its own that lead nowhere are judged by where they would lead: readFile, a .glb import and listFolder answer the same whether what is past its reach is there", () => {
         // An extension cannot make a link, but a folder it ships in (a zip)

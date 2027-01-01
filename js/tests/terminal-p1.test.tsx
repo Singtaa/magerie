@@ -439,18 +439,18 @@ describeIf(AVAILABLE, "terminal engine P1 (#561)", () => {
             // per the negotiated protocol and writes it to the PTY; the shell
             // echoes the report bytes into its input line, so the screen dump
             // must contain the 1-based SGR triplet "0;11;1".
-            // Row of the first prompt (below the board-control banner, #618),
-            // so the ack predicate is anchored on the shell, not on row 0.
-            const promptRow = (magerie.terminal.debugGetScreenText(id) ?? "").split("\n")
-                .findIndex((l) => l.trim().length > 0 && !l.startsWith(BANNER_PREFIX))
-            expect(promptRow >= 0).toBe(true)
+            // The rows that show a prompt (the board-control banner, #618,
+            // is none). The ack is one more of them, wherever it stands: a
+            // long home folder makes the typed command fill its row, and the
+            // next prompt then comes a row lower (#1537).
+            const prompts = () => (magerie.terminal.debugGetScreenText(id) ?? "").split("\n")
+                .filter((l) => !l.startsWith(BANNER_PREFIX) && shell.isPrompt(l)).length
+            await settle("the prompt's row", () => prompts() > 0, { budgetMs: 10000 })
+            const before = prompts()
             typeString(shell.mouseEnable)
             pressKey("Enter", "Enter")
-            await settle("mouse mode ack", () => {
-                const rows = (magerie.terminal.debugGetScreenText(id) ?? "").split("\n")
-                // a fresh prompt after the printf line
-                return rows.length > promptRow + 1 && shell.isPrompt(rows[promptRow + 1])
-            }, { budgetMs: 10000 })
+            // a fresh prompt after the printf line
+            await settle("mouse mode ack", () => prompts() > before, { budgetMs: 10000 })
 
             magerie.forceRender()
             const rect = getRect("term")

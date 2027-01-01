@@ -165,10 +165,11 @@ struct BoundedAudioReads::State {
     DWORD flags = 0;
     LONGLONG ts = 0;
     ComPtr<IMFSample> sample;
+    std::thread worker;               // the owner's alone: joined or let go before it drops the State
 };
 
 BoundedAudioReads::BoundedAudioReads() : _state(std::make_shared<State>()) {
-    _thread = std::thread([st = _state, tok = std::make_shared<MfWorkerToken>()]() {
+    _state->worker = std::thread([st = _state, tok = std::make_shared<MfWorkerToken>()]() {
         (void)tok;   // #683: dropped after the reader, when the thread ends
         ComMtaScope com;
         const MmcssScope mmcss(SoundThread::Mix);   // the mix's decode, at the mix's priority (#776)
@@ -217,8 +218,8 @@ BoundedAudioReads::~BoundedAudioReads() {
     _state->cv.notify_all();
     // Idle unless stalled (Read waits for every answer), so the join is
     // instant; a stalled thread may never come back.
-    if (stalled) _thread.detach();
-    else _thread.join();
+    if (stalled) _state->worker.detach();
+    else _state->worker.join();
 }
 
 bool BoundedAudioReads::Read(IMFSourceReader* reader, HRESULT& hr, DWORD& flags, LONGLONG& ts,

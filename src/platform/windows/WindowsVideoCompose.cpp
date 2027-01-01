@@ -125,12 +125,7 @@ void DecodeAt(DecodeCursor& c, double srcTime) {
     const bool jump = !c.hasHeld || srcTime < c.heldPts - 1e-3 || (!c.eof && srcTime > newest + 1.0);
     if (jump) {
         g_clipDecodeSeeksForTests.fetch_add(1, std::memory_order_relaxed);
-        PROPVARIANT pv;
-        PropVariantInit(&pv);
-        pv.vt = VT_I8;
-        pv.hVal.QuadPart = (LONGLONG)std::llround(srcTime * 1e7);
-        c.reader->SetCurrentPosition(GUID_NULL, pv);
-        PropVariantClear(&pv);
+        c.reader.Seek(srcTime);
         c.hasHeld = false;
         c.heldPts = -1e9;
         c.heldSample.Reset();
@@ -151,7 +146,7 @@ void DecodeAt(DecodeCursor& c, double srcTime) {
         }
         double pts = 0;
         const auto r0 = std::chrono::steady_clock::now();
-        ComPtr<IMFSample> sample = ReadNextSample(c.reader.Get(), pts);
+        ComPtr<IMFSample> sample = c.reader.Next(pts);
         c.readMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count();
         if (!sample) { c.eof = true; break; }      // EOF: keep last held
         c.reads++;

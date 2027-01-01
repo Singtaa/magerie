@@ -121,6 +121,8 @@ describe("windows video engine: probe + thumbnail (fixture e2e)", () => {
 // pins it cross-platform: export tiny.mp4, thumbnail the EXPORTED file, and
 // assert the fixture's white top-left marker (rows at y < h/4) stays on TOP.
 // Gated on capabilities().export so it runs on both engines (Apple + MF).
+// 64x36 on purpose: at the old lowest bitrate an NVIDIA encoder made it a
+// level 9 film, of which Windows (10 and 11) gives no picture back (#1533).
 describe("windows video engine: export orientation (#418)", () => {
     test("exported video is right-side up (white marker stays top-left)", async () => {
         if (!magerie.video.capabilities().export) return skip(missing("video-export"))
@@ -156,6 +158,36 @@ describe("windows video engine: export orientation (#418)", () => {
         const bottom = sum(8, 33)
         expect(top > bottom + 150).toBe(true)
         magerie.gpu.releaseTexture(thumb.textureId)
+    })
+
+    // An RTX 3080 gives 64x48 a higher level (11), so that size proves nothing
+    // there; these two it wrote as level 9.
+    for (const [width, height, fps] of [[160, 90, 8], [176, 144, 15]]) test(`an export of ${width}x${height} at ${fps} fps has its pictures (#1533)`, async () => {
+        if (!magerie.video.capabilities().export) return skip(missing("video-export"))
+        if (!magerie.gpu) return skip(missing("gpu"))
+        const out = magerie.fs.join(magerie.fs.join(magerie.fs.tempDir, "magerie-orient-test"), `small-slow-${width}.mp4`)
+        magerie.fs.delete(out)
+        const desc = {
+            width, height, fps, duration: 2,
+            tracks: [{ clips: [{ sourceRef: { path: fixture("tiny.mp4"), guid: "fx" }, timelineStart: 0, duration: 2, sourceIn: 0, speed: 1 }] }],
+        }
+        let result: string | undefined
+        magerie.video.exportComposition(JSON.stringify(desc),
+            JSON.stringify({ container: "mp4", codec: "h264", quality: "low" }), out, () => {}, (p) => { result = p })
+        await settle("the export", () => result !== undefined, { budgetMs: 15000 })
+        expect(result).toBe(out)
+        const reader = magerie.video.createFrameReader(out, 0)
+        expect(reader, "liveness: the film opens").not.toBe("")
+        let pictures = 0
+        try {
+            for (let n = 0; n < 2 * fps; n++) {
+                const got = await new Promise<{ textureId: string } | null>(res => magerie.video.readFrameUpTo(reader, (n + 0.5) / fps, res))
+                if (got) { pictures++; magerie.gpu.releaseTexture(got.textureId) }
+            }
+        } finally {
+            magerie.video.closeFrameReader(reader)
+        }
+        expect(pictures).toBe(2 * fps)
     })
 })
 

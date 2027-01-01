@@ -14,12 +14,14 @@
 // 1px accent-bordered window over white) at FRACTIONAL layout coords
 // under a fractional scale transform - the worst case the board zoom
 // produces - and asserts:
-//   1. some scanline row reads the PURE accent color (full-alpha core;
-//      impossible before the fix, best row leaked ~13% white), and
+//   1. some device row reads the PURE accent color (full-alpha core;
+//      impossible before the fix, best row leaked ~13% white), or as much
+//      of it as the line covers: at 100% scale the 1.37 px line covers no
+//      row whole (#1537), and
 //   2. abutting translucent quads (dim/dim junction) stay watertight.
 
 import React from "react"
-import { describe, test, expect, mountTestHarness, advanceFrames } from "./framework"
+import { describe, test, expect, mountTestHarness, advanceFrames, getRect } from "./framework"
 import { View } from "../src/magerie-react"
 
 const ACCENT = { r: 63, g: 199, b: 235 }  // #3fc7eb
@@ -51,7 +53,7 @@ describe("SDF border AA: full-alpha borders under fractional zoom", () => {
                     <View style={{ position: "absolute", left: 0, top: winBot, width: SIZE, height: SIZE - winBot, backgroundColor: "rgba(0,0,0,0.5)" }} />
                     <View style={{ position: "absolute", left: 0, top: winTop, width: winL, height: winBot - winTop, backgroundColor: "rgba(0,0,0,0.5)" }} />
                     <View style={{ position: "absolute", left: winR, top: winTop, width: SIZE - winR, height: winBot - winTop, backgroundColor: "rgba(0,0,0,0.5)" }} />
-                    <View style={{ position: "absolute", left: winL, top: winTop, width: winR - winL, height: winBot - winTop, borderWidth: 1, borderColor: "#3fc7eb" }} />
+                    <View testID="window" style={{ position: "absolute", left: winL, top: winTop, width: winR - winL, height: winBot - winTop, borderWidth: 1, borderColor: "#3fc7eb" }} />
                 </View>
             </View>,
         )
@@ -63,15 +65,27 @@ describe("SDF border AA: full-alpha borders under fractional zoom", () => {
         const sx = (x: number) => 140 + (x - 100) * 1.37
         const midX = Math.round(sx(100))
 
-        // 1. Border core: within +-3 rows of each horizontal edge, the best
-        //    row must be pure accent. Pre-fix best was (97,209,239) on the
-        //    top edge - a 34-channel miss; tolerance 12 splits red/green.
-        for (const edgeY of [winTop, winBot]) {
+        // 1. Border core: of the device rows around each horizontal edge,
+        //    the best must be pure accent. Pre-fix best was (97,209,239) on
+        //    the top edge - a 34-channel miss; tolerance 12 splits red/green.
+        //    That needs a row the line covers whole. At 2x (2.74 px) there
+        //    is always one; at 1x (1.37 px) the best row can be covered 80%,
+        //    and the uncovered part may be white (#1537).
+        const dpr = magerie.getDevicePixelRatio()
+        const box = getRect("window")
+        const line = 1.37 * dpr
+        const WHITE_MISS = 255 - ACCENT.r
+        for (const top of [box.y * dpr, (box.y + box.height) * dpr - line]) {
             let best = 255
-            for (let y = Math.floor(sy(edgeY)) - 3; y <= Math.floor(sy(edgeY)) + 4; y++) {
-                best = Math.min(best, maxChannelDelta(readPx(midX, y)))
+            let covered = 0
+            for (let row = Math.floor(top) - 3; row <= Math.floor(top) + 6; row++) {
+                const px = magerie.readDevicePixel(Math.round(midX * dpr), row) ?? { r: -1, g: -1, b: -1 }
+                best = Math.min(best, maxChannelDelta(px))
+                covered = Math.max(covered, Math.min(row + 1, top + line) - Math.max(row, top))
             }
-            expect(best <= 12).toBe(true)
+            const allowed = 12 + (1 - covered) * WHITE_MISS
+            const read = `off by ${best}, allowed ${allowed.toFixed(0)} (line at ${top.toFixed(2)}, ${line.toFixed(2)} px, best row covered ${covered.toFixed(2)})`
+            expect(`${best <= allowed}: ${read}`).toBe(`true: ${read}`)
         }
 
         // 2. Watertight abutting translucent quads: the top band / left slab

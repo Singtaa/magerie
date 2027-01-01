@@ -6,6 +6,7 @@
 // outside stops the run and asks for that folder, as a read does.
 
 import { describe, test, expect, scratchFolder } from "./framework"
+import { folderLink } from "./test-helpers"
 import { createMCPContext, createMCPServer, getAllResourceHandlers, getAllTools } from "../src/mcp"
 import type { JSONRPCRequest, JSONRPCResponse, MCPAppRefs, MCPContext } from "../src/mcp"
 import { ActionLog } from "../src/actions"
@@ -196,7 +197,7 @@ describe("listFolder in an extension: its own folder, or one the person allowed 
         const other = fs().join(own, ".magerie-like", "extensions", "other")
         fs().mkdir(fs().join(other, "sub"), true)
         // A folder of its own that is a link into another extension's.
-        expect(fs()._symlinkForTests(other, fs().join(dir, "peek"))).toBe(true)
+        expect(folderLink(other, fs().join(dir, "peek"))).toBe(true)
         const said = (path: string) => {
             const r = host.run("kit.list", { path }, w.env(), w.board)
             return { taken: r.success, asks: r.needsFolder ?? null, why: r.error?.message ?? "" }

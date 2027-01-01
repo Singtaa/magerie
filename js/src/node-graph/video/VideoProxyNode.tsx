@@ -242,10 +242,11 @@ export const VideoProxyNode = memo(function VideoProxyNode({
     }
 
     // The proxy asked for is missing (evicted, another machine) or stale (the
-    // source changed in place): rebuild it from the source, quietly; the chip
+    // source changed in place, or an older recipe's, whose key stays): rebuild
+    // it from the source, quietly; the chip
     // shows the progress and playback reads the original meanwhile.
     const proxyMissing = !!params.proxyKey && params.proxyEnabled && !fileMissing && !!params.sourcePath
-        && findCachedProxy(params.proxyKey, embedded ? "" : params.sourcePath) === ""
+        && findCachedProxy(params.proxyKey, params.sourcePath) === ""
     useEffect(() => {
         if (proxyMissing && proxyJobProgress(params.sourcePath, params.proxyHeight) === null) runProxyJob(false)
         // runProxyJob reads the params it is keyed on.

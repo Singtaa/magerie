@@ -29,6 +29,7 @@
 #include "platform/windows/WindowsVideoInternal.h"
 #include "platform/windows/WindowsVideoShare.h"
 #include "video/ProxyCache.h"
+#include "video/ProxyQueue.h"
 
 namespace magerie {
 
@@ -66,6 +67,7 @@ public:
         // Detached proxy/export threads outlive us: flip the shared alive flag so
         // their marshaled completions no-op, and cancel them so they unwind.
         _alive->store(false);
+        _proxyQueue.Clear();
         {
             std::lock_guard<std::mutex> lk(_jobsMutex);
             for (auto& [jid, job] : _jobs) job.cancel->store(true);
@@ -955,13 +957,8 @@ public:
                          std::function<void(double)> onProgress,
                          std::function<void(const std::string&)> onDone) override {
         auto alive = _alive;
-        if (!EnsureMediaFoundation()) {
-            MainThreadQueue::Post([alive, onDone]() { if (alive->load()) onDone(""); });
-            return 0;
-        }
-        const int height = proxycache::ClampHeight(targetHeight);
         const std::string dir = ResolveProxyDir();
-        if (dir.empty()) {
+        if (dir.empty() || !EnsureMediaFoundation()) {
             MainThreadQueue::Post([alive, onDone]() { if (alive->load()) onDone(""); });
             return 0;
         }
@@ -972,32 +969,33 @@ public:
             jobId = _nextJobId++;
             _jobs[jobId] = Job{cancel};
         }
-        WindowsVideoEngine* self = this;
-        std::string source = sourcePath;
-        std::thread([self, source, dir, height, cancel, alive, onProgress, onDone, jobId,
-                     tok = std::make_shared<MfWorkerToken>()]() {
-            (void)tok;   // #683
-            // Filed under the source's key (#1086): the key reads the source,
-            // so it is made here, off the main thread. An entry already there
-            // is the proxy; no second transcode.
-            const std::string key = proxycache::KeyForSource(source, height);
-            std::string result = key.empty() ? "" : proxycache::Find(dir, key, "");
-            if (!key.empty() && result.empty()) {
-                const std::string finalPath = proxycache::PathForKey(dir, key);
-                // The tmp keeps a .mp4 extension so MFCreateSinkWriterFromURL
-                // infers the MP4 container (".tmp" leaves it ambiguous).
-                result = TranscodeProxySync(source, finalPath + ".writing.mp4", finalPath, height, cancel, alive, onProgress);
-            }
-            MainThreadQueue::Post([self, alive, onDone, jobId, result]() {
-                if (!alive->load()) return;
-                self->RemoveJob(jobId);
-                onDone(result);
-            });
-        }).detach();
+        _proxyQueue.Add(jobId, [this, sourcePath, dir, targetHeight, cancel, alive, onProgress, onDone, jobId]() {
+            std::thread([=, self = this, tok = std::make_shared<MfWorkerToken>()]() {
+                (void)tok;   // #683
+                const std::string result = MakeProxySync(sourcePath, dir, targetHeight, cancel, alive, onProgress);
+                MainThreadQueue::Post([self, alive, onDone, jobId, result]() {
+                    if (!alive->load()) return;
+                    self->RemoveJob(jobId);
+                    self->_proxyQueue.Ended();
+                    onDone(result);
+                });
+            }).detach();
+        }, [onDone]() { onDone(""); });
         return jobId;
     }
 
-    void CancelProxy(uint64_t jobId) override { CancelJob(jobId); }
+    void CancelProxy(uint64_t jobId) override {
+        CancelJob(jobId);
+        // One still waiting has no worker to answer. Never inside this call.
+        if (std::function<void()> dropped = _proxyQueue.Cancel(jobId)) {
+            RemoveJob(jobId);
+            MainThreadQueue::Post([alive = _alive, dropped]() { if (alive->load()) dropped(); });
+        }
+    }
+
+    ProxyJobsForTests GetProxyJobsForTests(bool resetPeak) override {
+        return ProxyWorkersForTests(resetPeak, _proxyQueue.Waiting());
+    }
 
     // ── Composition export (W3) ──────────────────────────────────────────
     uint64_t ExportComposition(const std::string& descriptorJson, const std::string& settingsJson,
@@ -1480,12 +1478,14 @@ private:
     std::string _proxyCacheDir;  // "" -> LocalAppData\Magerie\VideoProxies
     std::mutex _jobsMutex;
     std::unordered_map<uint64_t, Job> _jobs;
+    ProxyQueue _proxyQueue;
     uint64_t _nextJobId = 1;
 };
 
 }  // namespace
 
 std::unique_ptr<IVideoEngine> MakeWindowsVideoEngine(IRenderer* renderer, TextureRegistry* textures) {
+    proxycache::SetProxyRecipe(2);   // recipe 1's came late on Windows 10 (#1536)
     return std::make_unique<WindowsVideoEngine>(renderer, textures);
 }
 

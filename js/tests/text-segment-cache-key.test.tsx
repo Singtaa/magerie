@@ -29,10 +29,12 @@ function Probe({ initial, baseColor }: { initial: React.ReactNode; baseColor: st
     setSegments = setS
     return (
         <View testID="tsk-root" style={{ flex: 1, backgroundColor: "#181818", padding: 16 }}>
-            <View testID="tsk-area" style={{ width: 420, height: 72, backgroundColor: "#181818" }}>
-                <View style={{ alignSelf: "flex-start" }}>
-                    <Text testID="tsk-text" style={{ color: baseColor, fontSize: 21 }}>{segments}</Text>
-                </View>
+            <View testID="tsk-area" style={{ width: 1200, height: 72, backgroundColor: "#181818" }}>
+                {/* A set width: it is in the key too, so a width that follows
+                    the text would hide a size the key misses. Underlined: a
+                    plain single line is drawn glyph by glyph on the Mac and
+                    never reaches the texture cache, so its key goes untested. */}
+                <Text testID="tsk-text" style={{ width: 1190, color: baseColor, fontSize: 21, fontFamily: "monospace", textDecorationLine: "underline" }}>{segments}</Text>
             </View>
         </View>
     )
@@ -75,9 +77,14 @@ describe("segmented text cache key (#1337)", () => {
     })
 
     test("a segment font size a hundredth of a point away draws fresh", () => {
+        // Small type on a long line: 0.09% of its 1000 or so points moves the
+        // text after it by most of a point, seen at any display scale (#1537).
+        // Monospace, as the Mac's own font takes the growth back in its
+        // spacing. In whole hundredths both sizes are 1000.
+        const long = "Key probe ".repeat(18)
         expectSwitchedIsFresh(
-            [<Text key="a" style={{ fontSize: 30 }}>Key probe</Text>, " text"],
-            [<Text key="a" style={{ fontSize: 30.009 }}>Key probe</Text>, " text"],
+            [<Text key="a" style={{ fontSize: 10 }}>{long}</Text>, "text"],
+            [<Text key="a" style={{ fontSize: 10.009 }}>{long}</Text>, "text"],
         )
     })
 })

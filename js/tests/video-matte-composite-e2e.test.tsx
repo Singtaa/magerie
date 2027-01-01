@@ -21,8 +21,8 @@ import { writeTestVideo } from "./test-helpers"
 import { View, Image } from "../src/components"
 import { isWindowsPlatform } from "../src/utils"
 
-const W = 64
-const H = 36
+const W = 320
+const H = 180
 const FPS = 8
 const FRAMES = 8   // 1.0s
 
@@ -147,8 +147,8 @@ async function sampleSession(descJson: string): Promise<{ left: Px; right: Px }>
             if (!s || !s.textureId) return false
             const rb = magerie.gpu?.readbackTexture(s.textureId)
             if (!rb || rb.width !== W) return false
-            const left = sampleAt(rb.data, rb.width, 16, 18)
-            const right = sampleAt(rb.data, rb.width, 48, 18)
+            const left = sampleAt(rb.data, rb.width, W / 4, H / 2)
+            const right = sampleAt(rb.data, rb.width, 3 * W / 4, H / 2)
             // Wait for a real decoded frame: the left quarter must show content
             // (red overlay or at least the blue underneath), not the black init.
             if (left.red + left.green + left.blue < 40) return false
@@ -219,8 +219,8 @@ describe("Two-stream alpha composite e2e (#419 V2b leg 2)", () => {
                 expect(rb).not.toBe(undefined)
                 if (!rb) return
                 expect(rb.width).toBe(W)
-                const left = sampleThumb(rb.data, rb.width, 16, 18)
-                const right = sampleThumb(rb.data, rb.width, 48, 18)
+                const left = sampleThumb(rb.data, rb.width, W / 4, H / 2)
+                const right = sampleThumb(rb.data, rb.width, 3 * W / 4, H / 2)
                 expect(left.red > 140).toBe(true)
                 expect(left.blue < 110).toBe(true)
                 expect(right.blue > 140).toBe(true)
@@ -316,9 +316,9 @@ describe("Two-stream alpha composite e2e (#419 V2b leg 2)", () => {
                     if (!s || !s.textureId) return false
                     const rb = magerie.gpu?.readbackTexture(s.textureId)
                     if (!rb || rb.width !== W) return false
-                    const left = sampleAt(rb.data, rb.width, 16, 18)
+                    const left = sampleAt(rb.data, rb.width, W / 4, H / 2)
                     if (left.red < 140) return false   // wait for the decoded overlay (red left)
-                    alpha = rb.data[(18 * rb.width + 48) * 4 + 3]   // right quarter alpha
+                    alpha = rb.data[(H / 2 * rb.width + 3 * W / 4) * 4 + 3]   // right quarter alpha
                     return true
                 }, { budgetMs: 8000 })
                 return alpha
@@ -365,7 +365,7 @@ describe("Two-stream alpha composite e2e (#419 V2b leg 2)", () => {
                 if (!s || !s.textureId) return false
                 const rb = magerie.gpu?.readbackTexture(s.textureId)
                 if (!rb || rb.width !== W) return false
-                if (sampleAt(rb.data, rb.width, 16, 18).red < 140) return false   // decoded (red left)
+                if (sampleAt(rb.data, rb.width, W / 4, H / 2).red < 140) return false   // decoded (red left)
                 texId = s.textureId
                 return true
             }, { budgetMs: 8000 })
@@ -385,7 +385,7 @@ describe("Two-stream alpha composite e2e (#419 V2b leg 2)", () => {
             )
             magerie.forceRender()
             const rect = getElement("v2r-sess").getScreenRect()
-            // 64x36 video contained in a 100x100 square -> full width, vertically
+            // 16:9 video contained in a 100x100 square -> full width, vertically
             // centered. y=0.5 lands in the video band; x=0.25 / 0.75 = left / right.
             const lp = magerie.readPixel(Math.round(rect.x + rect.width * 0.25), Math.round(rect.y + rect.height * 0.5))   // matte-WHITE: overlay red
             const rp = magerie.readPixel(Math.round(rect.x + rect.width * 0.75), Math.round(rect.y + rect.height * 0.5))   // matte-DARK: checker through

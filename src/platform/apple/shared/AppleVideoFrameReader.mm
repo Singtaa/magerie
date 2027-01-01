@@ -280,19 +280,13 @@ std::shared_ptr<FrameReader> OpenFrameReader(const std::string& path, int maxDim
 
         // Prefer a video-composition output: it applies the display transform
         // (so ROTATED phone videos decode UPRIGHT via this fast sequential path
-        // instead of falling back to the slow per-frame seek) AND lets the GPU
-        // compositor downscale to renderSize. Fall back to a raw track output
-        // only if a composition can't be built.
+        // instead of falling back to the slow per-frame seek). Its renderSize
+        // stays the film's: a smaller one CROPS to the top left corner, so
+        // PixelBufferToRGBA does the maxDim scale. Fall back to a raw track
+        // output only if a composition can't be built.
         AVAssetReaderOutput* output = nil;
         AVMutableVideoComposition* vc = [AVMutableVideoComposition videoCompositionWithPropertiesOfAsset:asset];
         if (vc && vc.renderSize.width > 0 && vc.renderSize.height > 0) {
-            int rw = (int)llround(vc.renderSize.width), rh = (int)llround(vc.renderSize.height);
-            if (maxDim > 0 && (rw > maxDim || rh > maxDim)) {
-                const double s = (double)maxDim / (double)std::max(rw, rh);
-                rw = std::max(2, ((int)llround(rw * s)) & ~1);
-                rh = std::max(2, ((int)llround(rh * s)) & ~1);
-                vc.renderSize = CGSizeMake(rw, rh);
-            }
             AVAssetReaderVideoCompositionOutput* vco =
                 [AVAssetReaderVideoCompositionOutput assetReaderVideoCompositionOutputWithVideoTracks:vts videoSettings:settings];
             vco.videoComposition = vc;
@@ -307,8 +301,6 @@ std::shared_ptr<FrameReader> OpenFrameReader(const std::string& path, int maxDim
         auto fr = std::make_shared<FrameReader>();
         fr->reader = reader;
         fr->output = output;
-        // The composition already rendered at renderSize; keep maxDim so the
-        // RGBA conversion downscales as a no-op fallback (raw-track path only).
         fr->maxDim = maxDim;
         return fr;
     }

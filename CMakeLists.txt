@@ -560,6 +560,7 @@ set(CORE_SOURCES
     src/core/video/FrameReadLimit.cpp
     src/core/video/ProxyCache.cpp
     src/core/video/AudioReadLimit.cpp
+    src/core/video/EditListStamps.cpp
     src/core/video/VideoEngineFactory.cpp
     src/core/scripting/bindings/TerminalBindings.cpp
     src/core/scripting/bindings/EnumBindings.cpp
@@ -950,7 +951,7 @@ elseif(MAGERIE_PLATFORM STREQUAL "windows")
         src/platform/windows/WindowsVideoShare.cpp
         src/platform/windows/WindowsVideoAudioOut.cpp
         src/platform/windows/WindowsVideoExport.cpp
-        src/platform/windows/Mp4AudioTiming.cpp
+        src/platform/windows/Mp4TrackTiming.cpp
         src/platform/windows/ConPty.cpp
     )
 

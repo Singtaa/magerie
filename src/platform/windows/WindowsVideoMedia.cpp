@@ -6,6 +6,8 @@
 #include "runtime/TestConfig.h"
 #include "video/FrameReadLimit.h"
 
+#include <unordered_set>
+
 namespace magerie {
 namespace winvideo {
 
@@ -130,6 +132,7 @@ static std::optional<double> ScanContainerDurationSec(const std::wstring& wpath)
         if (FAILED(r->SetStreamSelection(stream, TRUE))) return 0.0;
     }
     double maxEndSec = 0.0;
+    std::optional<double> firstStampSec;
     // Runaway guard: a 3 h 60 fps stream is ~650k samples; 10M covers any sane file.
     for (int i = 0; i < 10000000; i++) {
         DWORD actual = 0, flags = 0;
@@ -140,16 +143,31 @@ static std::optional<double> ScanContainerDurationSec(const std::wstring& wpath)
         if (flags & MF_SOURCE_READERF_ERROR) return failed("read", E_FAIL);
         if (s) {
             double end = (double)ts / 1e7;
+            if (!firstStampSec) firstStampSec = end;
             LONGLONG dur = 0;
             if (SUCCEEDED(s->GetSampleDuration(&dur)) && dur > 0) end += (double)dur / 1e7;
             if (end > maxEndSec) maxEndSec = end;
         }
         if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
     }
-    return maxEndSec;
+    if (!firstStampSec) return maxEndSec;
+    const editlist::Edits edits = stream == (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM
+        ? ReadMp4PictureEdits(wpath) : ReadMp4AudioTiming(wpath).edits;
+    return std::max(0.0, maxEndSec - editlist::StampOffsetSec(*firstStampSec, edits).value_or(0.0));
 }
 
 }  // namespace
+
+// What a per-file cache is keyed by, beside the path: an answer holds while the
+// file's size and time do.
+using FileVersion = std::pair<uint64_t, uint64_t>;
+
+static std::optional<FileVersion> VersionOf(const std::wstring& wpath) {
+    WIN32_FILE_ATTRIBUTE_DATA fad{};
+    if (!GetFileAttributesExW(wpath.c_str(), GetFileExInfoStandard, &fad)) return std::nullopt;
+    return FileVersion(((uint64_t)fad.nFileSizeHigh << 32) | fad.nFileSizeLow,
+                       ((uint64_t)fad.ftLastWriteTime.dwHighDateTime << 32) | fad.ftLastWriteTime.dwLowDateTime);
+}
 
 // Attribute first; scan fallback when it reports 0. The scan is a full-file
 // demux pass, and up to four consumers ask per import (probe, filmstrip,
@@ -161,25 +179,19 @@ double ReadDurationSecWithFallback(IMFSourceReader* reader, const std::wstring& 
     double sec = ReadPresentationDurationSec(reader);
     if (sec > 0) return sec;
 
-    WIN32_FILE_ATTRIBUTE_DATA fad{};
-    const bool keyed = GetFileAttributesExW(wpath.c_str(), GetFileExInfoStandard, &fad) != FALSE;
-    const uint64_t size = ((uint64_t)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
-    const uint64_t mtime = ((uint64_t)fad.ftLastWriteTime.dwHighDateTime << 32) | fad.ftLastWriteTime.dwLowDateTime;
+    const std::optional<FileVersion> version = VersionOf(wpath);
     static std::mutex s_scanCacheMtx;
-    static std::unordered_map<std::wstring, std::tuple<uint64_t, uint64_t, double>> s_scanCache;
-    if (keyed) {
+    static std::unordered_map<std::wstring, std::pair<FileVersion, double>> s_scanCache;
+    if (version) {
         std::lock_guard<std::mutex> lk(s_scanCacheMtx);
         auto it = s_scanCache.find(wpath);
-        if (it != s_scanCache.end() &&
-            std::get<0>(it->second) == size && std::get<1>(it->second) == mtime) {
-            return std::get<2>(it->second);
-        }
+        if (it != s_scanCache.end() && it->second.first == *version) return it->second.second;
     }
     const std::optional<double> scanned = ScanContainerDurationSec(wpath);
     if (!scanned) return 0.0;
-    if (keyed) {
+    if (version) {
         std::lock_guard<std::mutex> lk(s_scanCacheMtx);
-        s_scanCache[wpath] = { size, mtime, *scanned };
+        s_scanCache[wpath] = { *version, *scanned };
     }
     return *scanned;
 }
@@ -500,9 +512,8 @@ void DisableReaderVideoProcessorFrc(IMFSourceReader* reader) {
     }
 }
 
-ComPtr<IMFSourceReader> CreateRgb32VideoReader(const std::wstring& wpath, int& rotationOut,
-                                               int targetW, int targetH,
-                                               bool allowDxva) {
+VideoReader CreateRgb32VideoReader(const std::wstring& wpath, int& rotationOut,
+                                   int targetW, int targetH, bool allowDxva) {
     rotationOut = 0;
     // HARDWARE_TRANSFORMS + the D3D manager unlock the DXVA HW decoder MFT
     // (#418 perf): playback + the per-clip session decode threads stop pegging
@@ -519,10 +530,9 @@ ComPtr<IMFSourceReader> CreateRgb32VideoReader(const std::wstring& wpath, int& r
             }
         }
     }
-    ComPtr<IMFSourceReader> reader;
-    if (FAILED(OpenSourceReader(wpath, attrs.Get(), &reader)) || !reader) {
-        return nullptr;
-    }
+    VideoReader out;
+    ComPtr<IMFSourceReader>& reader = out.reader;
+    if (FAILED(OpenSourceReader(wpath, attrs.Get(), &reader)) || !reader) return {};
     reader->SetStreamSelection((DWORD)MF_SOURCE_READER_ALL_STREAMS, FALSE);
     reader->SetStreamSelection((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, TRUE);
     UINT32 nativeW = 0, nativeH = 0;
@@ -549,17 +559,19 @@ ComPtr<IMFSourceReader> CreateRgb32VideoReader(const std::wstring& wpath, int& r
         if (sized && SUCCEEDED(reader->SetCurrentMediaType(
                 (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, sized.Get()))) {
             DisableReaderVideoProcessorFrc(reader.Get());
-            return reader;
+            out.LearnStamps(wpath);
+            return out;
         }
         // Sized type rejected by this source's chain: fall through to native.
     }
     ComPtr<IMFMediaType> rgbType = makeRgbType(0, 0);
     if (!rgbType || FAILED(reader->SetCurrentMediaType(
             (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, rgbType.Get()))) {
-        return nullptr;
+        return {};
     }
     DisableReaderVideoProcessorFrc(reader.Get());
-    return reader;
+    out.LearnStamps(wpath);
+    return out;
 }
 
 // Probe a file's native video geometry + rotation cheaply (no decoder is
@@ -577,26 +589,106 @@ bool ProbeNativeVideoSize(const std::wstring& wpath, UINT32& w, UINT32& h, int& 
     return w > 0 && h > 0;
 }
 
-// Read the next decoded SAMPLE at the reader's current position without
-// touching its pixels — with DXVA the surface stays GPU-side, so this skips
-// the ~ms GPU->CPU sync that ExtractBgraFromSample's Lock pays. The
-// filmstrip's sequential mode and the compose cursors advance through
-// in-between frames with this and only extract the frames they show.
-// nullptr = EOF/error.
-ComPtr<IMFSample> ReadNextSample(IMFSourceReader* reader, double& ptsSec) {
-    ComPtr<IMFSample> sample;
-    DWORD actualStream = 0, flags = 0;
-    LONGLONG ts = 0;
-    for (int guard = 0; guard < 16 && !sample; guard++) {
-        ComPtr<IMFSample> s;
-        HRESULT hr = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0,
-                                        &actualStream, &flags, &ts, &s);
-        if (FAILED(hr)) return nullptr;
-        if (flags & MF_SOURCE_READERF_ENDOFSTREAM) return nullptr;
-        if (s) sample = s;
+// One line per file and subject: a film is opened again for every tile, cursor
+// and thumbnail.
+static bool FirstToSay(const std::string& path, const char* what) {
+    static std::mutex s_mtx;
+    static std::unordered_set<std::string> s_said;
+    std::lock_guard<std::mutex> lk(s_mtx);
+    return s_said.insert(std::string(what) + "|" + path).second;
+}
+
+void LogUnknownStamps(const std::string& path, const char* track, double firstStampSec, const editlist::Edits& e) {
+    if (!FirstToSay(path, track)) return;
+    fprintf(stderr, "[video] %s: the %s starts at %.4f s, which fits nothing its edit list says (skips %.4f s, "
+                    "delays %.4f s, first piece at %.4f s); its times stay as they are\n",
+            path.c_str(), track, firstStampSec, e.skipSec, e.emptySec, e.firstSec);
+}
+
+// One read at the reader's position, its time as Media Foundation stamps it
+// less what LearnStamps found.
+ComPtr<IMFSample> VideoReader::Read(double& ptsSec) {
+    readError = S_OK;
+    for (int guard = 0; guard < 64; guard++) {
+        ComPtr<IMFSample> sample;
+        DWORD actualStream = 0, flags = 0;
+        LONGLONG ts = 0;
+        readError = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0,
+                                       &actualStream, &flags, &ts, &sample);
+        if (FAILED(readError)) {
+            if (FirstToSay(path, "read error")) {
+                fprintf(stderr, "[video] %s: a picture could not be read (0x%08lX)\n", path.c_str(), (unsigned long)readError);
+            }
+            return nullptr;
+        }
+        if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
+            if (!gavePicture && FirstToSay(path, "no picture")) {
+                fprintf(stderr, "[video] %s: Windows reached the end without giving a picture\n", path.c_str());
+            }
+            return nullptr;
+        }
+        if (!sample) continue;   // a stream tick: a gap
+        gavePicture = true;
+        if (stampOffsetSec > 0) {
+            ts -= std::llround(stampOffsetSec * 1e7);
+            sample->SetSampleTime(ts);
+        }
+        ptsSec = (double)ts / 1e7;
+        return sample;
     }
-    ptsSec = (double)ts / 1e7;
-    return sample;
+    readError = E_UNEXPECTED;   // ticks alone
+    return nullptr;
+}
+
+// By version of the file: every thumbnail, filmstrip and decode cursor opens a
+// reader of its own, and the answer is the file's.
+void VideoReader::LearnStamps(const std::wstring& wpath) {
+    path = Narrow(wpath);
+    static std::mutex s_mtx;
+    static std::unordered_map<std::wstring, std::pair<FileVersion, double>> s_known;
+    const std::optional<FileVersion> version = VersionOf(wpath);
+    if (version) {
+        std::lock_guard<std::mutex> lk(s_mtx);
+        const auto it = s_known.find(wpath);
+        if (it != s_known.end() && it->second.first == *version) {
+            stampOffsetSec = it->second.second;
+            return;
+        }
+    }
+    const editlist::Edits edits = ReadMp4PictureEdits(wpath);
+    if (edits.skipSec > 0) {
+        first = Read(firstPts);
+        if (!first) return;   // the caller's own read fails again
+        const std::optional<double> off = editlist::StampOffsetSec(firstPts, edits);
+        if (!off) LogUnknownStamps(path, "picture", firstPts, edits);
+        stampOffsetSec = off.value_or(0.0);
+        if (stampOffsetSec > 0) {
+            firstPts -= stampOffsetSec;
+            first->SetSampleTime(std::llround(firstPts * 1e7));
+        }
+    }
+    if (version) {
+        std::lock_guard<std::mutex> lk(s_mtx);
+        s_known[wpath] = { *version, stampOffsetSec };
+    }
+}
+
+void VideoReader::Seek(double sec) {
+    first.Reset();
+    PROPVARIANT pv;
+    PropVariantInit(&pv);
+    pv.vt = VT_I8;
+    pv.hVal.QuadPart = (LONGLONG)std::llround(sec * 1e7);
+    reader->SetCurrentPosition(GUID_NULL, pv);
+    PropVariantClear(&pv);
+}
+
+ComPtr<IMFSample> VideoReader::Next(double& ptsSec) {
+    if (first) {
+        ptsSec = firstPts;
+        return std::move(first);
+    }
+    return Read(ptsSec);
 }
 
 // Pull a sample's pixels into a BGRA frame (geometry from the reader's current
@@ -646,10 +738,10 @@ bool ExtractBgraFromSample(IMFSourceReader* reader, IMFSample* sample, BgraFrame
 
 // Read the next decoded frame at the reader's current position. Returns false
 // on EOF/error, else fills `out` + `ptsSec` (source-time of the frame).
-bool ReadNextBgra(IMFSourceReader* reader, BgraFrame& out, double& ptsSec) {
-    ComPtr<IMFSample> sample = ReadNextSample(reader, ptsSec);
+bool ReadNextBgra(VideoReader& reader, BgraFrame& out, double& ptsSec) {
+    ComPtr<IMFSample> sample = reader.Next(ptsSec);
     if (!sample) return false;
-    return ExtractBgraFromSample(reader, sample.Get(), out);
+    return ExtractBgraFromSample(reader.Get(), sample.Get(), out);
 }
 
 namespace {
@@ -667,16 +759,9 @@ namespace {
 // `landedPts` (optional) reports the pts of the FIRST frame read, i.e. where
 // the seek actually landed — the filmstrip uses a landing BEHIND the previous
 // tile as the "seeks reset to zero" signal.
-bool SeekAndDecodeBgra(IMFSourceReader* reader, double timeSec, BgraFrame& out,
+bool SeekAndDecodeBgra(VideoReader& reader, double timeSec, BgraFrame& out,
                        double* landedPts = nullptr) {
-    if (timeSec > 0) {
-        PROPVARIANT posVar;
-        PropVariantInit(&posVar);
-        posVar.vt = VT_I8;
-        posVar.hVal.QuadPart = (LONGLONG)std::llround(timeSec * 1e7);
-        reader->SetCurrentPosition(GUID_NULL, posVar);
-        PropVariantClear(&posVar);
-    }
+    if (timeSec > 0) reader.Seek(timeSec);
     double pts = 0;
     if (!ReadNextBgra(reader, out, pts)) return false;
     if (landedPts) *landedPts = pts;
@@ -719,11 +804,11 @@ DecodedImage ThumbnailSync(const std::string& path, double timeSec, int maxDim) 
         }
     }
     int rotation = 0;
-    ComPtr<IMFSourceReader> reader = CreateRgb32VideoReader(wpath, rotation, targetW, targetH, allowDxva);
+    VideoReader reader = CreateRgb32VideoReader(wpath, rotation, targetW, targetH, allowDxva);
     if (!reader) return img;
 
     BgraFrame frame;
-    if (!SeekAndDecodeBgra(reader.Get(), timeSec, frame)) return img;
+    if (!SeekAndDecodeBgra(reader, timeSec, frame)) return img;
 
     // BGRA -> RGBA (thumbnail path uploads via CreateTextureFromRGBABytes).
     std::vector<uint8_t> rgba((size_t)frame.w * frame.h * 4);
@@ -779,7 +864,7 @@ FilmstripImage FilmstripSync(const std::string& path, int count, int tileHeight,
     // ONE reader reused across all tile seeks: tiles are sampled in increasing
     // time order, so every SetCurrentPosition is a forward seek (the well-behaved
     // case) and we avoid N HW-decoder inits.
-    ComPtr<IMFSourceReader> reader = CreateRgb32VideoReader(wpath, rotation, targetW, targetH, allowDxva);
+    VideoReader reader = CreateRgb32VideoReader(wpath, rotation, targetW, targetH, allowDxva);
     if (!reader) return out;
 
     // Duration (source seconds) to sample tiles uniformly. A zero duration
@@ -799,7 +884,7 @@ FilmstripImage FilmstripSync(const std::string& path, int count, int tileHeight,
     {
         ComPtr<IMFMediaType> curType;
         LONG stride = 0;
-        if (FAILED(reader->GetCurrentMediaType(
+        if (FAILED(reader.Get()->GetCurrentMediaType(
                 (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, &curType)) || !curType ||
             !ReadRgb32Geometry(curType.Get(), natW, natH, stride)) {
             return out;
@@ -831,14 +916,14 @@ FilmstripImage FilmstripSync(const std::string& path, int count, int tileHeight,
     // Sequential-mode cursor: `held` = the sample with the greatest pts at/below
     // the read position; `pending` = a sample already consumed past a tile
     // boundary (becomes `held` for the next tile). Samples advance WITHOUT
-    // pixel extraction (ReadNextSample) so in-between frames never pay the
+    // pixel extraction (VideoReader::Next) so in-between frames never pay the
     // DXVA GPU->CPU Lock stall — only the `count` tile frames do.
     ComPtr<IMFSample> held, pending;
     double heldPts = 0, pendingPts = 0;
     auto readTileSequential = [&](double t, BgraFrame& frame) -> bool {
         if (pending) { held = pending; heldPts = pendingPts; pending = nullptr; }
         if (!held) {
-            held = ReadNextSample(reader.Get(), heldPts);
+            held = reader.Next(heldPts);
             if (!held) return false;   // immediate EOF
         }
         // Budget the advance from the ACTUAL gap (a long unindexed recording
@@ -847,7 +932,7 @@ FilmstripImage FilmstripSync(const std::string& path, int count, int tileHeight,
         const int budget = (int)std::llround(std::max(0.0, t - heldPts) * 240.0) + 600;
         for (int g = 0; g < budget && heldPts <= t + 1e-3; g++) {
             double npts = 0;
-            ComPtr<IMFSample> next = ReadNextSample(reader.Get(), npts);
+            ComPtr<IMFSample> next = reader.Next(npts);
             if (!next) break;                                              // EOF: keep last good frame
             if (npts > t + 1e-3) { pending = next; pendingPts = npts; break; }  // held displays at t
             held = next; heldPts = npts;
@@ -860,7 +945,7 @@ FilmstripImage FilmstripSync(const std::string& path, int count, int tileHeight,
         BgraFrame frame;
         if (seeksWork) {
             double landed = 0;
-            if (!SeekAndDecodeBgra(reader.Get(), t, frame, &landed)) continue;  // failed tile stays transparent
+            if (!SeekAndDecodeBgra(reader, t, frame, &landed)) continue;  // failed tile stays transparent
             // A seek that LANDED BEHIND the previous tile means seeking on this
             // source is a reset-to-start — go sequential for the remaining tiles.
             if (i > 0 && landed + 1e-3 < prevPts) seeksWork = false;
@@ -987,10 +1072,10 @@ DecodedImage FrameReaderToRgba(const BgraFrame& frame, int rotation, int maxDim)
 void FrameReaderThreadMain(std::shared_ptr<WinFrameReader> fr) {
     ComMtaScope com;
     int rotation = 0;
-    ComPtr<IMFSourceReader> reader = CreateRgb32VideoReader(OsWidePath(fr->path), rotation);
+    VideoReader reader = CreateRgb32VideoReader(OsWidePath(fr->path), rotation);
     {
         std::lock_guard<std::mutex> lk(fr->mtx);
-        fr->openOk = (reader != nullptr);
+        fr->openOk = (bool)reader;
         fr->openDone = true;
     }
     fr->cv.notify_all();
@@ -1034,7 +1119,7 @@ void FrameReaderThreadMain(std::shared_ptr<WinFrameReader> fr) {
         for (;;) {
             if (!haveNext) {
                 if (eof) break;
-                if (!ReadNextBgra(reader.Get(), next, nextPts)) { eof = true; break; }
+                if (!ReadNextBgra(reader, next, nextPts)) { eof = true; break; }
                 frameread::CountFrameDecoded();
                 haveNext = true;
                 continue;

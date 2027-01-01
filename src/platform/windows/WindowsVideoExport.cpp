@@ -7,6 +7,7 @@
 #include "fs/FileSystem.h"
 #include "video/ExportSettings.h"
 #include "video/FrameSequence.h"
+#include "video/ProxyCache.h"
 
 namespace magerie {
 namespace winvideo {
@@ -29,6 +30,29 @@ std::string PublishExport(const std::string& tmpPath, const std::string& outPath
 
 namespace {
 
+// The least a film is written at, a bitrate somebody picked included. An
+// NVIDIA encoder writes H.264 at 128 kbit/s or less as level 9 (1b) when the
+// film fits in it: at most 99 blocks of 16x16 a frame (176x144) and 1485 a
+// second. Windows' own decoder (10 and 11) gives no picture of a level 9 film,
+// and no error (#1533), so those few are lifted clear of it. Measured at
+// 100 kbit/s on both: 64x36 and 160x90 at 8 fps and 176x144 at 15 fps came out
+// as level 9, 160x90 at 30 fps and 192x144 at 8 fps as level 11.
+constexpr UINT32 kLowestVideoBitrate = 100000;
+constexpr UINT32 kLowestLevel9Bitrate = 200000;
+
+constexpr UINT32 LowestVideoBitrate(bool hevc, int w, int h, UINT32 fpsNum, UINT32 fpsDen) {
+    const uint64_t blocks = (uint64_t)((w + 15) / 16) * (uint64_t)((h + 15) / 16);
+    const bool level9 = !hevc && blocks <= 99 && blocks * fpsNum <= (uint64_t)1485 * (fpsDen ? fpsDen : 1);
+    return level9 ? kLowestLevel9Bitrate : kLowestVideoBitrate;
+}
+static_assert(LowestVideoBitrate(false, 64, 36, 8, 1) == kLowestLevel9Bitrate);
+static_assert(LowestVideoBitrate(false, 160, 90, 8, 1) == kLowestLevel9Bitrate);
+static_assert(LowestVideoBitrate(false, 176, 144, 15000, 1001) == kLowestLevel9Bitrate);
+static_assert(LowestVideoBitrate(false, 176, 144, 15, 1) == kLowestLevel9Bitrate);
+static_assert(LowestVideoBitrate(false, 160, 90, 30, 1) == kLowestVideoBitrate);
+static_assert(LowestVideoBitrate(false, 192, 144, 8, 1) == kLowestVideoBitrate);
+static_assert(LowestVideoBitrate(true, 160, 90, 8, 1) == kLowestVideoBitrate);
+
 // Add an H.264 / HEVC video stream to the sink. `allIntra` = 1-frame keyframe
 // spacing (proxy scrub). Returns the stream index or -1 (e.g. no HEVC encoder).
 int AddVideoStream(IMFSinkWriter* sink, bool hevc, int w, int h,
@@ -37,7 +61,7 @@ int AddVideoStream(IMFSinkWriter* sink, bool hevc, int w, int h,
     if (FAILED(MFCreateMediaType(&outType))) return -1;
     outType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
     outType->SetGUID(MF_MT_SUBTYPE, hevc ? MFVideoFormat_HEVC : MFVideoFormat_H264);
-    outType->SetUINT32(MF_MT_AVG_BITRATE, bitrate);
+    outType->SetUINT32(MF_MT_AVG_BITRATE, std::max(bitrate, LowestVideoBitrate(hevc, w, h, fpsNum, fpsDen)));
     outType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
     MFSetAttributeSize(outType.Get(), MF_MT_FRAME_SIZE, (UINT32)w, (UINT32)h);
     MFSetAttributeRatio(outType.Get(), MF_MT_FRAME_RATE, fpsNum, fpsDen ? fpsDen : 1);
@@ -426,7 +450,6 @@ void FrameExportWorker(std::shared_ptr<WinFrameExport> fx, std::shared_ptr<std::
     if (ok) {
         const UINT32 fpsNum = (UINT32)std::llround(fx->fps * 1000), fpsDen = 1000;
         long long bitrate = (long long)std::llround((double)fx->encW * (double)fx->encH * fx->fps * 0.20);  // 'high' bpp
-        if (bitrate < 100000) bitrate = 100000;
         vStream = AddVideoStream(sink.Get(), /*hevc=*/false, fx->encW, fx->encH, fpsNum, fpsDen, (UINT32)bitrate, /*allIntra=*/false);
         // +encW*4 stride declares TOP-DOWN rows (RGB32 defaults bottom-up in MF, #418).
         ok = vStream >= 0
@@ -624,7 +647,8 @@ std::string TranscodeProxySync(const std::string& source, const std::string& tmp
             }
         }
     }
-    ComPtr<IMFSourceReader> reader;
+    VideoReader picture;
+    ComPtr<IMFSourceReader>& reader = picture.reader;
     if (FAILED(OpenSourceReader(wsource, attrs.Get(), &reader)) || !reader) return "";
 
     // Source video geometry + fps.
@@ -657,26 +681,15 @@ std::string TranscodeProxySync(const std::string& source, const std::string& tmp
         if (FAILED(reader->SetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, nv12.Get()))) return "";
         DisableReaderVideoProcessorFrc(reader.Get());
     }
-    // Audio to PCM16 stereo 44100 when present.
+    picture.LearnStamps(wsource);
+    // Audio as stereo 44100 when present, through the reader the mix uses: a
+    // sample copied as Media Foundation stamps it kept the AAC lead-in, and on
+    // Windows 10 the whole sound two lead-ins late (#1536).
     const UINT32 aRate = 44100, aCh = 2;
-    bool hasAudio = false;
-    {
-        ComPtr<IMFMediaType> nativeA;
-        if (SUCCEEDED(reader->GetNativeMediaType((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, &nativeA)) && nativeA) {
-            reader->SetStreamSelection((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, TRUE);
-            ComPtr<IMFMediaType> pcm;
-            if (SUCCEEDED(MFCreateMediaType(&pcm))) {
-                pcm->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
-                pcm->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
-                pcm->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, aRate);
-                pcm->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, aCh);
-                pcm->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
-                if (SUCCEEDED(reader->SetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pcm.Get()))) {
-                    hasAudio = true;
-                }
-            }
-        }
-    }
+    PlacedAudioReader sound;
+    sound.role = "proxy";
+    sound.countsTailSeeks = false;
+    bool hasAudio = OpenPlacedAudio(source, (int)aRate, (int)aCh, sound);
 
     // Sink writer -> tmp (mp4). HARDWARE_TRANSFORMS unlocks the HW H.264 encoder
     // MFT; DISABLE_THROTTLING lets it consume samples as fast as it can (offline
@@ -689,7 +702,7 @@ std::string TranscodeProxySync(const std::string& source, const std::string& tmp
     }
     ComPtr<IMFSinkWriter> sink;
     if (FAILED(OpenSinkWriter(OsWidePath(tmpPath), sinkAttrs.Get(), &sink)) || !sink) return "";
-    const UINT32 vBitrate = (UINT32)std::max(100000, outW * outH * 6);
+    const UINT32 vBitrate = (UINT32)(outW * outH * 6);
     int vStream = AddVideoStream(sink.Get(), /*hevc=*/false, outW, outH, fpsNum, fpsDen, vBitrate, /*allIntra=*/true);
     if (vStream < 0) return "";
     if (!SetVideoInput(sink.Get(), vStream, MFVideoFormat_NV12, outW, outH, fpsNum, fpsDen)) return "";
@@ -700,13 +713,13 @@ std::string TranscodeProxySync(const std::string& source, const std::string& tmp
     }
     if (FAILED(sink->BeginWriting())) return "";
 
-    // Used for progress reporting only — the copy loop below runs to EOS
-    // regardless, so a fragmented source (attribute 0, scan fallback) merely
-    // pays one extra demux pass for accurate progress.
+    // For progress, and for how far silence is filled in: the copy loop below
+    // runs to EOS regardless, so a fragmented source (attribute 0, scan
+    // fallback) merely pays one extra demux pass.
     double durationSec = ReadDurationSecWithFallback(reader.Get(), wsource);
 
-    // Interleaved passthrough copy (samples already in the encoder input format),
-    // in timestamp order: each turn reads the stream that is behind (#1085). The
+    // Interleaved copy (samples already in the encoder input format), in
+    // timestamp order: each turn reads the stream that is behind (#1085). The
     // MP4 sink holds a video sample until the audio reaches its time, and with
     // DXVA decode each held sample pins one of the decoder's few surfaces. Read
     // one video then one audio per turn, the audio (about 21 ms of AAC a read)
@@ -715,44 +728,77 @@ std::string TranscodeProxySync(const std::string& source, const std::string& tmp
     // every clip at or above kDxvaMinArea with a sound track. Read by time, the
     // sink holds about one frame.
     bool vDone = false, aDone = !hasAudio, failed = false, cancelled = false;
-    LONGLONG vAt = 0, aAt = 0;
+    double vAt = 0;                // seconds the video has reached
+    int64_t aAt = 0;               // frames of sound written
+    std::vector<float> chunk;      // the sound read and not written yet
+    int64_t chunkAt = 0;           // the frame it belongs at
+    bool haveChunk = false;
+    std::vector<int16_t> pcm;
+    // `frames` of `chunk`, or that much silence.
+    auto writeSound = [&](int64_t frames, bool silent) {
+        pcm.assign((size_t)frames * aCh, 0);
+        if (!silent) {
+            for (size_t i = 0; i < pcm.size(); i++) {
+                pcm[i] = (int16_t)std::lround(std::clamp(chunk[i], -1.0f, 1.0f) * 32767.0f);
+            }
+        }
+        const LONGLONG at = aAt * 10000000 / aRate;
+        aAt += frames;
+        ComPtr<IMFSample> s = MakeSample(reinterpret_cast<const uint8_t*>(pcm.data()), pcm.size() * sizeof(int16_t),
+                                         at, aAt * 10000000 / aRate - at);
+        const HRESULT hr = s ? sink->WriteSample((DWORD)aStream, s.Get()) : E_OUTOFMEMORY;
+        if (FAILED(hr)) { ProxyStepFailed("write audio (the proxy keeps the video)", hr); aDone = true; }
+    };
     double lastReported = -1;
     while (!vDone || !aDone) {
         if (cancel->load()) { cancelled = true; break; }
-        if (!vDone && (aDone || vAt <= aAt)) {
-            DWORD actual = 0, flags = 0; LONGLONG ts = 0;
-            ComPtr<IMFSample> s;
-            HRESULT hr = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, &actual, &flags, &ts, &s);
-            if (FAILED(hr)) { ProxyStepFailed("read video", hr); failed = true; break; }
-            if (flags & MF_SOURCE_READERF_ENDOFSTREAM) vDone = true;
-            else if (!s) vAt = std::max(vAt, ts);   // a stream tick: a gap, time moves
-            else {
-                vAt = std::max(vAt, ts);
-                hr = sink->WriteSample((DWORD)vStream, s.Get());
-                if (FAILED(hr)) { ProxyStepFailed("write video", hr); failed = true; break; }
-                if (durationSec > 0) {
-                    double frac = std::min(1.0, std::max(0.0, (double)ts / 1e7 / durationSec));
-                    if (frac - lastReported >= 0.01) {
-                        lastReported = frac;
-                        MainThreadQueue::Post([alive, onProgress, frac]() { if (alive->load()) onProgress(frac); });
-                    }
+        if (!vDone && (aDone || vAt <= (double)aAt / aRate)) {
+            double pts = 0;
+            ComPtr<IMFSample> s = picture.Next(pts);
+            if (FAILED(picture.readError)) { ProxyStepFailed("read video", picture.readError); failed = true; break; }
+            if (!s) { vDone = true; continue; }
+            // A frame the edit list cuts, or cuts into.
+            if (pts < 0) {
+                LONGLONG dur = 0;
+                s->GetSampleDuration(&dur);
+                const LONGLONG end = std::llround(pts * 1e7) + dur;
+                if (end <= 1000) continue;
+                s->SetSampleTime(0);
+                s->SetSampleDuration(end);
+                pts = 0;
+            }
+            vAt = std::max(vAt, pts);
+            const HRESULT hr = sink->WriteSample((DWORD)vStream, s.Get());
+            if (FAILED(hr)) { ProxyStepFailed("write video", hr); failed = true; break; }
+            if (durationSec > 0) {
+                double frac = std::min(1.0, std::max(0.0, pts / durationSec));
+                if (frac - lastReported >= 0.01) {
+                    lastReported = frac;
+                    MainThreadQueue::Post([alive, onProgress, frac]() { if (alive->load()) onProgress(frac); });
                 }
             }
         } else {
-            DWORD actual = 0, flags = 0; LONGLONG ts = 0;
-            ComPtr<IMFSample> s;
-            // A turn that brings back no sample still moves the audio's time
-            // (a stream tick carries it), or the video would wait on it forever.
-            HRESULT hr = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, &actual, &flags, &ts, &s);
-            if (FAILED(hr)) { ProxyStepFailed("read audio (the proxy keeps the video)", hr); aDone = true; }
-            else if (flags & MF_SOURCE_READERF_ENDOFSTREAM) aDone = true;
-            else {
-                if (ts > aAt) aAt = ts;
-                else if (!s) aDone = true;   // no sample and no time: nothing more will come
-                if (s) {
-                    hr = sink->WriteSample((DWORD)aStream, s.Get());
-                    if (FAILED(hr)) { ProxyStepFailed("write audio (the proxy keeps the video)", hr); aDone = true; }
+            if (!haveChunk) {
+                if (!sound.Next(chunk, chunkAt)) {
+                    if (FAILED(sound.readError)) ProxyStepFailed("read audio (the proxy keeps the video)", sound.readError);
+                    aDone = true;
+                    continue;
                 }
+                // The silence up to where a broken file puts its sound could
+                // fill the disk. Only silence stops it, and only a minute past
+                // the stated length: that can be too short, and sound that
+                // simply goes on is never cut.
+                if (durationSec > 0 && aAt < chunkAt && (double)chunkAt / aRate > durationSec + 60) { aDone = true; continue; }
+                haveChunk = true;
+            }
+            // A gap, or a sound that starts late: the encoder counts what it is
+            // given, so the silence is written, a second a turn: a cancel and
+            // the picture get theirs in between.
+            if (aAt < chunkAt) {
+                writeSound(std::min<int64_t>(aRate, chunkAt - aAt), true);
+            } else {
+                writeSound((int64_t)(chunk.size() / aCh), false);
+                haveChunk = false;
             }
         }
     }
@@ -778,6 +824,43 @@ std::string TranscodeProxySync(const std::string& source, const std::string& tmp
     }
     MainThreadQueue::Post([alive, onProgress]() { if (alive->load()) onProgress(1.0); });
     return finalPath;
+}
+
+namespace {
+std::atomic<int> g_proxyWorkers{0};
+std::atomic<int> g_proxyWorkersPeak{0};
+}  // namespace
+
+std::string MakeProxySync(const std::string& source, const std::string& dir, int targetHeight,
+                          std::shared_ptr<std::atomic<bool>> cancel,
+                          std::shared_ptr<std::atomic<bool>> alive,
+                          std::function<void(double)> onProgress) {
+    struct Counted {
+        Counted() {
+            const int now = ++g_proxyWorkers;
+            int peak = g_proxyWorkersPeak.load();
+            while (now > peak && !g_proxyWorkersPeak.compare_exchange_weak(peak, now)) {}
+        }
+        ~Counted() { --g_proxyWorkers; }
+    } counted;
+    const int height = proxycache::ClampHeight(targetHeight);
+    // Filed under the source's key (#1086). An entry already there is the proxy.
+    const std::string key = proxycache::KeyForSource(source, height);
+    if (key.empty()) return "";
+    if (const std::string found = proxycache::Find(dir, key, source); !found.empty()) return found;
+    const std::string finalPath = proxycache::PathForKey(dir, key);
+    // The tmp keeps a .mp4 extension so MFCreateSinkWriterFromURL infers the
+    // MP4 container (".tmp" leaves it ambiguous).
+    return TranscodeProxySync(source, finalPath + ".writing.mp4", finalPath, height, cancel, alive, onProgress);
+}
+
+IVideoEngineTestHooks::ProxyJobsForTests ProxyWorkersForTests(bool resetPeak, int waiting) {
+    IVideoEngineTestHooks::ProxyJobsForTests s;
+    s.supported = true;
+    s.working = g_proxyWorkers.load();
+    s.peak = resetPeak ? g_proxyWorkersPeak.exchange(s.working) : g_proxyWorkersPeak.load();
+    s.waiting = waiting;
+    return s;
 }
 
 // ── Image-sequence / GIF export (#449 leg 2, Windows half) ────────────────
@@ -1137,11 +1220,10 @@ std::string ExportCompositionSync(const std::string& descriptorJson,
     }
 
     const UINT32 fpsNum = (UINT32)std::llround(fps * 1000), fpsDen = 1000;
-    // Explicit bitrate (#449) overrides the quality ladder; same floor.
+    // Explicit bitrate (#449) overrides the quality ladder.
     long long bitrate = settings.bitrateKbps > 0
         ? settings.bitrateKbps * 1000
         : (long long)std::llround((double)W * H * fps * settings.bpp);
-    if (bitrate < 100000) bitrate = 100000;
     int vStream = AddVideoStream(sink.Get(), settings.hevc, W, H, fpsNum, fpsDen, (UINT32)bitrate, /*allIntra=*/false);
     if (vStream < 0) {
         errorOut = settings.hevc ? "The HEVC encoder is not available on this system. Install the HEVC Video Extensions or use H.264."

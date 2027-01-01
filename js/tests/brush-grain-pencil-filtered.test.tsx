@@ -77,11 +77,21 @@ function measure(c: { width: number; height: number; ink: number[] }): Reading {
     return { darkness: mean / 255, hf: mean > 0 ? hf / n / mean : 0, n }
 }
 
+/** The rows the stroke is on and a few beside them: a whole canvas at 2 device
+ *  pixels per texel is taller than the frame of a 1x display (#1537). */
+function strokeRows(c: CanvasReadback): Pick<CanvasReadback, "width" | "height" | "data"> {
+    const ink = strokeInk(c)
+    const rows = Array.from({ length: c.height }, (_, y) => y).filter(y => ink.slice(y * c.width, (y + 1) * c.width).some(v => v > 0))
+    if (rows.length === 0) throw new Error("strokeRows: no stroke on the canvas")
+    const top = Math.max(0, rows[0] - 8), bottom = Math.min(c.height, rows[rows.length - 1] + 9)
+    return { width: c.width, height: bottom - top, data: c.data.slice(top * c.width * 4, bottom * c.width * 4) }
+}
+
 /** The stroke drawn at `mag` device pixels per texel over white, read back
  *  from the screen, ink as 1 - luminance. "board" is the Image node's own
  *  ImageControl (contain at the texture's size, then scaled as the board
  *  zoom scales it); "linear" a plain filtered Image, the reference. */
-function onScreen(c: CanvasReadback, mag: number, how: "board" | "linear"): Reading {
+function onScreen(c: ReturnType<typeof strokeRows>, mag: number, how: "board" | "linear"): Reading {
     const gpu = magerie.gpu!
     // Black ink flattened on opaque white, so the node's transparency
     // checker never shows through and both paths draw the same texels.
@@ -117,7 +127,7 @@ function measureStroke(c: CanvasReadback): Reading {
 }
 
 /** The stroke's ink: its alpha, row by row. */
-function strokeInk(c: CanvasReadback): number[] {
+function strokeInk(c: Pick<CanvasReadback, "width" | "height" | "data">): number[] {
     return new Pixels(c.width, c.height, c.data, "stroke").channel("a")
 }
 
@@ -137,7 +147,7 @@ describeIf(isGPUAvailable() && !!getMalSingleton(), "Pencil grain stays filtered
     })
 
     test("at 100% on a 2x display the board draws the canvas linear, not point-sampled", () => {
-        const stroke = play(24, 0.35)
+        const stroke = strokeRows(play(24, 0.35))
         const board = onScreen(stroke, 2, "board")
         const linear = onScreen(stroke, 2, "linear")
         log("board 2x", board)

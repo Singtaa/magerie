@@ -1,9 +1,11 @@
-#include "platform/windows/Mp4AudioTiming.h"
+#include "platform/windows/Mp4TrackTiming.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <vector>
 
 namespace magerie {
@@ -44,16 +46,18 @@ uint32_t HeaderTimescale(const uint8_t* p, size_t n) {
     return p[0] == 1 ? Be32(p + 20) : Be32(p + 12);
 }
 
-struct AudioTrack {
+struct Track {
     bool found = false;
     uint32_t timescale = 0;  // mdhd: media time units (the sample rate for AAC)
     bool hasEdit = false;
     int64_t mediaTime = 0;   // first media edit's start, media units
+    uint64_t emptyTime = 0;  // the empty edits before it, movie units
     uint64_t presentEnd = 0; // empty edits + that edit's duration, movie units
     bool simpleEdit = true;  // at most one media edit (else the end is not ours to guess)
+    int64_t firstTime = 0;   // where the earliest piece lies, media units
 };
 
-void ReadEdits(const uint8_t* p, size_t n, AudioTrack& t) {
+void ReadEdits(const uint8_t* p, size_t n, Track& t) {
     if (n < 8) return;
     const bool v1 = p[0] == 1;
     const uint32_t count = Be32(p + 4);
@@ -73,13 +77,43 @@ void ReadEdits(const uint8_t* p, size_t n, AudioTrack& t) {
         media = true;
         t.hasEdit = true;
         t.mediaTime = mt;
+        t.emptyTime = empty;
         t.presentEnd = dur > 0 ? empty + dur : 0;
     }
 }
 
-void ReadTrack(const uint8_t* p, size_t n, AudioTrack& out) {
-    AudioTrack t;
-    bool audio = false;
+// The earliest presentation time among the first pieces of a track (stts +
+// ctts), media units. With B-frames the first picture shown sits a frame or
+// two into the file: a reordered group is shorter than this looks. nullopt: a
+// fragmented file, whose pieces are not listed here.
+std::optional<int64_t> FirstPieceTime(const uint8_t* stts, size_t sn, const uint8_t* ctts, size_t cn) {
+    if (!stts || sn < 16 || Be32(stts + 4) == 0) return std::nullopt;
+    if (!ctts || cn < 16) return 0;
+    constexpr int kLook = 64;
+    const uint32_t sRuns = Be32(stts + 4), cRuns = Be32(ctts + 4);
+    const bool isSigned = ctts[0] == 1;
+    uint32_t si = 0, ci = 0, sUsed = 0, cUsed = 0;
+    int64_t decode = 0, first = INT64_MAX;
+    for (int k = 0; k < kLook; k++) {
+        while (ci < cRuns && 16 + (size_t)ci * 8 <= cn && cUsed >= Be32(ctts + 8 + (size_t)ci * 8)) { ci++; cUsed = 0; }
+        if (ci >= cRuns || 16 + (size_t)ci * 8 > cn) break;
+        const uint32_t raw = Be32(ctts + 12 + (size_t)ci * 8);
+        first = std::min(first, decode + (isSigned ? (int64_t)(int32_t)raw : (int64_t)raw));
+        cUsed++;
+        while (si < sRuns && 16 + (size_t)si * 8 <= sn && sUsed >= Be32(stts + 8 + (size_t)si * 8)) { si++; sUsed = 0; }
+        if (si >= sRuns || 16 + (size_t)si * 8 > sn) break;
+        decode += Be32(stts + 12 + (size_t)si * 8);
+        sUsed++;
+    }
+    return first == INT64_MAX ? 0 : first;
+}
+
+void ReadTrack(const uint8_t* p, size_t n, const char* kind, Track& out) {
+    Track t;
+    bool wanted = false;
+    const uint8_t* stts = nullptr;
+    const uint8_t* ctts = nullptr;
+    size_t sn = 0, cn = 0;
     ForEachBox(p, n, [&](const uint8_t* type, const uint8_t* q, size_t m) {
         if (Is(type, "edts")) {
             ForEachBox(q, m, [&](const uint8_t* ty, const uint8_t* r, size_t k) {
@@ -88,11 +122,33 @@ void ReadTrack(const uint8_t* p, size_t n, AudioTrack& out) {
         } else if (Is(type, "mdia")) {
             ForEachBox(q, m, [&](const uint8_t* ty, const uint8_t* r, size_t k) {
                 if (Is(ty, "mdhd")) t.timescale = HeaderTimescale(r, k);
-                else if (Is(ty, "hdlr") && k >= 12 && Is(r + 8, "soun")) audio = true;
+                else if (Is(ty, "hdlr") && k >= 12 && Is(r + 8, kind)) wanted = true;
+                else if (Is(ty, "minf")) ForEachBox(r, k, [&](const uint8_t* tz, const uint8_t* u, size_t j) {
+                    if (Is(tz, "stbl")) ForEachBox(u, j, [&](const uint8_t* tw, const uint8_t* v, size_t i) {
+                        if (Is(tw, "stts")) { stts = v; sn = i; }
+                        else if (Is(tw, "ctts")) { ctts = v; cn = i; }
+                    });
+                });
             });
         }
     });
-    if (audio && !out.found) { t.found = true; out = t; }
+    if (!wanted || out.found) return;
+    // Unlisted, sound begins at the file's start, and a picture's reordering is
+    // what its edit list skips.
+    t.firstTime = FirstPieceTime(stts, sn, ctts, cn).value_or(std::strcmp(kind, "vide") == 0 ? t.mediaTime : 0);
+    t.found = true;
+    out = t;
+}
+
+// What a track's edit list skips and delays. One with more than one media
+// entry is a cut film: which part a stamp belongs to is not ours to guess.
+editlist::Edits EditsOf(const Track& t, uint32_t movieScale) {
+    editlist::Edits e;
+    if (!t.found || !t.hasEdit || !t.simpleEdit || t.timescale == 0) return e;
+    e.skipSec = (double)t.mediaTime / t.timescale;
+    e.firstSec = (double)t.firstTime / t.timescale;
+    if (movieScale > 0) e.emptySec = (double)t.emptyTime / movieScale;
+    return e;
 }
 
 // iTunSMPB from an ilst: '----' boxes carry mean / name / data children.
@@ -181,12 +237,12 @@ Mp4AudioTiming ReadMp4AudioTiming(const std::wstring& path) {
     if (!ReadMoov(path, moov)) return out;
 
     uint32_t movieScale = 0;
-    AudioTrack track;
+    Track track;
     std::string smpb;
     bool hasSmpb = false;
     ForEachBox(moov.data(), moov.size(), [&](const uint8_t* type, const uint8_t* q, size_t m) {
         if (Is(type, "mvhd")) movieScale = HeaderTimescale(q, m);
-        else if (Is(type, "trak")) ReadTrack(q, m, track);
+        else if (Is(type, "trak")) ReadTrack(q, m, "soun", track);
         else if (Is(type, "meta") && !hasSmpb) hasSmpb = ReadMeta(q, m, smpb);
         else if (Is(type, "udta") && !hasSmpb) {
             ForEachBox(q, m, [&](const uint8_t* ty, const uint8_t* r, size_t k) {
@@ -196,8 +252,10 @@ Mp4AudioTiming ReadMp4AudioTiming(const std::wstring& path) {
     });
     if (!track.found) return out;
 
-    // An edit list that skips the priming wins: Media Foundation applies it.
+    // An edit list that skips the priming wins over the tag. Whether Media
+    // Foundation applied it is for whoever reads the timestamps to find out.
     if (track.hasEdit && track.mediaTime > 0) {
+        out.edits = EditsOf(track, movieScale);
         if (track.simpleEdit && track.presentEnd > 0 && movieScale > 0) {
             out.endSec = (double)track.presentEnd / movieScale;
         }
@@ -216,6 +274,18 @@ Mp4AudioTiming ReadMp4AudioTiming(const std::wstring& path) {
         out.endSec = (double)track.presentEnd / movieScale;
     }
     return out;
+}
+
+editlist::Edits ReadMp4PictureEdits(const std::wstring& path) {
+    std::vector<uint8_t> moov;
+    if (!ReadMoov(path, moov)) return {};
+    uint32_t movieScale = 0;
+    Track track;
+    ForEachBox(moov.data(), moov.size(), [&](const uint8_t* type, const uint8_t* q, size_t m) {
+        if (Is(type, "mvhd")) movieScale = HeaderTimescale(q, m);
+        else if (Is(type, "trak")) ReadTrack(q, m, "vide", track);
+    });
+    return EditsOf(track, movieScale);
 }
 
 }  // namespace magerie

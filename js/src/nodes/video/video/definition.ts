@@ -70,10 +70,9 @@ export const videoNode: NodeDefinition<"video"> = {
         // empty, asked again on the retry waits (the disk may free up).
         if (!path) return [{ portId: "out-video", output: { type: "empty" }, transient: true }]
 
-        // The Optimize proxy, keyed from the cached file when it was made: its
-        // key is looked up with no source to check against, since the cached
-        // file's time moves each time it is used.
-        const proxyPath = params.proxyEnabled ? (findCachedProxy(params.proxyKey ?? "", "") || undefined) : undefined
+        // The Optimize proxy, made from the cached file: "" once its recipe is
+        // an older one, and the node rebuilds it.
+        const proxyPath = params.proxyEnabled ? (findCachedProxy(params.proxyKey ?? "", path) || undefined) : undefined
         const descriptor = makeSingleClipDescriptor(
             { path, guid: params.sourceGuid, proxyPath },
             {

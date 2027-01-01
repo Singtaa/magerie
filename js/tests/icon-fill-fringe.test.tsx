@@ -52,10 +52,9 @@ const SQUARE_CCW = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4L4
 
 const SIZE = 48 // viewBox 24 at 2x scale
 
-// Absolute icon origins (logical px). The square additionally gets a
-// half-pixel translateY (render transform - survives Yoga's integer layout
-// rounding) so its top edge lands mid-pixel and the outward fringe is
-// visible to readPixel's integer logical grid.
+// Absolute icon origins (logical px). The square's top edge is at y = 48, a
+// whole device pixel at every display scale in use, so the centre of the
+// device pixel above it lies halfway up the one-pixel ramp (#1537).
 const POS = {
     wedgeCCW: { x: 40, y: 40 },
     wedgeCW: { x: 140, y: 40 },
@@ -89,7 +88,7 @@ function Harness() {
             <View style={{ position: "absolute", left: POS.donutB.x, top: POS.donutB.y }}>
                 <Icon name="fringe-donut-b" size={SIZE} color={FG} testID="fringe-donut-b" />
             </View>
-            <View style={{ position: "absolute", left: POS.square.x, top: POS.square.y, transform: [{ translateY: 0.5 }] }}>
+            <View style={{ position: "absolute", left: POS.square.x, top: POS.square.y }}>
                 <Icon name="fringe-square" size={SIZE} color={FG} testID="fringe-square" />
             </View>
         </View>
@@ -154,17 +153,18 @@ describe("icon fill fringe (winding regression)", () => {
         magerie.forceRender()
 
         // The square's top edge sits at icon-local logical y = 8, i.e. at
-        // absolute y = 48.5 (mid-pixel, thanks to the 0.5 translateY). Scan
-        // a vertical line down through the edge at the square's centre:
+        // absolute y = 48. Scan the device pixels down through the edge at
+        // the square's centre:
         // find the first fully-covered row, then require a genuinely
         // intermediate pixel in the two rows just above it - that is the
         // outward AA fringe. Pre-fix, the fringe hid under the interior and
         // those rows were pure background on Mac retina (hard edge).
-        const x = Math.round(POS.square.x) + SIZE / 2
-        const yTop = Math.floor(POS.square.y)
+        const dpr = magerie.getDevicePixelRatio()
+        const x = Math.floor((POS.square.x + SIZE / 2) * dpr)
+        const edge = Math.round((POS.square.y + 8) * dpr)
         const values: number[] = []
-        for (let row = yTop + 4; row <= yTop + 14; row++) {
-            const px = magerie.readPixel(x, row)
+        for (let row = edge - 5; row <= edge + 5; row++) {
+            const px = magerie.readDevicePixel(x, row)
             values.push(px ? px.r : -1)
         }
         const firstFull = values.findIndex((v) => v >= FG_LUM - 30)

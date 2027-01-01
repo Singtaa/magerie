@@ -13,7 +13,7 @@
 import type { NodeDefinition } from "../../types"
 import type { PortOutput, ExecutionContext } from "../../../pipeline"
 import type { VideoProxyParams } from "../../../video"
-import { makeSingleClipDescriptor, findCachedProxy } from "../../../video"
+import { makeSingleClipDescriptor, findCachedProxy, embeddedProxyIsCurrent } from "../../../video"
 import { ensureProxyExtracted } from "../proxyExtract"
 
 export const videoProxyNode: NodeDefinition<"videoProxy"> = {
@@ -98,11 +98,11 @@ export const videoProxyNode: NodeDefinition<"videoProxy"> = {
         // The cached proxy (#1086): found by its key, "" when missing or stale
         // for the source (the node rebuilds it, and the app re-runs this node
         // when it lands). A LEGACY embedded proxy extracts to a temp file (once
-        // per session). Export paths ignore proxyPath entirely
+        // per session), but one made by an older recipe only without the
+        // source (#1536). Export paths ignore proxyPath entirely
         // (js/src/video/README.md).
         const cachedProxy = findCachedProxy(params.proxyKey ?? "", params.sourcePath) || undefined
         const embeddedProxy = () => params.proxyRef ? ensureProxyExtracted(context.readAsset, params.proxyRef) : undefined
-        const proxyPath = params.proxyEnabled ? (cachedProxy ?? embeddedProxy()) : undefined
 
         // UNRESOLVABLE SOURCE → EMPTY, at the graph level.
         // Video bytes never enter the .mage, so on another machine, or after
@@ -119,6 +119,9 @@ export const videoProxyNode: NodeDefinition<"videoProxy"> = {
         const sourceResolvable = typeof magerie !== "undefined" && magerie.fs
             ? magerie.fs.exists(params.sourcePath)
             : true   // no FS binding (unit tests): trust the params
+        const proxyPath = params.proxyEnabled
+            ? (cachedProxy ?? (sourceResolvable && !embeddedProxyIsCurrent() ? undefined : embeddedProxy()))
+            : undefined
         const fallbackProxyPath = sourceResolvable
             ? undefined
             : (proxyPath ?? cachedProxy ?? embeddedProxy())

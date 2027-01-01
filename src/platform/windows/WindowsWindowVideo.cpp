@@ -164,10 +164,25 @@ public:
     // Main thread: the queue starts, and sets the capture up on it.
     void Begin() {
         _running = true;
-        if (const auto capturable = LetTestWindowBeCaptured(_hwnd)) MakeItem();
         std::shared_ptr<Run> self = shared_from_this();
         std::thread([self] { self->Loop(); }).detach();
-        Post([this] { SetUp(); });
+        std::shared_ptr<void> capturable = LetTestWindowBeCaptured(_hwnd);
+        if (!capturable) {
+            Post([this] { SetUp(); });
+            return;
+        }
+        // A test window: its styles are back before the capture starts. The
+        // item is made on the queue all the same: on Windows 10 one made on
+        // the main thread answers no other (RPC_E_WRONG_THREAD). The main
+        // thread lets go of the window, and doesn't wait for the item: making
+        // one may ask the window something.
+        Post([self, capturable = std::move(capturable)]() mutable {
+            self->MakeItem();
+            MainThreadQueue::Post([self, capturable = std::move(capturable)]() mutable {
+                capturable.reset();
+                self->Post([self] { self->SetUp(); });
+            });
+        });
     }
 
     bool Running() const { return _running.load(); }

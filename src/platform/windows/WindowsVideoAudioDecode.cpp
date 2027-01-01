@@ -71,6 +71,7 @@ bool OpenPlacedAudio(const std::string& path, int rate, int channels, PlacedAudi
     AudioOpenFailure local;
     ComPtr<IMFSourceReader> reader = CreateFloatAudioReader(wpath, rate, channels, why ? *why : local);
     if (!reader) return false;
+    out.path = path;
     out.Open(std::move(reader), ReadMp4AudioTiming(wpath), rate, channels);
     return true;
 }

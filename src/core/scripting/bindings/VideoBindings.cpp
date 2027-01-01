@@ -10,6 +10,7 @@
 #include "video/Descriptor.h"
 #include "video/IVideoEngine.h"
 #include "video/IVideoEngineTestHooks.h"
+#include "video/EditListStamps.h"
 #include "video/AudioReadLimit.h"
 #include "video/FrameReadLimit.h"
 #include "video/LiveRetryClock.h"
@@ -813,6 +814,19 @@ void VideoBindings::Register(JSRuntime& runtime, JSValue& magerieNS) {
             return JSValue(c, JS_NewString(c, p.c_str()));
         }));
 
+    videoNS.SetProperty("proxyRecipe", runtime.NewFunction("proxyRecipe",
+        [](JSContext* c, int, ::JSValue*) -> JSValue {
+            return JSValue(c, JS_NewInt32(c, proxycache::ProxyRecipe()));
+        }));
+
+    SetTestOnlyProperty(videoNS, "_setProxyRecipeForTests", runtime.NewFunction("_setProxyRecipeForTests",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            int32_t recipe = 0;
+            if (argc >= 1) JS_ToInt32(c, &recipe, argv[0]);
+            proxycache::SetProxyRecipeForTests(recipe);
+            return JSValue(c, JS_UNDEFINED);
+        }));
+
     videoNS.SetProperty("adoptProxy", runtime.NewFunction("adoptProxy",
         [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
             if (argc < 3 || !JS_IsFunction(c, argv[2])) return JSValue(c, JS_UNDEFINED);
@@ -892,12 +906,8 @@ void VideoBindings::Register(JSRuntime& runtime, JSValue& magerieNS) {
                 },
                 [progressCb, doneCb, hold](const std::string& proxyPath) {
                     if (JSContext* c = doneCb->Context()) {
-                        // The file is <key>.mp4 (#1086): answer the key with it.
-                        std::string key;
-                        const size_t slash = proxyPath.find_last_of("/\\");
-                        std::string name = slash == std::string::npos ? proxyPath : proxyPath.substr(slash + 1);
-                        if (name.size() > 4 && name.compare(name.size() - 4, 4, ".mp4") == 0) key = name.substr(0, name.size() - 4);
-                        if (!proxycache::IsKey(key)) key.clear();
+                        // The file's name holds its key (#1086): answer it too.
+                        const std::string key = proxycache::KeyOfFile(proxyPath);
                         ::JSValue args[2] = { JS_NewString(c, proxyPath.c_str()), JS_NewString(c, key.c_str()) };
                         ::JSValue r = doneCb->Call(2, args);
                         JS_FreeValue(c, r);
@@ -1384,6 +1394,24 @@ void VideoBindings::Register(JSRuntime& runtime, JSValue& magerieNS) {
             JS_SetPropertyStr(c, obj, "wrapChunkMaxMs", JS_NewFloat64(c, s.wrapChunkMaxUs < 0 ? -1.0 : s.wrapChunkMaxUs / 1000.0));
             JS_SetPropertyStr(c, obj, "clipTailSeeks", JS_NewFloat64(c, (double)s.clipTailSeeks));
             return JSValue(c, obj);
+        }));
+    SetTestOnlyProperty(videoNS, "_proxyJobsForTests", runtime.NewFunction("_proxyJobsForTests",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            const auto s = Hooks(GetEngine(c)).GetProxyJobsForTests(argc > 0 && JS_ToBool(c, argv[0]));
+            if (!s.supported) return JSValue(c, JS_NULL);
+            ::JSValue obj = JS_NewObject(c);
+            JS_SetPropertyStr(c, obj, "working", JS_NewInt32(c, s.working));
+            JS_SetPropertyStr(c, obj, "peak", JS_NewInt32(c, s.peak));
+            JS_SetPropertyStr(c, obj, "waiting", JS_NewInt32(c, s.waiting));
+            return JSValue(c, obj);
+        }));
+    // The rule of video/EditListStamps.h on a given stamp.
+    SetTestOnlyProperty(videoNS, "_editListStampOffsetForTests", runtime.NewFunction("_editListStampOffsetForTests",
+        [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {
+            double v[4] = {};
+            for (int i = 0; i < 4 && i < argc; i++) JS_ToFloat64(c, &v[i], argv[i]);
+            const std::optional<double> off = editlist::StampOffsetSec(v[0], { v[1], v[2], v[3] });
+            return JSValue(c, off ? JS_NewFloat64(c, *off) : JS_NULL);
         }));
     SetTestOnlyProperty(videoNS, "_clipSoundForTests", runtime.NewFunction("_clipSoundForTests",
         [](JSContext* c, int argc, ::JSValue* argv) -> JSValue {

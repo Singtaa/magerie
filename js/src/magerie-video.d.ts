@@ -302,14 +302,22 @@ declare module "./magerie" {
      *  Reads up to 4 MiB on a worker; `onDone` runs on the main thread, never
      *  inside the call. targetHeight is clamped to [144, 2160] (invalid → 540). */
     proxyKey(sourcePath: string, targetHeight: number, onDone: (key: string) => void): void;
-    /** The cached proxy filed under `key`, or "": none, or stale (`sourcePath`
-     *  is readable and its size or modified time differ from the key's). With
-     *  the source gone or `sourcePath` "", no check: the cache plays. Two stats,
-     *  safe every render; a hit marks the file used, for trimProxyCache. */
+    /** The cached proxy filed under `key`, or "": none, or, with `sourcePath`
+     *  readable, stale (its size or modified time differ from the key's) or
+     *  made by an older recipe (proxyRecipe). A held video's cached file is a
+     *  source too, its time not compared. With the source gone or `sourcePath`
+     *  "", no check: whatever the cache has plays. A few stats, safe every render; a hit marks the file used, for trimProxyCache. */
     findProxyByKey(key: string, sourcePath: string): string;
-    /** Copy `fromPath` into the cache under `key` (a worker; temp + rename)
-     *  and answer the cache path, or "" (bad key, unreadable file). An entry
-     *  already there is kept. For proxies a document carried inside it. */
+    /** How proxies are made by now on this platform (ProxyCache.h). One made
+     *  before, and any proxy a document carries inside it (those are of recipe
+     *  1), must not play beside its source: it may come late (#1536). */
+    proxyRecipe(): number;
+    /** TEST ONLY: another recipe for the process; 0 restores the platform's. */
+    _setProxyRecipeForTests(recipe: number): void;
+    /** Copy `fromPath`, a proxy a document carried inside it, into the cache
+     *  under `key` (a worker; temp + rename) and answer the cache path, or ""
+     *  (bad key, unreadable file). An entry already there is kept. It is filed
+     *  as recipe 1: past that (proxyRecipe) it plays only without its source. */
     adoptProxy(key: string, fromPath: string, onDone: (cachePath: string) => void): void;
     /** A video the document holds (the Video node), written out of the .mage
      *  at `storePath` for the engine, which plays only paths: a worker reads
@@ -618,6 +626,16 @@ declare module "./magerie" {
       wrapChunkMaxMs: number;
       clipTailSeeks: number;
     } | null;
+    /** TEST ONLY (#1536): the proxy jobs' workers now (`working`), the most at
+     *  once since the engine started or the last call with `resetPeak`, and
+     *  the jobs that wait their turn. null where every job starts at once
+     *  (macOS). */
+    _proxyJobsForTests(resetPeak?: boolean): { working: number; peak: number; waiting: number } | null;
+    /** TEST ONLY (#1536): what comes off every stamp of a track, in seconds,
+     *  from the stamp of its first piece and what its edit list skips, delays
+     *  and where that piece lies in the file: 0, one skip or two. null: the
+     *  stamp fits none (src/core/video/EditListStamps.h). */
+    _editListStampOffsetForTests(firstStampSec: number, skipSec: number, emptySec: number, firstSec: number): number | null;
     /** TEST ONLY: a clip's sound as the engine's own mix reads it (left
      *  channel): `frames` frames at `rate` from `fromSec` into the file,
      *  read from a fresh position there, as a play or a resume starts;

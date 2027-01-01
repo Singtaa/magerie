@@ -36,7 +36,7 @@ export { bakeRaster } from "./bakeRaster"
 export { unpremultiplyColor, alphaToMatte } from "./alphaSplit"
 export { makeSingleClipDescriptor, clipSourceTimeAt, pendingVideo } from "./descriptor"
 export {
-    findCachedProxy, startProxyJob, proxyJobProgress, cancelProxyJob,
+    findCachedProxy, embeddedProxyIsCurrent, startProxyJob, proxyJobProgress, cancelProxyJob,
     subscribeProxyJobs, onProxyReady, proxyKeysOf, trimProxyCache,
 } from "./proxyCache"
 export { embeddedMediaKey, embeddedMediaPath } from "./embeddedMedia"

@@ -4,7 +4,7 @@
 
 | | macOS | Windows |
 |---|---|---|
-| System | macOS 15.0 or newer, Apple Silicon | Windows 11, x64 |
+| System | macOS 15.0 or newer (the oldest we've used is 15.7), Apple Silicon | Windows 11, x64 |
 | Compiler | Full Xcode 16 or newer for the Metal compiler | Visual Studio 2022 17.5 or newer with "Desktop development with C++" for [C11 atomics](https://devblogs.microsoft.com/cppblog/c11-atomics-in-visual-studio-2022-version-17-5-preview-2/) |
 | Also | [Git](https://git-scm.com), [Node.js](https://nodejs.org) 22 or newer, [CMake](https://cmake.org) 3.20 or newer, [Rust](https://rustup.rs) | the same, and [PowerShell 7](https://aka.ms/powershell) |
 

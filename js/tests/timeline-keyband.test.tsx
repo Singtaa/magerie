@@ -4,7 +4,7 @@
 // adapter here keeps the keys and applies the words, as an editor's would.
 
 import React, { useState } from "react"
-import { describe, test, expect, afterEach, mountTestHarness, getElement, clickAt, dragFromTo, pointerSequence, flushAndRender, expectElement, auditLayout, pixelAt } from "./framework"
+import { describe, test, expect, afterEach, mountTestHarness, getElement, clickAt, dragFromTo, pointerSequence, flushAndRender, expectElement, auditLayout, pixelAt, readRegion } from "./framework"
 import { View } from "../src/components"
 import { useSharedValue } from "../src/animation"
 import type { SharedValue } from "../src/animation"
@@ -178,9 +178,16 @@ describe("timeline key band", () => {
         expect(near(pixel(ringAt), bg)).toBe(true)
         clickAt(k20.x, k20.y)
         expect(describeKeys(actions[0])).toBe("ball.position#1")
-        console.log(`picked: centre ${pixel(k20)}  5.5 px ${pixel({ x: k20.x + 5.5, y: k20.y })}  7.5 px ${pixel(ringAt)}`)
-        // Picked: the accent reaches past the old edge, then the ring in the key colour.
-        expect(near(pixel({ x: k20.x + 5.5, y: k20.y }), hex(themeColors.accent))).toBe(true)
+        // Picked: the accent reaches past the old edge, then the ring in the key
+        // colour. Read the last device pixel that lies whole inside 6.7 px (at
+        // 100% scale the one at 5.5 px can reach past the edge, #1537): a key
+        // left at 5.1 px covers under half of it.
+        const left = Math.floor(k20.x), top = Math.floor(k20.y)
+        const px = readRegion({ x: left, y: top, width: 9, height: 1 }, { device: true })
+        const last = px.at(Math.floor((k20.x + 6.7) * px.scale) - 1 - Math.trunc(left * px.scale), Math.floor(k20.y * px.scale) - Math.trunc(top * px.scale))
+        const read = [last.r, last.g, last.b]
+        console.log(`picked: centre ${pixel(k20)}  last whole pixel ${read}  7.5 px ${pixel(ringAt)}`)
+        expect(near(read, hex(themeColors.accent)), `the accent past 5.1 px: ${read}`).toBe(true)
         // The ring is under 2 px wide, so one of the pixels 6 to 9 px out is wholly in it.
         const ring = [6, 7, 8, 9].map(dx => pixel({ x: k20.x + dx, y: k20.y }))
         expect(ring.some(p => near(p, hex(themeColors.text), 30))).toBe(true)

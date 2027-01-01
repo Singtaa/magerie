@@ -5,6 +5,7 @@
 #include "storage/Sha256.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -92,11 +93,42 @@ bool IsLowerHex(const std::string& s, size_t from) {
 
 constexpr size_t kShaHexChars = 64;
 
+// Proxies carried inside a document (Adopt) were made by it.
+constexpr int kFirstRecipe = 1;
+std::atomic<int> s_engineRecipe{kFirstRecipe};
+std::atomic<int> s_recipeForTests{0};
+
 bool IsEmbeddedKey(const std::string& key) {
     return key.size() == 2 + kShaHexChars && key.compare(0, 2, "e-") == 0 && IsLowerHex(key, 2);
 }
 
+// Joined by std::filesystem, so the platform's separator; no long-path form
+// (OsFsPath) in a path handed back to JS.
+std::string FileForKey(const std::string& dir, const std::string& key, int recipe) {
+    const bool plain = recipe <= kFirstRecipe || IsEmbeddedKey(key);
+    const std::string name = key + (plain ? "" : ".r" + std::to_string(recipe)) + ".mp4";
+    if (dir.empty()) return name;
+    const fs::path joined = fs::path(std::u8string(reinterpret_cast<const char8_t*>(dir.data()), dir.size()))
+                          / fs::path(std::u8string(reinterpret_cast<const char8_t*>(name.data()), name.size()));
+    const auto u8 = joined.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+bool IsFile(const std::string& path) {
+    std::error_code ec;
+    return fs::is_regular_file(OsFsPath(path), ec) && !ec;
+}
+
 } // namespace
+
+int ProxyRecipe() {
+    const int forTests = s_recipeForTests.load();
+    return forTests > 0 ? forTests : s_engineRecipe.load();
+}
+
+void SetProxyRecipe(int recipe) { s_engineRecipe.store(recipe); }
+
+void SetProxyRecipeForTests(int recipe) { s_recipeForTests.store(recipe); }
 
 int ClampHeight(int h) {
     if (h <= 0) h = 540;
@@ -112,7 +144,8 @@ std::string KeyForSource(const std::string& sourcePath, int targetHeight) {
     if (!in) return "";
 
     Sha256 hash;
-    const std::string head = "magerie-proxy|r" + std::to_string(kRecipeVersion)
+    // Never the recipe (ProxyRecipe): saved documents hold these keys.
+    const std::string head = std::string("magerie-proxy|r1")
                            + "|h" + std::to_string(ClampHeight(targetHeight))
                            + "|s" + std::to_string(st.size) + "|";
     hash.Update(head.data(), head.size());
@@ -155,30 +188,43 @@ std::string EmbeddedKey(const std::string& sha256Hex) {
 }
 
 std::string PathForKey(const std::string& dir, const std::string& key) {
-    // Joined by std::filesystem, so the platform's separator; no long-path
-    // form (OsFsPath) in a path handed back to JS.
-    const std::string name = key + ".mp4";
-    if (dir.empty()) return name;
-    const fs::path joined = fs::path(std::u8string(reinterpret_cast<const char8_t*>(dir.data()), dir.size()))
-                          / fs::path(std::u8string(reinterpret_cast<const char8_t*>(name.data()), name.size()));
-    const auto u8 = joined.u8string();
-    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+    return FileForKey(dir, key, ProxyRecipe());
+}
+
+std::string KeyOfFile(const std::string& path) {
+    const size_t slash = path.find_last_of("/\\");
+    const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+    if (!EndsWith(name, ".mp4")) return "";
+    const std::string stem = name.substr(0, name.size() - 4);
+    if (IsKey(stem)) return stem;
+    const size_t mark = stem.rfind(".r");
+    if (mark == std::string::npos || mark + 2 == stem.size()) return "";
+    for (size_t i = mark + 2; i < stem.size(); ++i) if (stem[i] < '0' || stem[i] > '9') return "";
+    const std::string key = stem.substr(0, mark);
+    return IsKey(key) && !IsEmbeddedKey(key) ? key : "";
 }
 
 std::string Find(const std::string& dir, const std::string& key, const std::string& sourcePath) {
     uint64_t size = 0;
     long long mtime = 0;
     if (dir.empty()) return "";
+    int recipe = ProxyRecipe();
+    std::string path = FileForKey(dir, key, recipe);
     // An embedded video's key is its content: nothing to go stale against.
     if (!IsEmbeddedKey(key)) {
         if (!ParseKey(key, size, mtime)) return "";
         SourceStat st;
-        if (StatSource(sourcePath, st) && (st.size != size || st.mtimeSec != mtime)) return "";
+        const bool sourceHere = StatSource(sourcePath, st);
+        if (sourceHere && (st.size != size || st.mtimeSec != mtime)) {
+            const std::string held = KeyOfFile(sourcePath);
+            if (!IsEmbeddedKey(held) || sourcePath != PathForKey(dir, held)) return "";
+        }
+        // Without its source an older recipe's file may be the only copy.
+        while (!sourceHere && recipe > kFirstRecipe && !IsFile(path)) path = FileForKey(dir, key, --recipe);
     }
-    const std::string path = PathForKey(dir, key);
+    if (!IsFile(path)) return "";
     std::error_code ec;
     const fs::path p = OsFsPath(path);
-    if (!fs::is_regular_file(p, ec) || ec) return "";
 
     static std::mutex s_mutex;
     static std::unordered_set<std::string> s_touched;
@@ -213,8 +259,8 @@ TrimResult Trim(const std::string& dir, uint64_t capBytes, const std::vector<std
         if (fec) continue;
         const auto used = it->last_write_time(fec);
         if (fec) continue;
-        const std::string key = EndsWith(name, ".mp4") ? name.substr(0, name.size() - 4) : "";
-        if (!key.empty() && IsKey(key)) {
+        const std::string key = KeyOfFile(name);
+        if (!key.empty()) {
             entries.push_back({it->path(), key, size, used});
             continue;
         }
@@ -247,7 +293,7 @@ TrimResult Trim(const std::string& dir, uint64_t capBytes, const std::vector<std
 
 std::string Adopt(const std::string& dir, const std::string& key, const std::string& fromPath) {
     if (dir.empty() || !IsKey(key) || fromPath.empty()) return "";
-    const std::string dest = PathForKey(dir, key);
+    const std::string dest = FileForKey(dir, key, kFirstRecipe);
     std::error_code ec;
     fs::create_directories(OsFsPath(dir), ec);
     if (fs::is_regular_file(OsFsPath(dest), ec)) return dest;

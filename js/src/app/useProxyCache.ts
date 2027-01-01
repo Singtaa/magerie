@@ -11,7 +11,9 @@
 // A document from before the cache carries its proxies inside it (proxyRef).
 // On open, each one whose source is here moves to the cache, keyed from the
 // source, and the node keeps the key; the write is quiet (no history entry,
-// no dirty mark), so the file sheds the bytes at its next save. With the
+// no dirty mark), so the file sheds the bytes at its next save. Where proxies
+// are made another way by now (Windows, #1536) the node then builds a new one,
+// and the moved one plays only if the source goes. With the
 // source gone the embedded proxy stays: it is the only playable copy.
 
 import { useEffect, useRef } from "react"

@@ -152,6 +152,17 @@ public:
     virtual OutputStatsForTests GetOutputStatsForTests(const std::string& sessionId, bool reset) {
         (void)sessionId; (void)reset; return {};
     }
+    // TEST ONLY (#1536): the proxy jobs' workers now, the most at once since
+    // the engine started or the last read with `resetPeak`, and the jobs that
+    // wait their turn. `supported` is false where every job starts at once
+    // (macOS).
+    struct ProxyJobsForTests {
+        bool supported = false;
+        int working = 0;
+        int peak = 0;
+        int waiting = 0;
+    };
+    virtual ProxyJobsForTests GetProxyJobsForTests(bool resetPeak) { (void)resetPeak; return {}; }
     // TEST ONLY: how many times a clip's frame decode has repositioned its
     // reader (a seek) since the engine started, across preview and export.
     // -1 where frames are not decoded by seek-and-read-forward (macOS).

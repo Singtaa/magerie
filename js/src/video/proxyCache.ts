@@ -36,10 +36,17 @@ function videoBinding(): typeof magerie.video | undefined {
 }
 
 /** The cached proxy for `key`, or "": none, or stale for `sourcePath` (a source
- *  changed in place). With the source gone, the cache still plays. */
+ *  changed in place, or a proxy of an older recipe). With the source gone, the
+ *  cache still plays. */
 export function findCachedProxy(key: string, sourcePath: string): string {
     if (!key) return ""
     return videoBinding()?.findProxyByKey?.(key, sourcePath) ?? ""
+}
+
+/** Whether a proxy a document carries inside it may play beside its source: not
+ *  once proxies are made another way (#1536). */
+export function embeddedProxyIsCurrent(): boolean {
+    return (videoBinding()?.proxyRecipe?.() ?? 1) <= 1
 }
 
 /** Build (or join the build of) the proxy of `sourcePath` at `height`. `onDone`

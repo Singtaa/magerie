@@ -3,6 +3,9 @@
 // MiB and the proxy settings), stored in the node's params at Optimize time, so
 // it is found without reading the source, and a source changed in place (size
 // or time moved) is told apart from the one the proxy was made from.
+//
+// These suites run at recipe 1 on both platforms, where an adopted file is as
+// good as a made one; the last suite is what a newer recipe changes (#1536).
 
 import React from "react"
 import { skip, describe, test, expect, beforeEach, afterEach, settle, repoPath, missing, mountWithProviders, mountTestHarness, click, flushAll, getText, stubNative } from "./framework"
@@ -39,8 +42,9 @@ describe("video proxy cache (#1086)", () => {
         cacheDir = magerie.fs.join(dir, "cache")
         magerie.fs.mkdir(cacheDir, true)
         magerie.video.setProxyCacheDir(cacheDir)
+        magerie.video._setProxyRecipeForTests(1)
     })
-    afterEach(() => { magerie.video.setProxyCacheDir("") })
+    afterEach(() => { magerie.video.setProxyCacheDir(""); magerie.video._setProxyRecipeForTests(0) })
 
     test("a key names the source's size and modified time, and the settings", async () => {
         const a = magerie.fs.join(dir, "a.bin")
@@ -136,8 +140,9 @@ describe("a Video Proxy node plays its proxy from the cache (#1086)", () => {
         dir = magerie.fs.join(magerie.fs.tempDir, `magerie-proxy-node-1086-${Date.now()}-${Math.floor(Math.random() * 1e6)}`)
         magerie.fs.mkdir(magerie.fs.join(dir, "cache"), true)
         magerie.video.setProxyCacheDir(magerie.fs.join(dir, "cache"))
+        magerie.video._setProxyRecipeForTests(1)
     })
-    afterEach(() => { magerie.video.setProxyCacheDir("") })
+    afterEach(() => { magerie.video.setProxyCacheDir(""); magerie.video._setProxyRecipeForTests(0) })
 
     function probed(sourcePath: string, over: Partial<VideoProxyParams> = {}): VideoProxyParams {
         return {
@@ -280,8 +285,9 @@ describe("an embedded proxy moves to the cache when its source is here (#1086)",
         dir = magerie.fs.join(magerie.fs.tempDir, `magerie-proxy-adopt-1086-${Date.now()}-${Math.floor(Math.random() * 1e6)}`)
         magerie.fs.mkdir(magerie.fs.join(dir, "cache"), true)
         magerie.video.setProxyCacheDir(magerie.fs.join(dir, "cache"))
+        magerie.video._setProxyRecipeForTests(1)
     })
-    afterEach(() => { magerie.video.setProxyCacheDir("") })
+    afterEach(() => { magerie.video.setProxyCacheDir(""); magerie.video._setProxyRecipeForTests(0) })
 
     test("the source here: cached under its key, the node writes the key and clears the ref; the source gone: kept", async () => {
         const src = magerie.fs.join(dir, "clip.bin")
@@ -300,5 +306,127 @@ describe("an embedded proxy moves to the cache when its source is here (#1086)",
         const key = await proxyKeyOf(src, 540)
         expect(writes).toEqual([["here", [{ paramKey: "proxyKey", value: key }, { paramKey: "proxyRef", value: "" }]]])
         expect(magerie.video.findProxyByKey(key, src), "the proxy is in the cache").not.toBe("")
+    })
+})
+
+// Proxies made another way by now (2 on Windows, where Windows 10 made them
+// late, #1536): the recipe is in the file's name, so a saved board's key stays
+// and finds no current file. `adopt` files at recipe 1: a proxy made before.
+describe("a proxy of an older recipe (#1536)", () => {
+    const OLD_REF = "assets/p-1536"
+    let dir = ""
+    let cacheDir = ""
+    beforeEach(() => {
+        dir = magerie.fs.join(magerie.fs.tempDir, `magerie-proxy-recipe-1536-${Date.now()}-${Math.floor(Math.random() * 1e6)}`)
+        cacheDir = magerie.fs.join(dir, "cache")
+        magerie.fs.mkdir(cacheDir, true)
+        magerie.video.setProxyCacheDir(cacheDir)
+        magerie.video._setProxyRecipeForTests(2)
+    })
+    afterEach(() => { magerie.video.setProxyCacheDir(""); magerie.video._setProxyRecipeForTests(0) })
+
+    /** A clip of its own, and the proxy an older version left for it. */
+    async function clipWithOldProxy(): Promise<{ src: string; key: string; old: string }> {
+        const src = magerie.fs.join(dir, "clip.mp4")
+        const bytes = magerie.fs.readFileBuffer(fixture())
+        if (!bytes.ok) throw new Error(bytes.error.message)
+        expect(magerie.fs.writeFileBuffer(src, bytes.value).ok, "wrote the clip").toBe(true)
+        const made = magerie.fs.join(dir, "made.mp4")
+        write(made, "a late proxy")
+        const key = await proxyKeyOf(src, 540)
+        return { src, key, old: await adopt(key, made) }
+    }
+
+    function params(over: Partial<VideoProxyParams>): VideoProxyParams {
+        return {
+            sourcePath: "", sourceGuid: "guid-1536", duration: 2, fps: 8, width: 64, height: 36, rotation: 0,
+            hasAudio: false, codec: "h264", proxyKey: "", proxyRef: "", proxyEnabled: true, proxyHeight: 540,
+            ...over,
+        }
+    }
+    async function played(p: VideoProxyParams, readAsset: (ref: string) => ArrayBuffer | null = () => null) {
+        const [{ output }] = await videoProxyNode.execute(p, createMockContext({ readAsset }))
+        if (output.type !== "video") return null
+        const { path, proxyPath } = output.descriptor.tracks[0].clips[0].sourceRef
+        return [path, proxyPath]
+    }
+
+    test("the platform's recipe: 2 on Windows, 1 elsewhere, and no key has it", async () => {
+        const at2 = await proxyKeyOf(fixture(), 540)
+        magerie.video._setProxyRecipeForTests(0)
+        expect(magerie.video.proxyRecipe()).toBe(magerie.platform === "windows" ? 2 : 1)
+        magerie.video._setProxyRecipeForTests(1)
+        expect(await proxyKeyOf(fixture(), 540), "a saved key stays the source's key").toBe(at2)
+    })
+
+    test("a saved key beside its source: the original plays, and the node builds a new proxy under the same key", { timeout: 40000 }, async () => {
+        if (!magerie.video.capabilities().proxy) return skip(missing("video-proxy"))
+        const { src, key, old } = await clipWithOldProxy()
+        expect(magerie.fs.exists(old), "liveness: the old proxy is in the cache").toBe(true)
+        expect(await played(params({ sourcePath: src, proxyKey: key }))).toEqual([src, undefined])
+
+        const commits: string[] = []
+        const node: GraphNode = {
+            id: "vp1536", type: "videoProxy", x: 40, y: 40, width: 240, height: 135, label: "Video Proxy",
+            inputs: [], outputs: [{ id: "vp1536-out-video", name: "Video", type: "video" }],
+            params: { ...params({ sourcePath: src, proxyKey: key }) },
+        }
+        mountWithProviders(
+            <VideoProxyNode node={node} getScale={() => 1} isSelected={false} chrome={{ onSelect: () => {}, onMove: () => {} }}
+                onParamChange={(_id, paramKey) => { commits.push(paramKey) }}
+                onParamsChange={(_id, entries) => { commits.push(...entries.map(e => e.paramKey)) }} />,
+        )
+        flushAll()
+        expect(getText("video-proxy-state-vp1536"), "the rebuild runs").toBe("optimizing")
+        await settle("the new proxy", () => { flushAll(); return magerie.video.findProxyByKey(key, src) !== "" }, { budgetMs: 30000 })
+        flushAll()
+        const made = magerie.video.findProxyByKey(key, src)
+        expect(made, "a file of its own").not.toBe(old)
+        expect(await played(params({ sourcePath: src, proxyKey: key }))).toEqual([src, made])
+        expect(commits, "nothing in the document changed").toEqual([])
+        expect(magerie.fs.exists(old), "the old proxy is not deleted for its recipe").toBe(true)
+    })
+
+    test("a saved key with its source gone: the old proxy plays", async () => {
+        const { src, key, old } = await clipWithOldProxy()
+        magerie.fs.delete(src)
+        expect(old.length > 0, "liveness: an old proxy").toBe(true)
+        expect(await played(params({ sourcePath: src, proxyKey: key }))).toEqual([old, undefined])
+        // Trimmed like any other: kept while the open document names its key.
+        expect(magerie.video.trimProxyCache(0, [key]).removedFiles).toBe(0)
+        expect(magerie.video.trimProxyCache(0, []).removedFiles).toBe(1)
+    })
+
+    test("an embedded proxy: beside its source the original plays and it is only a spare; without, it plays", async () => {
+        const { src } = await clipWithOldProxy()
+        const proxyRef = `${OLD_REF}-${Date.now()}`
+        const bytes = new Uint8Array([1, 5, 3, 6]).buffer
+        const readAsset = (ref: string) => ref === proxyRef ? bytes : null
+        expect(await played(params({ sourcePath: src, proxyRef }), readAsset), "before it moves").toEqual([src, undefined])
+
+        // A height the clip has no proxy at yet.
+        const writes: Array<{ paramKey: string; value: string }> = []
+        adoptEmbeddedProxies([{ id: "vp", type: "videoProxy", params: params({ sourcePath: src, proxyRef, proxyHeight: 360 }) }],
+            readAsset, (_id, entries) => { writes.push(...entries) })
+        await settle("the adoption", () => writes.length > 0)
+        const key = await proxyKeyOf(src, 360)
+        expect(writes).toEqual([{ paramKey: "proxyKey", value: key }, { paramKey: "proxyRef", value: "" }])
+        expect(magerie.video.findProxyByKey(key, src), "missing beside its source: the node builds one").toBe("")
+        const spare = magerie.video.findProxyByKey(key, "")
+        expect(spare, "in the cache for when the source goes").not.toBe("")
+
+        magerie.fs.delete(src)
+        expect(await played(params({ sourcePath: src, proxyKey: key, proxyHeight: 360 }))).toEqual([spare, undefined])
+        const inside = await played(params({ sourcePath: src, proxyRef }), readAsset)
+        expect((inside?.[0] ?? "").endsWith(".mp4"), "still inside the document: it plays").toBe(true)
+    })
+
+    test("a held video's proxy: its file in the cache is the source, whatever its time", async () => {
+        const held = magerie.fs.join(cacheDir, `e-${"ab".repeat(32)}.mp4`)
+        write(held, "the held video")
+        const { key, old } = await clipWithOldProxy()
+        expect(magerie.video.findProxyByKey(key, held), "the held video is here: an old proxy is missing").toBe("")
+        magerie.video._setProxyRecipeForTests(1)
+        expect(magerie.video.findProxyByKey(key, held), "a current one is found, its size and time not compared").toBe(old)
     })
 })

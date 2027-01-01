@@ -273,6 +273,8 @@ describe("videoProxy executor", () => {
         expect(bytes.ok).toBe(true)
         if (!bytes.ok) return
         const ctx: ExecutionContext = { ...makeContext(), readAsset: (ref) => (ref === "assets/p1" ? bytes.value : null) }
+        // Beside its source: only while proxies are still made that way (#1536).
+        stubNative(magerie.video, "proxyRecipe", () => 1)
 
         const out1 = (await videoProxyNode.execute(proxyParams({ proxyRef: "assets/p1", proxyEnabled: true }), ctx))[0].output
         if (out1.type !== "video") throw new Error("expected video output")

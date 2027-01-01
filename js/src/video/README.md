@@ -57,15 +57,17 @@ Design invariants:
    in the OS cache (`src/core/video/ProxyCache.h`) under a key of the source,
    and the node keeps only the key (`VideoProxyParams.proxyKey`).
    `proxyCache.ts` runs the jobs (one per source and height, joined), finds
-   an entry by key (`findCachedProxy`: "" when missing, or stale for a
-   source changed in place), and trims the cache to 20 GB keeping the open
+   an entry by key (`findCachedProxy`: "" when missing, or stale: a source
+   changed in place, or a proxy an older recipe made, #1536), and trims the cache to 20 GB keeping the open
    document's keys; `app/useProxyCache.ts` re-runs the nodes naming a key
    that lands. A missing or stale proxy is rebuilt from the source, and
    playback reads the original meanwhile; with the source gone the cached
    proxy plays, and with neither the node is empty. A proxy an older
    document embedded (`proxyRef`) still plays, extracted to a temp file
    (`nodes/video/proxyExtract.ts`, as `matteRef` -> `mattePath`), and moves
-   to the cache on open when its source is here. The descriptor carries the
+   to the cache on open when its source is here. Where the recipe has moved
+   past those (Windows) it plays only without its source: beside it the
+   original plays while the node builds a new one. The descriptor carries the
    proxy as `sourceRef.proxyPath`; it is used for playback only when the
    node's `proxyEnabled` is on. Export always reads originals.
    **(Planned change - #453, still open:** proxies will feed all

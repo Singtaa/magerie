@@ -134,17 +134,18 @@ fragment float4 magerie_matte_fragment(MagerieVOut in [[stage_in]],
     float2 pix = in.pos.xy;              // window coords: pixel centre at .5, +y down
     float2 uv = float2(u.a * pix.x + u.c * pix.y + u.tx,
                        u.b * pix.x + u.d * pix.y + u.ty);
-    // UV footprint of one output pixel (the affine is constant per layer, so
-    // the analytic derivative is exact - no fwidth needed).
-    float2 fw = float2(length(float2(u.a, u.b)), length(float2(u.c, u.d)));
-    // Edge coverage: ramp alpha over one output pixel at each UV boundary
-    // instead of a hard cutoff. Fully outside still exits early.
-    if (uv.x < -fw.x || uv.x >= 1.0 + fw.x || uv.y < -fw.y || uv.y >= 1.0 + fw.y) {
-        return float4(0.0);             // clip does not cover -> lower layers show
-    }
-    float cov = smoothstep(-fw.x, 0.0, uv.x) * (1.0 - smoothstep(1.0 - fw.x, 1.0, uv.x))
-              * smoothstep(-fw.y, 0.0, uv.y) * (1.0 - smoothstep(1.0 - fw.y, 1.0, uv.y));
-    if (cov <= 0.0) return float4(0.0);
+    // UV footprint of one output pixel: how far uv.x and uv.y each move over
+    // one pixel (the affine is constant per layer, so this is exact - no
+    // fwidth needed).
+    float2 fw = float2(length(float2(u.a, u.c)), length(float2(u.b, u.d)));
+    // Edge coverage: how much of this pixel the clip covers, a ramp one output
+    // pixel wide CENTRED on each edge. A pixel whose centre is half a pixel
+    // inside is full, half a pixel outside is empty: a clip that ends on the
+    // frame's edge is whole up to its last column and row (#1543).
+    float2 in0 = clamp(uv / fw + 0.5, 0.0, 1.0);
+    float2 in1 = clamp((1.0 - uv) / fw + 0.5, 0.0, 1.0);
+    float cov = in0.x * in1.x * in0.y * in1.y;
+    if (cov <= 0.0) return float4(0.0);   // clip does not cover -> lower layers show
     constexpr sampler smp(coord::normalized, address::clamp_to_edge, filter::linear);
     float2 clampedUV = clamp(uv, float2(0.0), float2(1.0));
     // Downscale detection: footprint in TEXELS. > ~1.25 texels -> supersample
@@ -1874,6 +1875,28 @@ FilmstripImage FilmstripSync(const std::string& path, int count, int tileHeight)
     }
 }
 
+// The PCM a reader hands to a two-channel AAC writer. Sound with one channel
+// is asked for as two: the writer makes two of one itself, but 3 dB quieter
+// (#1542). Every other layout is left as it comes.
+static NSDictionary* PcmForStereoWriter(NSArray<AVAssetTrack*>* tracks) {
+    NSMutableDictionary* pcm = [@{
+        (id)AVFormatIDKey: @(kAudioFormatLinearPCM),
+        (id)AVLinearPCMBitDepthKey: @16,
+        (id)AVLinearPCMIsBigEndianKey: @NO,
+        (id)AVLinearPCMIsFloatKey: @NO,
+        (id)AVLinearPCMIsNonInterleaved: @NO,
+    } mutableCopy];
+    for (AVAssetTrack* track in tracks) {
+        for (id desc in track.formatDescriptions) {
+            const AudioStreamBasicDescription* asbd = CMAudioFormatDescriptionGetStreamBasicDescription(
+                (__bridge CMAudioFormatDescriptionRef)desc);
+            if (asbd && asbd->mChannelsPerFrame > 1) return pcm;
+        }
+    }
+    pcm[AVNumberOfChannelsKey] = @2;
+    return pcm;
+}
+
 // Editing proxies (Phase 2, #410)
 
 // Transcode `source` into a low-res, all-intra H.264 proxy at tmpPath, then
@@ -1939,13 +1962,7 @@ std::string TranscodeProxySync(const std::string& source,
         AVAssetReaderTrackOutput* aOut = nil;
         if (aTrack) {
             aOut = [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:aTrack
-                outputSettings:@{
-                    (id)AVFormatIDKey: @(kAudioFormatLinearPCM),
-                    (id)AVLinearPCMBitDepthKey: @16,
-                    (id)AVLinearPCMIsBigEndianKey: @NO,
-                    (id)AVLinearPCMIsFloatKey: @NO,
-                    (id)AVLinearPCMIsNonInterleaved: @NO,
-                }];
+                                                              outputSettings:PcmForStereoWriter(@[aTrack])];
             aOut.alwaysCopiesSampleData = NO;
             if ([reader canAddOutput:aOut]) [reader addOutput:aOut];
             else aOut = nil;
@@ -2371,13 +2388,7 @@ std::string ExportCompositionSync(const std::string& descriptorJson,
         AVAssetReaderAudioMixOutput* aOut = nil;
         if (aTracks.count > 0) {
             aOut = [AVAssetReaderAudioMixOutput assetReaderAudioMixOutputWithAudioTracks:aTracks
-                audioSettings:@{
-                    (id)AVFormatIDKey: @(kAudioFormatLinearPCM),
-                    (id)AVLinearPCMBitDepthKey: @16,
-                    (id)AVLinearPCMIsBigEndianKey: @NO,
-                    (id)AVLinearPCMIsFloatKey: @NO,
-                    (id)AVLinearPCMIsNonInterleaved: @NO,
-                }];
+                                                                          audioSettings:PcmForStereoWriter(aTracks)];
             aOut.alwaysCopiesSampleData = NO;
             // Same AVAudioMix as playback (per-clip volume/mute) => export == preview.
             if (built.audioMix) aOut.audioMix = built.audioMix;
@@ -3291,7 +3302,7 @@ public:
                 // source, so it is made here, off the main thread. An entry
                 // already there is the proxy; no second transcode.
                 const std::string key = proxycache::KeyForSource(source, height);
-                std::string result = key.empty() ? "" : proxycache::Find(dir, key, "");
+                std::string result = key.empty() ? "" : proxycache::Find(dir, key, source);
                 if (!key.empty() && result.empty()) {
                     const std::string finalPath = proxycache::PathForKey(dir, key);
                     result = TranscodeProxySync(source, finalPath + ".tmp", finalPath, height, cancel, alive, onProgress);
